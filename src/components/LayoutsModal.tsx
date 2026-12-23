@@ -69,9 +69,9 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
             {/* Wall Color */}
             <div className="bg-[#e2e8f0] p-3 rounded border border-[#cbd5e1] flex items-center justify-between">
               <div>
-                <span className="text-[9px] font-black text-[#555555] uppercase block">
+                <label htmlFor="decor-wall-color" className="text-[9px] font-black text-[#555555] uppercase block cursor-pointer">
                   Wall Surface Color
-                </span>
+                </label>
                 <span className="text-xs font-mono font-black text-[#2b2b2b]">
                   {wallColor || "#f1f5f9 (Default)"}
                 </span>
@@ -83,7 +83,9 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
                   style={{ backgroundColor: wallColor || "#f1f5f9" }}
                 >
                   <input
+                    id="decor-wall-color"
                     type="color"
+                    aria-label="Wall surface color"
                     value={wallColor || "#f1f5f9"}
                     onChange={e => onSetWallColor(e.target.value)}
                     className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
@@ -93,9 +95,10 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
                   <button
                     onClick={() => onSetWallColor(null)}
                     className="p-1.5 mc-button text-[9px] font-black uppercase"
-                    title="Reset to default"
+                    title="Reset wall color to default"
+                    aria-label="Reset wall color to default"
                   >
-                    <RotateCcw size={12} />
+                    <RotateCcw size={12} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -104,9 +107,9 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
             {/* Frame Color */}
             <div className="bg-[#e2e8f0] p-3 rounded border border-[#cbd5e1] flex items-center justify-between">
               <div>
-                <span className="text-[9px] font-black text-[#555555] uppercase block">
+                <label htmlFor="decor-frame-color" className="text-[9px] font-black text-[#555555] uppercase block cursor-pointer">
                   Frames, Sills & Door
-                </span>
+                </label>
                 <span className="text-xs font-mono font-black text-[#2b2b2b]">
                   {frameColor || "#451a03 (Default)"}
                 </span>
@@ -118,7 +121,9 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
                   style={{ backgroundColor: frameColor || "#451a03" }}
                 >
                   <input
+                    id="decor-frame-color"
                     type="color"
+                    aria-label="Frames, sills, and door color"
                     value={frameColor || "#451a03"}
                     onChange={e => onSetFrameColor(e.target.value)}
                     className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
@@ -128,9 +133,10 @@ export const LayoutsModal: React.FC<LayoutsModalProps> = ({
                   <button
                     onClick={() => onSetFrameColor(null)}
                     className="p-1.5 mc-button text-[9px] font-black uppercase"
-                    title="Reset to default"
+                    title="Reset frame color to default"
+                    aria-label="Reset frame color to default"
                   >
-                    <RotateCcw size={12} />
+                    <RotateCcw size={12} aria-hidden="true" />
                   </button>
                 )}
               </div>

@@ -32,15 +32,20 @@ const Pedestrian3D = memo(function Pedestrian3D({ route, index, gameSpeed,size=1
   const leader = index % 4 === 3 ? index - 1 : index;
   const speed = .85 + leader % 4 * .12;
   const offset = leader * 11.7 - (index !== leader ? .85 : 0);
+  const isChild = index !== leader;
   const start = useMemo(() => routePosition(route, offset), [route, offset]);
   useFrame((_, delta) => {
     if (!group.current || gameSpeed === 0) return;
-    elapsed.current += Math.min(delta, .06) * gameSpeed;
+    const clamped = Math.min(delta, .06);
+    elapsed.current += clamped * gameSpeed;
     const next = routePosition(route, elapsed.current * speed + offset);
-    group.current.position.set(next.x, .1, next.z);
+    const side = isChild ? .38 * size : 0;
+    const nx = next.x + Math.cos(next.heading) * side;
+    const nz = next.z - Math.sin(next.heading) * side;
+    group.current.position.set(nx, .1, nz);
     const angle = next.heading - group.current.rotation.y;
     const shortestTurn = Math.atan2(Math.sin(angle), Math.cos(angle));
-    group.current.rotation.y += shortestTurn * Math.min(1, delta * gameSpeed * 10);
+    group.current.rotation.y += shortestTurn * Math.min(1, clamped * gameSpeed * 10);
   });
   return <group ref={group} position={[start.x, .1, start.z]} rotation={[0, start.heading, 0]} scale={size}>
     <RealCharacter3D role="customer" castId={streetCastId(index)} seed={index * 7 + 3} isWalking gameSpeed={gameSpeed * speed}

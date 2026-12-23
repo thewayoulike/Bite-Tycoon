@@ -46,20 +46,30 @@ public sealed partial class BusinessGameBridge
             bool Has(string id)=>ingredients.Contains(id);
             string protein=Has("fish")||Has("salmon")?"E3A080":Has("beef")||Has("lamb")?"774A32":Has("chicken")?"C99450":Has("shrimp")?"DC9477":"6F9C43";
             string sauce=Has("tomato")?"AD4D2D":Has("cream")||Has("milk")?"DFC98D":Has("soy_sauce")?"785037":"C7A85E";
-            Disc(r,.205f,.016f,.008f,"DDDCD0");Disc(r,.183f,.009f,.019f,"F3EEE0");
-            if(kind is "coffee" or "drink"){
+            bool isBeverage = kind is "coffee" or "drink";
+            if (isBeverage) {
+                Disc(r, .125f, .014f, .007f, "D9D6C9");
+                Disc(r, .105f, .008f, .016f, "F5F1E6");
                 Cup(r,kind=="coffee",Has("milk"),Has("chocolate")?"5D3627":Has("lemon")?"E6CF79":Has("soda_syrup")?"573424":"DCA555");return;
             }
+            // Grounded ceramic dinner plate with raised bevel rim and miniature cutlery.
+            Disc(r,.232f,.018f,.009f,"D8D4C7");
+            Disc(r,.218f,.010f,.020f,"F7F4EC");
+            Disc(r,.182f,.006f,.024f,"EFEAE0");
+            Cube(r,new(-.265f,.012f,0),new(.016f,.007f,.22f),"C2C8CC");
+            Cube(r,new(-.265f,.013f,.105f),new(.034f,.007f,.05f),"C2C8CC");
+            Cube(r,new(.265f,.012f,0),new(.016f,.007f,.23f),"C2C8CC");
+            Cube(r,new(.265f,.014f,.095f),new(.024f,.005f,.085f),"D5DADE");
             if(kind=="burger"){
-                Disc(r,.11f,.035f,.04f,"C99246");Disc(r,.105f,.035f,.075f,Has("chicken")?"BE914F":"654134");
-                for(int n=0;n<6;n++){float a=n*Mathf.PI/3;Ball(r,new(Mathf.Cos(a)*.07f,.099f,Mathf.Sin(a)*.07f),new(.12f,.016f,.075f),"74963F");}
-                if(Has("cheese"))Cube(r,new(0,.115f,0),new(.18f,.012f,.18f),"F0BD54");
-                if(Has("tomato"))Disc(r,.09f,.015f,.13f,"B14D35");
-                Ball(r,new(0,.145f,0),new(.23f,.1f,.23f),"D8A157");
-                for(int n=0;n<10;n++)Ball(r,new(Mathf.Sin(n*2.4f)*.073f,.185f,Mathf.Cos(n*2.4f)*.073f),new(.012f,.006f,.005f),"F3DCAA");
+                Disc(r,.11f,.035f,.045f,"C99246");Disc(r,.105f,.035f,.08f,Has("chicken")?"BE914F":"654134");
+                for(int n=0;n<6;n++){float a=n*Mathf.PI/3;Ball(r,new(Mathf.Cos(a)*.07f,.104f,Mathf.Sin(a)*.07f),new(.12f,.016f,.075f),"74963F");}
+                if(Has("cheese"))Cube(r,new(0,.12f,0),new(.18f,.012f,.18f),"F0BD54");
+                if(Has("tomato"))Disc(r,.09f,.015f,.135f,"B14D35");
+                Ball(r,new(0,.15f,0),new(.23f,.1f,.23f),"D8A157");
+                for(int n=0;n<10;n++)Ball(r,new(Mathf.Sin(n*2.4f)*.073f,.19f,Mathf.Cos(n*2.4f)*.073f),new(.012f,.006f,.005f),"F3DCAA");
             }else if(kind=="pizza"){
-                if(!ImportedItem(r,"ItemPizza",.36f,.024f)){Disc(r,.178f,.025f,.038f,"C99B5F");Disc(r,.158f,.012f,.055f,"D3AE52");}
-                if(Has("beef")||Has("sausage"))for(int n=0;n<6;n++)Disc(r,.025f,.008f,.072f,"A84D37",Mathf.Sin(n*2.4f)*.11f,Mathf.Cos(n*2.4f)*.11f);
+                if(!ImportedItem(r,"ItemPizza",.34f,.028f)){Disc(r,.178f,.025f,.042f,"C99B5F");Disc(r,.158f,.012f,.059f,"D3AE52");}
+                if(Has("beef")||Has("sausage"))for(int n=0;n<6;n++)Disc(r,.025f,.008f,.076f,"A84D37",Mathf.Sin(n*2.4f)*.11f,Mathf.Cos(n*2.4f)*.11f);
             }else if(kind=="sushi"){
                 for(int n=0;n<4;n++){float x=(n%2-.5f)*.14f,z=(n/2-.5f)*.14f;Disc(r,.055f,.065f,.058f,"263E30",x,z);Disc(r,.048f,.006f,.093f,"E9E2C6",x,z);Disc(r,.021f,.008f,.098f,Has("avocado")?"8BA755":"DD927A",x,z);}
             }else if(kind=="fries"){

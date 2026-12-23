@@ -25,13 +25,13 @@ import {UrbanBuilding3D} from './UrbanBuilding3D';
 import {propertyInteriorPlacement} from '../graphics/propertyArchitecture';
 import {PLAZA_FLOORS,MALL_FLOORS,MALL_FLOOR_HEIGHT} from '../empire/plaza';
 import {PlazaBuilding3D} from './ShoppingPlaza3D';
-import {CITY_VIEWS,MAP_MOUSE_BUTTONS,MAP_TOUCHES,constrainCityPan,constrainCityHeight,CITY_STREET_MAX_POLAR,type CityArea} from '../graphics/cityNavigation';
+import {CITY_VIEWS,MAP_MOUSE_BUTTONS,MAP_TOUCHES,constrainCityPan,constrainCityHeight,constrainStreetCamera,streetZoomSpeed,CITY_STREET_MAX_POLAR,type CityArea} from '../graphics/cityNavigation';
 
 import {landPlotById} from '../empire/propertyMarket';
 import {cityCameraNear} from '../graphics/sceneryPerformance';
 
 type Detail='room'|'street'|'person'|'exterior';
-function WorldCamera({focus,revision,detail,floor,area,site}:{focus:string|null;revision:number;detail:Detail;floor:number;area:CityArea;site?:string}){
+function WorldCamera({focus,revision,detail,floor,area,site,reducedMotion=false}:{focus:string|null;revision:number;detail:Detail;floor:number;area:CityArea;site?:string;reducedMotion?:boolean}){
   const controls=useRef<React.ElementRef<typeof OrbitControls>>(null),moving=useRef(true);
   const {camera,scene}=useThree();
   const destination=useMemo(()=>new THREE.Vector3(),[]),target=useMemo(()=>new THREE.Vector3(),[]);
@@ -49,19 +49,25 @@ function WorldCamera({focus,revision,detail,floor,area,site}:{focus:string|null;
   },[focus,revision,detail,floor,area,site,camera,scene,target,destination,lastPerson]);
   useFrame((_,delta)=>{
     if(!controls.current)return;
-    if(moving.current){const alpha=1-Math.exp(-delta*5);camera.position.lerp(destination,alpha);controls.current.target.lerp(target,alpha);controls.current.update();if(camera.position.distanceTo(destination)<.03)moving.current=false;}
+    if(moving.current){
+      if(reducedMotion){camera.position.copy(destination);controls.current.target.copy(target);controls.current.update();moving.current=false;}
+      else{const alpha=1-Math.exp(-delta*5);camera.position.lerp(destination,alpha);controls.current.target.lerp(target,alpha);controls.current.update();if(camera.position.distanceTo(destination)<.03)moving.current=false;}
+    }
     else if(person.current){person.current.getWorldPosition(current);const dx=current.x-lastPerson.x,dy=current.y-lastPerson.y,dz=current.z-lastPerson.z;camera.position.add(new THREE.Vector3(dx,dy,dz));controls.current.target.add(new THREE.Vector3(dx,dy,dz));lastPerson.copy(current);controls.current.update();}
     constrainCityPan(camera.position,controls.current.target);
     if(!focus&&constrainCityHeight(camera.position,controls.current.target))controls.current.update();
+    if(!focus&&detail==='street'&&constrainStreetCamera(camera.position))controls.current.update();
+    const camDistance=camera.position.distanceTo(controls.current.target);
+    controls.current.zoomSpeed=streetZoomSpeed(camDistance);
     if(camera instanceof THREE.PerspectiveCamera){
-      const near=Math.round(cityCameraNear(camera.position.distanceTo(controls.current.target),detail==='person'||detail==='street')*10)/10;
+      const near=Math.round(cityCameraNear(camDistance,detail==='person'||detail==='street')*10)/10;
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
     }
   });
   return <OrbitControls ref={controls} makeDefault onStart={()=>{moving.current=false;}} enablePan screenSpacePanning={!!focus}
     mouseButtons={!focus?MAP_MOUSE_BUTTONS:{LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN}}
     touches={!focus?MAP_TOUCHES:{ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN}}
-    enableDamping dampingFactor={.08} minDistance={1.4} maxDistance={focus?190:580} minPolarAngle={.18} maxPolarAngle={detail==='street'?(focus?1.7:CITY_STREET_MAX_POLAR):1.45}/>;
+    enableDamping={!reducedMotion} dampingFactor={.08} minDistance={1.4} maxDistance={focus?190:580} minPolarAngle={.18} maxPolarAngle={detail==='street'?(focus?1.7:CITY_STREET_MAX_POLAR):1.45}/>;
 }
 
 export function GameWorld3D({state,worldProgress,restaurants,district,actions,focus,selected,onSelect,onOverview,onTestUnlock,onReport,onInteract,testing,isolatedInterior=false,onExteriorView,prototypeScenery,viewRequest,renderSurface,externalFrameStats}:{state:GameState;worldProgress:number;restaurants:Record<string,GameState>;district:ExpansionState;actions:any;focus:string|null;selected:string|null;onSelect:(id:string)=>void;onOverview:()=>void;onTestUnlock:()=>void;onReport:()=>void;onInteract:(action:VenueInteraction,id?:number)=>void;testing:boolean;isolatedInterior?:boolean;onExteriorView?:()=>void;prototypeScenery?:(floor:number,isNight:boolean)=>React.ReactNode;externalFrameStats?:FrameStats|null;renderSurface?:(view:{floor:number;detail:string;area:string;cutaway:boolean;revision:number;fast:boolean;meter:boolean},onOverview:()=>void)=>React.ReactNode;viewRequest?:{request:number;floor:number;detail:'room'|'exterior'}}){
@@ -79,12 +85,23 @@ export function GameWorld3D({state,worldProgress,restaurants,district,actions,fo
   const p=focus?propertyById(focus,district.businesses[focus]):undefined,restaurant=focus?restaurants[focus]:undefined;
   const {isNight,daylight,hours}=worldTime(worldProgress);
   const weather=weatherForDay(district.week,district.day,district.weatherSeed);
+  const [reducedMotion,setReducedMotion]=useState<boolean>(()=>{
+    try{
+      const saved=localStorage.getItem('bite-tycoon-reduced-motion');
+      if(saved!==null)return saved==='1';
+      return typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    }catch{return false;}
+  });
+  useEffect(()=>{
+    document.documentElement.dataset.reducedMotion=reducedMotion?'true':'false';
+    try{localStorage.setItem('bite-tycoon-reduced-motion',reducedMotion?'1':'0');}catch{/* Ignore storage restrictions. */}
+  },[reducedMotion]);
   const animationSpeed=(Object.values(restaurants).some(r=>r.phase!=='planning')||Object.values(district.businesses).some(b=>b.venue?.running))?state.gameSpeed:0;
-  const motion=useMemo(()=>({wind:weather.wind,speed:animationSpeed}),[weather.wind,animationSpeed]);
+  const motion=useMemo(()=>({wind:reducedMotion?0:weather.wind,speed:animationSpeed}),[weather.wind,animationSpeed,reducedMotion]);
 
   const [meter,setMeter]=useState(false),[frameStats,setFrameStats]=useState<FrameStats|null>(null);
   const exterior=!!p&&(detail==='exterior'||detail==='street'),placement=p?propertyInteriorPlacement(p,exterior?0:floor):undefined;
-  const skyColor=useMemo(()=>new THREE.Color('#263248').lerp(new THREE.Color('#e6e2d6').lerp(new THREE.Color('#b8c6c9'),weather.cloud*.55),isNight?0:Math.min(1,daylight*2.8)),[daylight,isNight,weather.cloud]);
+  const skyColor=useMemo(()=>new THREE.Color('#25334a').lerp(new THREE.Color(daylight<.52?'#f1dfc3':'#efe6d4').lerp(new THREE.Color('#bcc7c8'),weather.cloud*.52),isNight?0:Math.min(1,daylight*2.8)),[daylight,isNight,weather.cloud]);
   useEffect(()=>{setDetail('room');setFloor(0);setArranging(false);},[focus]);
   useEffect(()=>{if(viewRequest){setDetail(viewRequest.detail);setFloor(viewRequest.floor);setRevision(n=>n+1);}},[focus,viewRequest?.request]);
   useEffect(()=>{if(!cleanView)return;const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setCleanView(false);};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[cleanView]);
@@ -105,6 +122,7 @@ export function GameWorld3D({state,worldProgress,restaurants,district,actions,fo
       <button className="mc-button" onClick={()=>{setDetail('room');setArea('center');setRevision(n=>n+1);}}>Reset view</button>
       {restaurant&&!exterior&&<><button className="mc-button" disabled={restaurant.phase!=='planning'} title="Arrange tables between weeks" onClick={()=>setArranging(true)}>Arrange tables</button><button className="mc-button" aria-pressed={detail==='person'} onClick={()=>setDetail(d=>d==='person'?'room':'person')}>Character view</button>{!prototypeScenery&&<button className="mc-button" aria-pressed={detail==='street'} onClick={()=>setDetail(d=>d==='street'?'room':'street')}>Street view</button>}<button className="mc-button" aria-pressed={cutaway} onClick={()=>setCutaway(v=>!v)}>{cutaway?'Show full room':'Cutaway view'}</button></>}
       <select className="mc-button" aria-label="Graphics quality" value={fast?'fast':'detailed'} onChange={e=>setFast(e.target.value==='fast')}><option value="detailed">Graphics: Detailed</option><option value="fast">Graphics: Fast</option></select>
+      <button className="mc-button" aria-pressed={reducedMotion} onClick={()=>setReducedMotion(v=>!v)}>Reduced motion: {reducedMotion?'On':'Off'}</button>
       <button className="mc-button" aria-pressed={meter} onClick={()=>{setMeter(v=>!v);setFrameStats(null);}}>Performance</button><button className="mc-button" onClick={onReport}>District P&L · this week</button>
       {!district.market&&<button className="mc-button world-testing" aria-label={testing?'Add test funds':'Unlock all businesses for testing'} title="Unlock all properties and recipes, and top up each business to $25,000. Existing progress and loans stay intact." onClick={onTestUnlock}>{testing?'Testing · top up funds':'Testing · unlock all'}</button>}
       </div></details>
@@ -127,8 +145,8 @@ export function GameWorld3D({state,worldProgress,restaurants,district,actions,fo
         {restaurant?<RestaurantContents3D property={p} state={restaurant} actions={actions} cutaway={!exterior&&cutaway} roof={exterior} isNight={isNight}/>:<BusinessContents3D p={p} b={district.businesses[p.id]} gameSpeed={state.gameSpeed} interactive={!selected} onInteract={onInteract} serviceActive={!!district.businesses[p.id].venue?.running} isNight={isNight} floor={floor}/>}
         {isNight&&<pointLight position={[0,5,0]} intensity={35} distance={24} color="#ffd6a0"/>}
       </group></CitySnowContext.Provider>}
-      <Weather3D weather={weather} speed={animationSpeed} fast={fast} shelter={p&&!exterior?[p.position[0],p.position[2],p.kind==='plaza'?10:9,p.kind==='plaza'?13:10]:undefined}/>
-      <WorldCamera focus={focus} revision={revision} detail={detail} floor={floor} area={area} site={!focus&&selected?.startsWith('plot-')?selected.slice(5):undefined}/>
+      {!reducedMotion&&<Weather3D weather={weather} speed={animationSpeed} fast={fast} shelter={p&&!exterior?[p.position[0],p.position[2],p.kind==='plaza'?10:9,p.kind==='plaza'?13:10]:undefined} shelterTopY={p&&!exterior?(p.kind==='plaza'?(floor+1)*MALL_FLOOR_HEIGHT*.75+.5:(floor+1)*2.85+.5):6}/>}
+      <WorldCamera focus={focus} revision={revision} detail={detail} floor={floor} area={area} reducedMotion={reducedMotion} site={!focus&&selected?.startsWith('plot-')?selected.slice(5):undefined}/>
       </WeatherMotionContext.Provider></CharacterQualityContext.Provider>
     </Canvas>}
   </div>;

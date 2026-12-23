@@ -12,6 +12,8 @@ import {ensureSupermarket} from './supermarket';
 import {ensureRestaurantStockroom} from '../inventory/restaurantStockroom';
 import {ensureBusinessStockroom} from '../inventory/businessStockroom';
 import {weatherForDay,weatherDemand,weatherSeed,WeatherDemand} from './weather';
+import {cityEventForWeek} from './cityEvents';
+import {districtSynergies} from './synergies';
 import type {GameState} from '../hooks/useGameLoop';
 import {activeRecipes, INITIAL_INVENTORY_VALUE, STARTING_MONEY, startOrPauseArrivals, weeklyWages} from '../gameplay';
 import {Business, automaticLoanPayments, ensureLoanRepayments, payWeeklyLease, createBusiness, ExpansionState, finishWeek, initialExpansion, nextDay, PROPERTIES, propertyById} from '../prototype/expansionModel';
@@ -91,7 +93,8 @@ export function districtView(empire:EmpireState):ExpansionState {
 export function updateRestaurant(empire:EmpireState,id:string,update:(r:GameState)=>GameState):EmpireState {
   const before=empire.restaurants[id];if(!before)return empire;
   const view=districtView(empire);
-  const protectedState={...before,cashProtection:protectedObligations(propertyById(id)!,view.businesses[id],view,before)};
+  const syn=districtSynergies(view);
+  const protectedState={...before,wholesaleDiscount:syn.wholesaleDiscount,cashProtection:protectedObligations(propertyById(id)!,view.businesses[id],view,before)};
   const after=update(protectedState);if(after===protectedState)return empire;
   let business={...view.businesses[id],cash:after.money};
   if(after.money!==before.money)business=cashEntry(business,empire.district.week,empire.district.day,'Restaurant purchase / service adjustment',after.money-before.money);
@@ -176,7 +179,11 @@ export function advanceEmpire(empire:EmpireState,delta:number,simulate:(r:GameSt
   const clock=venueOnly?{time:Math.min(100,(empire.clock?.time??0)+delta*rate/1.8),phase:'service' as const}:empire.clock;
   let district=districtView(empire);
   const weather=weatherForDay(district.week,district.day,district.weatherSeed);
-  let restaurants=Object.fromEntries(Object.entries(empire.restaurants).map(([id,r])=>[id,simulate({...r,advanced:restaurantDepth(r),crew:ensureCrew(propertyById(id)!,district.businesses[id],r),stockDemandFactor:Math.min(1.2,Math.max(.8,weatherDemand(propertyById(id)!.kind,weather.kind).visits)),cashProtection:protectedObligations(propertyById(id)!,district.businesses[id],district,r)},delta,weatherDemand(propertyById(id)!.kind,weather.kind),rate)]));
+  const syn=districtSynergies(district),cityEv=cityEventForWeek(district.week,district.weatherSeed);
+  let restaurants=Object.fromEntries(Object.entries(empire.restaurants).map(([id,r])=>{
+    const p=propertyById(id)!,wd=weatherDemand(p.kind,weather.kind),evMult=cityEv?.visits[p.kind]??1,demand={visits:wd.visits*evMult*(1+syn.hospitalitySpillover),delivery:wd.delivery*evMult};
+    return [id,simulate({...r,wholesaleDiscount:syn.wholesaleDiscount,advanced:restaurantDepth(r),crew:ensureCrew(p,district.businesses[id],r),stockDemandFactor:Math.min(1.25,Math.max(.8,demand.visits)),cashProtection:protectedObligations(p,district.businesses[id],district,r)},delta,demand,rate)];
+  }));
   // Keep a readable weekly ledger without recording ten tiny entries each second.
   const businesses={...district.businesses};
   for(const [id,r] of Object.entries(restaurants)) {

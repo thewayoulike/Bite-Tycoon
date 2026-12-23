@@ -13,6 +13,7 @@ interface RecipesModalProps {
   recipes: Recipe[];
   inventory: Record<string, number>;
   money: number;
+  safeToSpend?: number;
   activeMenu: string[];
   hasManager: boolean;
   manager: GameState['manager'];
@@ -31,6 +32,7 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
   recipes,
   inventory,
   money,
+  safeToSpend,
   activeMenu,
   hasManager,
   manager,
@@ -65,8 +67,23 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
     return a.basePrice - b.basePrice;
   });
 
+  const unlockedCount = collection.filter(r => r.unlocked).length;
   return (
     <div className="flex flex-col h-full font-mono">
+      <div className="grid grid-cols-3 gap-2 mb-3 text-xs" aria-label="Menu summary">
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Active Menu</span>
+          <strong className="text-sm font-black">{restaurantType ? `${usage.type} / ${menuLimit}${usage.research > 0 ? ` (+${usage.research} R&D)` : ''}` : `${usage.total} / ${menuLimit}`}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Unlocked Recipes</span>
+          <strong className="text-sm font-black">{unlockedCount} / {collection.length}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">{safeToSpend !== undefined ? 'Safe to Spend' : 'Available Cash'}</span>
+          <strong className={`text-sm font-black ${safeToSpend !== undefined && safeToSpend < 100 ? 'text-amber-700' : ''}`}>${(safeToSpend ?? money).toLocaleString(undefined,{maximumFractionDigits:0})}</strong>
+        </div>
+      </div>
       {/* Top Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#8b8b8b] pb-3 mb-3">
         <div className="flex items-center gap-2.5">
@@ -164,8 +181,17 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
 
               // Price elasticity badge
               const markupRatio = recipe.price / Math.max(1, recipe.basePrice);
-              const elasticity = markupRatio <= 1.05
-                ? { label: "Fair Price (High Demand)", color: "text-emerald-700 bg-emerald-100" }
+              const minPrice = Math.max(1, Math.round(recipe.basePrice * 0.7));
+              const prepSeconds = Number(basePreparationSeconds(recipe).toFixed(2));
+              const strategyTags: string[] = [];
+              if (prepSeconds <= 3.5) strategyTags.push('Fast Prep');
+              if (marginPercent >= 68) strategyTags.push('High Margin');
+              if (/coffee|tea|soup|ramen|curry|stew|espresso|latte|hot/i.test(recipe.name)) strategyTags.push('Winter Hit');
+              if (/salad|ice cream|gelato|juice|soda|smoothie|iced/i.test(recipe.name)) strategyTags.push('Summer Hit');
+              const elasticity = markupRatio < 0.99
+                ? { label: "Promo Discount (+Traffic)", color: "text-teal-800 bg-teal-100" }
+                : markupRatio <= 1.05
+                ? { label: "Fair Price (Normal Demand)", color: "text-emerald-700 bg-emerald-100" }
                 : markupRatio <= 1.4
                 ? { label: "Standard Margin", color: "text-blue-800 bg-blue-100" }
                 : { label: "Premium Pricing", color: "text-amber-800 bg-amber-100" };
@@ -197,15 +223,20 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
                           <h4 className="font-black text-xs sm:text-sm text-[#2b2b2b] uppercase tracking-wider truncate">
                             {recipe.name}
                           </h4>
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="text-[9px] font-bold text-[#555555] uppercase flex items-center gap-1">
-                              <Clock size={11} /> {Number(basePreparationSeconds(recipe).toFixed(2))}s base prep at 1×
+                              <Clock size={11} /> {prepSeconds}s base prep at 1×
                             </span>
                             {isCustom && (
                               <span className="text-[8px] font-black text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded uppercase flex items-center gap-0.5">
                                 <Sparkles size={9} /> Lab Recipe
                               </span>
                             )}
+                            {strategyTags.slice(0, 2).map(tag => (
+                              <span key={tag} className="text-[8px] font-black text-emerald-900 bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded uppercase">
+                                {tag}
+                              </span>
+                            ))}
                           </div>
                         </div>
                       </div>
@@ -312,11 +343,11 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
                         <button
                           onClick={() => onChangePrice(recipe.id, recipe.price - 1)}
                           aria-label={`Decrease ${recipe.name} price`}
-                          disabled={recipe.price <= recipe.basePrice}
+                          disabled={recipe.price <= minPrice}
                           className={`w-7 h-7 flex items-center justify-center font-black rounded text-sm ${
-                            recipe.price <= recipe.basePrice ? 'mc-slot text-[#888888] cursor-not-allowed' : 'mc-button-red'
+                            recipe.price <= minPrice ? 'mc-slot text-[#888888] cursor-not-allowed' : 'mc-button-red'
                           }`}
-                          title={`Base price minimum: $${recipe.basePrice}`}
+                          title={`Promo minimum: $${minPrice} (70% of base $${recipe.basePrice})`}
                         >
                           -
                         </button>

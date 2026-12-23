@@ -35,7 +35,10 @@ export const UrbanBuilding3D=memo(function UrbanBuilding3D({p,selected,owned,onS
     const blind=.2+random()*.55;
     box(rooms,0,h/2-blind/2-.035,.075,w-.16,blind,.012,'#a39d8e');
    }
-   if(random()>.64)box(lit,w*.22,-h*.18,.08,w*.34,h*.43,.012,'#c4b295');
+   if(random()>.44){
+    const warm=['#ebd3a1','#f3dca9','#dfc48f'][Math.floor(random()*3)];
+    box(lit,0,0,.048,w-.16,h-.16,.012,warm);
+   }
   }
   for(let level=0;level<floors;level++){
    const y=groundHeight+1.35+level*2.85;
@@ -65,6 +68,7 @@ export const UrbanBuilding3D=memo(function UrbanBuilding3D({p,selected,owned,onS
    metal.box([x,1.03,6.25],[2.38,.06,.08],frame);
    rooms.box([x,1.02,6.235],[2.15,.075,.02],'#88745d');
    for(let k=0;k<4;k++)rooms.box([x-.77+k*.5,1.22,6.238],[.24,.34+random()*.2,.018],['#9e8b6e','#aeaa98','#8b7361'][k%3]);
+   lit.box([x,1.72,6.17],[2.06,1.82,.012],p.kind==='shop'?'#f2dfb5':'#ebd19c');
   }
   rooms.box([0,1.5,6.145],[1.4,2.9,.06],'#20272a');
   metal.box([-.7,1.5,6.26],[.09,2.9,.13],frame);metal.box([.7,1.5,6.26],[.09,2.9,.13],frame);
@@ -77,10 +81,45 @@ export const UrbanBuilding3D=memo(function UrbanBuilding3D({p,selected,owned,onS
   for(const x of [-6.7,6.7])stone.box([x,height+.33,0],[.2,.6,12.2],style.wall);
   for(const z of [-6.1,6.1])metal.box([0,height+.66,z],[13.65,.055,.27],'#78776f');
   for(const x of [-6.7,6.7])metal.box([x,height+.66,0],[.27,.055,12.2],'#78776f');
-  metal.box([-2.7,height+.53,-2],[2.1,.85,1.35],'#7c8080');
-  for(let i=0;i<9;i++)metal.box([-3.53+i*.2,height+.55,-1.31],[.04,.6,.025],'#42494c');
-  metal.branch([1.5,height+.1,-3.4],[1.5,height+1.1,-3.4],.19,.19,'#777c7e');
-  metal.box([1.5,height+1.12,-3.4],[.58,.08,.58],'#686d70');
+  if(!mansard){
+   const roofKit=Math.abs(seed)%4;
+   if(roofKit===0){
+    // Kit 0: Dual HVAC cluster, exhaust vent stack, and roof access hatch.
+    metal.box([-2.9,height+.53,-2.1],[2.3,.86,1.45],'#7f8484');
+    metal.box([-2.9,height+.45,.5],[1.6,.7,1.2],'#8c908e');
+    for(let i=0;i<9;i++)metal.box([-3.8+i*.22,height+.55,-1.36],[.04,.6,.025],'#42494c');
+    metal.branch([1.8,height+.1,-3.3],[1.8,height+1.15,-3.3],.2,.2,'#777c7e');
+    metal.box([1.8,height+1.18,-3.3],[.62,.08,.62],'#686d70');
+    stone.box([3.6,height+.55,2.2],[2.1,.95,1.8],style.trim);
+   }else if(roofKit===1){
+    // Kit 1: Paired raised skylight lanterns with bronze mullions.
+    for(const z of [-2.2,2.1]){
+     metal.box([0,height+.36,z],[6.8,.52,2.4],frame);
+     glass.box([0,height+.65,z],[6.4,.08,2.1],'#8fb0b8');
+     for(let dx=-2.4;dx<=2.4;dx+=1.2)metal.box([dx,height+.7,z],[.08,.07,2.15],frame);
+    }
+    metal.branch([-4.8,height+.1,-3.8],[-4.8,height+1.0,-3.8],.16,.16,'#7a7f80');
+   }else if(roofKit===2){
+    // Kit 2: Two angled solar photovoltaic arrays + utility cabinet.
+    for(const z of [-2.4,1.6]){
+     for(const x of [-3.4,0,3.4]){
+      metal.box([x,height+.32,z],[2.6,.42,.12],'#6a7073');
+      glass.box([x,height+.58,z+.18],[2.85,.07,1.85],'#2d4a63',[.28,0,0]);
+      metal.box([x,height+.59,z+.18],[2.9,.04,.06],'#95a0a6',[.28,0,0]);
+     }
+    }
+    metal.box([-4.9,height+.45,4.1],[1.1,.72,.8],'#83898a');
+   }else{
+    // Kit 3: Planted rooftop terrace deck with timber pergola & perimeter shrubs.
+    stone.box([0,height+.16,0],[9.2,.14,8.2],'#b3946e');
+    for(const x of [-2.8,2.8])for(const z of [-2.4,2.4])metal.box([x,height+1.35,z],[.14,2.3,.14],'#6c553b');
+    for(let dz=-2.4;dz<=2.4;dz+=.68)metal.box([0,height+2.52,dz],[6.0,.1,.14],'#8f704e');
+    for(const x of [-4.1,4.1]){
+     stone.box([x,height+.45,0],[.9,.55,7.4],style.trim);
+     for(let z=-3.0;z<=3.0;z+=1.2)metal.ellipsoid([x,height+.88,z],[.48,.4,.52],'#5c7750');
+    }
+   }
+  }
   }
   if(hotel){
    metal.box([0,groundHeight-.12,7],[5.8,.17,2.4],'#4c5347');
@@ -128,9 +167,10 @@ export const UrbanBuilding3D=memo(function UrbanBuilding3D({p,selected,owned,onS
   <mesh geometry={model.metal} castShadow receiveShadow><SnowSurfaceMaterial roughness={.5} metalness={.28}/></mesh>
   <mesh geometry={model.rooms}><meshStandardMaterial vertexColors roughness={.87}/></mesh>
   <mesh geometry={model.glass}><meshStandardMaterial vertexColors roughness={.16} metalness={.4} envMapIntensity={.85}/></mesh>
-  <mesh geometry={model.lit}><meshStandardMaterial vertexColors roughness={.8} emissive={isNight?'#efc28b':'#000000'} emissiveIntensity={isNight?.65:0}/></mesh>
-  <mesh position={[0,groundHeight-.27,hotel?8.22:6.24]}><boxGeometry args={[hotel?6:12.6,.48,.12]}/><meshStandardMaterial color={p.id==='shop'?p.accent:modern?'#353b40':hotel?'#554c43':'#383f3d'} roughness={.75}/></mesh>
-  <mesh position={[0,groundHeight-.26,hotel?8.288:6.308]}><planeGeometry args={[hotel?5.5:11.8,.4]}/><meshBasicMaterial map={getSignTexture(p.name.toUpperCase())} transparent depthWrite={false}/></mesh>
+  <mesh geometry={model.lit}><meshStandardMaterial vertexColors roughness={.75} emissive={isNight?'#ffd391':'#000000'} emissiveIntensity={isNight?1.15:0}/></mesh>
+  <mesh position={[0,groundHeight-.27,hotel?8.22:6.24]}><boxGeometry args={[hotel?5.6:10.8,.48,.12]}/><meshStandardMaterial color={p.id==='shop'?p.accent:modern?'#353b40':hotel?'#554c43':'#383f3d'} roughness={.75}/></mesh>
+  <mesh position={[0,groundHeight-.26,hotel?8.288:6.308]}><planeGeometry args={[hotel?5.1:10.1,.4]}/><meshBasicMaterial map={getSignTexture(p.name.toUpperCase())} transparent depthWrite={false}/></mesh>
+  {isNight&&<mesh position={[0,.135,hotel?8.0:6.8]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[hotel?2.8:2.4,20]}/><meshBasicMaterial color="#ffd790" transparent opacity={.17} depthWrite={false}/></mesh>}
   {selected&&<mesh position={[0,.11,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[14.5,14]}/><meshBasicMaterial color="#c4ac72" transparent opacity={.2} depthWrite={false}/></mesh>}
   {interactive&&labels&&<Html position={[0,height+1.4,0]} center zIndexRange={[4,0]}><button className={`map-pin ${selected?'selected':''}`} onClick={e=>{e.stopPropagation();onSelect();}} aria-label={`Select ${p.name}`}><span className={owned?'owned-dot':'available-dot'}/>{p.name}<small>{owned?'Your business':'Available'}</small></button></Html>}
  </group>;

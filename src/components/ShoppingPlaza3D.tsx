@@ -170,7 +170,21 @@ export function mallExteriorGeometry(levels:number,openFloors:number,roof=true,d
   glass.box([0,y+2.55,-15.76],[23.7,4.2,.05],lit?'#91aeb8':'#657c89');
   m.box([0,y+.28,-15.8],[24,.55,.24],stone);
   for(let x=-11.5;x<=12;x+=2.8)m.box([x,y+2.55,-15.85],[.08,4.55,.12],frame);
-  if(lit){for(const x of [-8,8])for(const z of [-10,8])m.box([x,y+1.3,z],[3,1.1,1.2],'#ac9676');for(const x of [-3.2,3.2])m.box([x,y+4.55,0],[.12,.06,29],'#e1cfa6');}
+  if(lit){
+   // Faux warm boutique shopfronts & window displays visible behind open-floor glazing.
+   const accents=['#5b7365','#8f6a52','#4f687a','#9e7f4f','#705c72'];
+   for(const x of [-8.35,8.35]){
+    m.box([x,y+2.2,13.6],[6.1,3.6,.18],'#efe4cc');
+    m.box([x,y+3.55,14.8],[5.8,.42,.12],accents[(i+(x>0?2:0))%accents.length]);
+    m.box([x,y+.88,14.7],[4.6,.72,.85],'#c4ad8b');
+    for(const dx of [-1.6,0,1.6])m.box([x+dx,y+1.62,14.7],[.65,.78,.42],dx===0?'#d9c49d':accents[(i+1)%accents.length]);
+    for(const z of [-10,-2,6]){
+     m.box([x,y+1.25,z],[3.2,1.15,1.3],'#b8a180');
+     m.box([x+(x>0?2.6:-2.6),y+2.05,z],[.18,2.9,3.8],'#ebdfc6');
+    }
+   }
+   for(const x of [-3.2,3.2])m.box([x,y+4.55,0],[.14,.08,29],'#f0dca8');
+  }
  }
  if(designId==='garden')for(const x of [-10,-8,-6,6,8,10])m.box([x,height/2,16.05],[.16,height,.55],'#99744e');
  // Stone piers frame the full-height entrance rather than repeating an office-window grid.
@@ -185,8 +199,24 @@ export function mallExteriorGeometry(levels:number,openFloors:number,roof=true,d
   m.box([x1,height/2,z1+.05],[.075,height,.09],bronze);
  }
  if(roof){
-  // Two planted roof terraces flank a large curved skylight.
-  for(const x of [-8.45,8.45]){m.box([x,height+.12,0],[7.3,.25,32],'#c5b59d');m.box([x,height+.35,0],[6.1,.18,28],'#b8a07d');for(const z of [-14.5,14.5]){m.box([x,height+.55,z],[6.25,.8,.7],stone);for(let k=0;k<9;k++)m.ellipsoid([x-2.6+k*.65,height+1.08,z],[.38,.4,.35],'#728164');}for(const z of [-6,6]){m.box([x,height+.65,z],[3.4,.18,1.2],'#9c8160');for(const dx of [-1.4,1.4])m.box([x+dx,height+.36,z],[.1,.6,.8],bronze);}}
+  // Two planted sky-garden roof terraces flank a louvered curved skylight.
+  for(const x of [-8.45,8.45]){
+   m.box([x,height+.12,0],[7.3,.25,32],'#c5b59d');
+   m.box([x,height+.35,0],[6.1,.18,28],'#b89c76');
+   for(const z of [-14.5,-7,0,7,14.5]){
+    const end=Math.abs(z)>10;
+    m.box([x,height+.55,z],[end?6.25:2.2,.75,.7],stone);
+    const count=end?9:3;
+    for(let k=0;k<count;k++)m.ellipsoid([x-(end?2.6:.7)+k*.66,height+1.08,z],[.38,.42,.35],(k+Math.abs(z))%2?'#5b7552':'#728660');
+   }
+   for(const z of [-10.5,-3.5,3.5,10.5]){
+    m.box([x,height+.65,z],[3.1,.16,1.1],'#9c8160');
+    for(const dx of [-1.25,1.25])m.box([x+dx,height+.36,z],[.1,.56,.75],bronze);
+   }
+   // Warm timber trellis pergola bays add unmistakable rooftop depth.
+   for(const dz of [-1.8,1.8])for(const dx of [-2.2,2.2])m.box([x+dx,height+1.45,dz],[.12,2.1,.12],bronze);
+   for(let dz=-1.8;dz<=1.8;dz+=.6)m.box([x,height+2.52,dz],[4.7,.08,.12],'#9c7e58');
+  }
   if(designId==='modern'){
    glass.box([0,height+.25,0],[9.3,.08,31],'#b7cbd3');
    for(let z=-15;z<=15;z+=3)m.box([0,height+.3,z],[9.5,.1,.08],frame);
@@ -194,7 +224,8 @@ export function mallExteriorGeometry(levels:number,openFloors:number,roof=true,d
    const a=n*Math.PI/16,b=(n+1)*Math.PI/16,x1=Math.cos(a)*4.65,x2=Math.cos(b)*4.65,y1=height+.25+Math.sin(a)*2.8,y2=height+.25+Math.sin(b)*2.8;
    const length=Math.hypot(x2-x1,y2-y1),angle=Math.atan2(y2-y1,x2-x1);
    glass.box([(x1+x2)/2,(y1+y2)/2,0],[length,.045,31],'#a2bec9',[0,0,angle]);
-   for(const z of [-15.5,-8,0,8,15.5])m.branch([x1,y1,z],[x2,y2,z],.06,.06,bronze);
+   for(const z of [-15.5,-10,-5,0,5,10,15.5])m.branch([x1,y1,z],[x2,y2,z],.06,.06,bronze);
+   if(n%3===0&&n>0&&n<16)m.box([x1,y1+.05,0],[.07,.07,31],bronze);
    const front=new THREE.BufferGeometry();front.setAttribute('position',new THREE.Float32BufferAttribute([0,height+.2,15.5,x1,y1,15.5,x2,y2,15.5],3));front.computeVertexNormals();glass.add(front,'#b4cdd3');
   }
   // Sculpted entrance canopy and a revolving glass door.
@@ -213,8 +244,13 @@ export function PlazaBuilding3D({p,floors=1,selected=false,owned=false,labels=tr
  useEffect(()=>()=>{model.frame.dispose();model.glass.dispose();},[model]);
  return <group position={p.position} scale={.75} onClick={e=>{if(onSelect){e.stopPropagation();if(e.delta<=5)onSelect();}}}>
   <mesh geometry={model.frame} castShadow receiveShadow><SnowSurfaceMaterial map={getSurfaceMaterial('plaster','#faf7f0').map} roughness={.6} metalness={.14}/></mesh>
-  <mesh geometry={model.glass}><meshPhysicalMaterial vertexColors transparent opacity={.46} roughness={.1} metalness={.35} clearcoat={1} side={THREE.DoubleSide} envMapIntensity={1.1} emissive={isNight?'#b49a78':'#000000'} emissiveIntensity={.2} depthWrite={false}/></mesh>
-  {cutawayFloor===undefined&&<><Sign text={p.name} position={[-8.4,height-1.2,16.2]} width={5.8} height={1.2} color="#5b624e"/><Sign text="SHOPPING MALL" position={[-8.4,height-2.28,16.2]} width={5.8} height={.75} color="#5b624e"/><Sign text="SHOP / DINE / PLAY" position={[8.4,Math.min(6.5,height-1.2),16.3]} width={6} height={.65} color="#826e51"/><Sign text={p.name} position={[0,3.2,17.28]} width={8.8} height={.6} color="#6a604c"/>{floors<PLAZA_FLOORS&&<Sign text={`${floors} floor${floors>1?'s':''} open / more coming soon`} position={[8.4,Math.min(5.65,height-2),16.3]} width={6} height={.45} color="#637176"/>}</>}
+  <mesh geometry={model.glass}><meshPhysicalMaterial vertexColors transparent opacity={.44} roughness={.1} metalness={.32} clearcoat={1} side={THREE.DoubleSide} envMapIntensity={1.1} emissive={isNight?'#f0c98d':'#000000'} emissiveIntensity={isNight?.42:0} depthWrite={false}/></mesh>
+  {cutawayFloor===undefined&&<>
+   <Sign text={`${p.name} · MALL`} position={[-8.4,height-.95,16.18]} width={6.1} height={.88} color="#1f4236"/>
+   {levels>1&&<Sign text="SHOP · DINE · PLAY" position={[8.4,height-.95,16.18]} width={5.8} height={.72} color="#7c6647"/>}
+   <Sign text={p.name} position={[0,3.22,17.28]} width={8.6} height={.58} color="#1f4236"/>
+   {floors<PLAZA_FLOORS&&levels>1&&<Sign text={`${floors} / ${PLAZA_FLOORS} FLOORS OPEN`} position={[8.4,height-1.92,16.18]} width={5.4} height={.44} color="#475b63"/>}
+  </>}
   {selected&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.012,0]}><planeGeometry args={[24.5,32.5]}/><meshBasicMaterial color="#d8b866" transparent opacity={.22}/></mesh>}
   {labels&&onSelect&&<Html position={[0,height+3.5,0]} center zIndexRange={[4,0]}><button className={`map-pin ${selected?'selected':''}`} aria-label={`Select ${p.name}`} onClick={onSelect}><span className={owned?'owned-dot':'available-dot'}/>{p.name}<small>{owned?`${floors} / ${PLAZA_FLOORS} mall floors open`:'Shopping mall · available'}</small></button></Html>}
  </group>;

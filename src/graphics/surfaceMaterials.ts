@@ -55,8 +55,17 @@ const signs=new Map<string,THREE.CanvasTexture>();
 export function getSignTexture(text:string) {
   if(signs.has(text))return signs.get(text)!;
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;
-  const ctx=canvas.getContext('2d')!;ctx.font='600 66px Georgia';ctx.fillStyle='#eee4ca';
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,65,950);
+  const ctx=canvas.getContext('2d')!;
+  const maxWidth=900;
+  let size=66;
+  ctx.font=`600 ${size}px Georgia`;
+  const measured=ctx.measureText(text).width;
+  if(measured>maxWidth){
+    size=Math.max(26,Math.floor(size*(maxWidth/measured)));
+    ctx.font=`600 ${size}px Georgia`;
+  }
+  ctx.fillStyle='#eee4ca';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,65,maxWidth);
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   signs.set(text,map);return map;
 }

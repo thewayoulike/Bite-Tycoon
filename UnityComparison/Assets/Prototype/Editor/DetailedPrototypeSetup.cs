@@ -308,17 +308,24 @@ public static class DetailedPrototypeSetup
         Box("Espresso machine", new(-8, 1.93f, 6), new(1.65f, .57f, .62f), forest);
         Box("Espresso chrome top", new(-8, 2.24f, 6), new(1.7f, .04f, .65f), steel);
         for (int cup = 0; cup < 5; cup++) Cyl("Coffee cup", new(-8.6f + cup * .28f, 2.32f, 6), .075f, .13f, white);
-        Box("Cafe chalkboard", new(-19.8f, 2.8f, 9.55f), new(1.25f, 1.9f, .12f), black);
-        Text("JUNIPER\n\nSEASONAL\nKITCHEN\n\nCoffee  /  Bakery", new(-19.8f, 2.8f, 9.47f), .23f, ivory);
+        Box("Cafe chalkboard frame", new(-19.35f, 3.05f, 9.63f), new(2.31f, 2.06f, .08f), wood);
+        Box("Cafe chalkboard", new(-19.35f, 3.05f, 9.58f), new(2.15f, 1.9f, .08f), black);
+        Text("JUNIPER\nSEASONAL\nKITCHEN\n\nCoffee / Bakery", new(-19.35f, 3.05f, 9.52f), .165f, ivory);
+        // Mount botanical frames flush on the left masonry wall (inner face x = -21.31) facing +X.
+        var wallArtParent = parent;
         for (int i = 0; i < 3; i++)
         {
-            float x = -17 + i * 4;
-            Box("Framed botanical artwork", new(x, 3.35f, 4.8f), new(1.2f, 1.45f, .08f), wood);
-            Box("Art paper", new(x, 3.35f, 4.73f), new(1.06f, 1.3f, .01f), fabric);
+            var art = Group("Botanical wall frame " + (i + 1));
+            art.localPosition = new(-21.27f, 2.85f, -3f + i * 3f);
+            art.localRotation = Quaternion.Euler(0, -90, 0);
+            parent = art;
+            Box("Framed botanical artwork", Vector3.zero, new(1.2f, 1.45f, .08f), wood);
+            Box("Art paper", new(0, 0, -.05f), new(1.06f, 1.3f, .01f), fabric);
             // Simple botanical reliefs catch light rather than using a blank placeholder picture.
-            Rod("Botanical stem", new(x, 2.85f, 4.7f), new(x, 3.83f, 4.7f), .015f, leaf);
-            for (int l = 0; l < 5; l++) Shape("Botanical leaf", PrimitiveType.Sphere, new(x + (l % 2 == 0 ? .14f : -.14f), 3 + l * .16f, 4.69f), new(.32f, .15f, .025f), leaf);
+            Rod("Botanical stem", new(0, -.5f, -.07f), new(0, .48f, -.07f), .015f, leaf);
+            for (int l = 0; l < 5; l++) Shape("Botanical leaf", PrimitiveType.Sphere, new(l % 2 == 0 ? .14f : -.14f, -.35f + l * .16f, -.08f), new(.32f, .15f, .025f), leaf);
         }
+        parent = wallArtParent;
         MenuBoard(-13, -10.2f, "JUNIPER\n\nGood food.\nGood company.\n\nOPEN DAILY");
         // A small sidewalk terrace beside the restaurant.
         for (int i = 0; i < 3; i++)

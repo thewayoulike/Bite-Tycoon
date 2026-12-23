@@ -4,10 +4,16 @@ import type {GameState} from '../hooks/useGameLoop';
 import {RESTAURANT_IDENTITIES,RestaurantIdentity} from '../empire/restaurantIdentity';
 import {MALL_FLOOR_HEIGHT} from '../empire/plaza';
 
+export const WORLD_METER_SCALE=1;
 export const RESTAURANT_SHELL={width:40,depth:38,back:-15,front:23,height:10,scale:.38};
 export const LODGING_STOREY_HEIGHT=2.7;
 export function propertyInteriorPlacement(p:Property,floor=0){
   return {position:[p.position[0],p.position[1]+.13+floor*(p.kind==='plaza'?MALL_FLOOR_HEIGHT*.75:LODGING_STOREY_HEIGHT),p.position[2]] as [number,number,number],scale:p.kind==='restaurant'||p.kind==='cafe'?RESTAURANT_SHELL.scale:.75};
+}
+/** Single coordinate-frame adapter converting legacy 40x38 / 0.75-scaled interiors into 1-unit = 1-meter world space. */
+export function mapToMeters(x:number,z:number,kind:Property['kind']):[number,number]{
+  const scale=kind==='restaurant'||kind==='cafe'?RESTAURANT_SHELL.scale:.75;
+  return [x*scale*WORLD_METER_SCALE,z*scale*WORLD_METER_SCALE];
 }
 export function restaurantAppearance(id:string,state?:Partial<Pick<GameState,'restaurantIdentity'|'wallColor'|'frameColor'|'restaurantLayout'>>,property?:Pick<Property,'name'|'design'>){
   const identity=state?.restaurantIdentity??(id in RESTAURANT_IDENTITIES?id:'diner') as RestaurantIdentity,theme=RESTAURANT_IDENTITIES[identity];

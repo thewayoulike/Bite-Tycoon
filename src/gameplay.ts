@@ -34,7 +34,11 @@ export function activeRecipes(state: MenuState) {
 }
 
 export function demandFor(recipe: Recipe) {
-  return Math.exp(-2.5 * Math.max(0, recipe.price / Math.max(1, recipe.basePrice) - 1));
+  const ratio = recipe.price / Math.max(1, recipe.basePrice);
+  if (ratio < 1) {
+    return Math.min(1.35, 1 + 0.35 * Math.min(1, (1 - ratio) / 0.3));
+  }
+  return Math.exp(-2.5 * (ratio - 1));
 }
 
 export function menuDemand(state: MenuState) {
@@ -72,7 +76,11 @@ export function nextMilestone(state: GameState) {
   if (!state.staff.waiters) return { text: served < 6 ? 'Serve 6 guests to unlock a waiter' : 'First waiter unlocked — visit Staff & Shop', current: Math.min(served, 6), target: 6 };
   if (!state.staff.cleaners) return { text: served < 16 ? 'Serve 16 guests to unlock a cleaner' : 'Cleaner unlocked — visit Staff & Shop', current: Math.min(served, 16), target: 16 };
   if (served < 40) return { text: 'Serve 40 guests to unlock purchasing help', current: served, target: 40 };
-  return { text: 'Build a profitable shift · keep walkouts below 10%', current: state.weekStats.served, target: Math.max(20, state.weekStats.served + state.weekStats.lost) };
+  if ((state.restaurantLevel ?? 1) < 2) return { text: served < 60 ? 'Serve 60 guests for Restaurant Level 2 (+menu slots)' : 'Level 2 ready — upgrade in Staff & Shop', current: Math.min(served, 60), target: 60 };
+  if (state.tables.length < 6) return { text: 'Expand dining room to 6 tables', current: state.tables.length, target: 6 };
+  if ((state.performance?.profitableStreak ?? 0) < 1) return { text: 'Finish a profitable shift with walkouts under 10%', current: state.weekStats.served, target: Math.max(20, state.weekStats.served + state.weekStats.lost) };
+  if ((state.restaurantLevel ?? 1) < 3) return { text: served < 180 ? 'Serve 180 guests for Level 3 (unlocks Hotels)' : 'Level 3 ready — upgrade in Staff & Shop', current: Math.min(served, 180), target: 180 };
+  return { text: 'Expand into new businesses via Property Market', current: state.weekStats.served, target: Math.max(25, state.weekStats.served + state.weekStats.lost) };
 }
 
 export function toggleMenuRecipe(state: GameState, id: string, menuLimit=restaurantMenuLimit(state)): GameState {
@@ -131,7 +139,7 @@ export function applyManagerPurchases(state: GameState, addedRecipeId?: string):
 }
 
 export function finishShift(state: GameState): GameState {
-  let spoiledCost = state.weekStats.spoilage??0;
+  let endOfWeekSpoiled = 0;
   const inventory = { ...state.inventory };
   const inventoryBatches = { ...state.inventoryBatches };
   for (const id of state.stockroom?[]:Object.keys(inventory)) {
@@ -140,10 +148,11 @@ export function finishShift(state: GameState): GameState {
     inventoryBatches[id] = (inventoryBatches[id] || []).flatMap(batch => {
       const used = Math.min(remaining, batch.qty);
       remaining -= used;
-      spoiledCost += used * batch.costPerUnit;
+      endOfWeekSpoiled += used * batch.costPerUnit;
       return batch.qty > used ? [{ ...batch, qty: batch.qty - used }] : [];
     });
   }
+  const spoiledCost = (state.weekStats.spoilage ?? 0) + endOfWeekSpoiled;
   const { served, lost, revenue, tips, foodCost, wages: accruedWages, fees } = state.weekStats;
   const wages = Math.round(accruedWages * 100) / 100;
   const profit = revenue - foodCost - wages - fees - spoiledCost;
@@ -158,14 +167,14 @@ export function finishShift(state: GameState): GameState {
       : spoiledCost > revenue * 0.15 ? 'Unused stock ate into your profit. Buy smaller batches or lower the manager’s stock target.'
       : profit < 0 ? 'Costs exceeded sales. Review wages and food margins before expanding.'
       : 'Service is working. Try a new dish or more tables when your team has spare capacity.')
-      + (lost > 0 ? ' Unfinished orders returned their ingredients.' : ''),
+      + (lost > 0 ? ' Unstarted orders returned raw ingredients; partially cooked walkouts counted as food waste.' : ''),
   };
   return {
     ...state, inventory, inventoryBatches,
     lastWeekItemSales: {...Object.fromEntries(activeRecipes(state).map(r=>[r.id,0])),...state.weekStats.itemsSold},
     pendingPayroll: [...state.pendingPayroll, { amount: wages, dueWeek: state.week + 1 }], phase: 'planning', isRestaurantOpen: false,
     week: state.week + 1, time: 0, weekSummary: summary, priorityTableId: null,
-    stats: { ...state.stats, salaryCosts: state.stats.salaryCosts + wages, spoilageCosts: state.stats.spoilageCosts + (state.stockroom?0:spoiledCost), totalExpenses: state.stats.totalExpenses + wages + (state.stockroom?0:spoiledCost) },
+    stats: { ...state.stats, salaryCosts: state.stats.salaryCosts + wages, spoilageCosts: state.stats.spoilageCosts + (state.stockroom?0:endOfWeekSpoiled), totalExpenses: state.stats.totalExpenses + wages + (state.stockroom?0:endOfWeekSpoiled) },
     weekStats: { revenue: 0, tips: 0, served: 0, lost: 0, itemsSold: {}, foodCost: 0, wages: 0, fees: 0 },
     manager: { ...state.manager, spent: 0 },
     tables: state.tables.map(t => ({ ...t, customerId: null, isDirty: false })),
@@ -186,9 +195,10 @@ export function hireStaff(state: GameState, type: keyof typeof STAFF_UNLOCKS): G
   const count = type === 'manager' ? Number(state.staff.hasManager) : state.staff[`${type}s`];
   const cost = type === 'manager' ? MANAGER_COST : UPGRADE_COSTS[type](count);
   if (state.money < cost) return state;
-  const next = { ...state, money: state.money - cost, staff: { ...state.staff },
+  const seq = state.nextEntityId ?? 1;
+  const next = { ...state, nextEntityId: seq + 1, money: state.money - cost, staff: { ...state.staff },
     stats: { ...state.stats, managerCosts: state.stats.managerCosts + cost, totalExpenses: state.stats.totalExpenses + cost } };
-  const id = `${type}_${Date.now()}_${count}`;
+  const id = `${type}_${seq}_${count}`;
   if (type === 'manager') next.staff.hasManager = true;
   if (type === 'chef') {
     next.staff.chefs++;

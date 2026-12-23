@@ -19,7 +19,8 @@ import {
   CeilingBeams3D,
   AttractiveBarCounter3D,
   PendantLamp3D,
-  IndoorPlant3D
+  IndoorPlant3D,
+  HostessPodium3D
 } from './RestaurantDecor3D';
 import {
   GasBurners3D,
@@ -142,28 +143,41 @@ const CustomerMember3D = ({ index, customer, table, tables, color, seed, castId,
   const leaving=customer.state==='leaving',signature=layoutKey(tables);
   const seatedOnMount=useRef(customer.state!=='entering');
   const [isWalking,setIsWalking]=useState(false),[isSitting,setIsSitting]=useState(seatedOnMount.current&&!leaving);
+  const walkingRef=useRef(false),sittingRef=useRef(seatedOnMount.current&&!leaving);
   const arrival=useMemo(()=>customerSeatPath(table,index,tables),[table.id,table.x,table.y,index,signature]);
   const route=useMemo(()=>leaving?[...arrival].reverse():arrival,[arrival,leaving]);
   const cursor=useRef(seatedOnMount.current&&!leaving?route.length:1),delay=useRef(index*.35);
   useEffect(()=>{cursor.current=leaving?1:seatedOnMount.current?route.length:1;delay.current=index*.35;},[route]);
-  const initial=useRef(seatedOnMount.current?seatPoint(table,index):{x:0,z:ROOM.entry});
+  const laneSpread=(index-1.5)*.38;
+  const initial=useRef(seatedOnMount.current?seatPoint(table,index):{x:Math.max(-.85,Math.min(.85,laneSpread)),z:ROOM.entry});
   useFrame((_,delta)=>{
     if(!ref.current||!gameSpeed)return;
-    let elapsed=Math.min(delta,.25)*gameSpeed;
+    const clampedDelta=Math.min(delta,.1);
+    let elapsed=clampedDelta*gameSpeed;
     if(delay.current>0){const waiting=Math.min(delay.current,elapsed);delay.current-=waiting;elapsed-=waiting;}
     let distance=4*elapsed;const position=ref.current.position;
     const before={x:position.x,z:position.z};
     while(distance>0&&cursor.current<route.length){
-      const next=route[cursor.current],length=Math.hypot(next.x-position.x,next.z-position.z);
-      if(length<=distance){position.x=next.x;position.z=next.z;cursor.current++;distance-=length;}
-      else{position.x+=(next.x-position.x)/length*distance;position.z+=(next.z-position.z)/length*distance;distance=0;}
+      const wp=route[cursor.current],finalStop=cursor.current>=route.length-1;
+      let tx=wp.x,tz=wp.z;
+      if(!finalStop&&cursor.current>0){
+        const prev=route[cursor.current-1],nearDoor=Math.abs(wp.z-23)<2.2||Math.abs(prev.z-23)<2.2;
+        if(!nearDoor){
+          const dx=wp.x-prev.x,dz=wp.z-prev.z,len=Math.hypot(dx,dz);
+          if(len>.2){tx=Math.max(-19.1,Math.min(19.1,tx+(-dz/len)*laneSpread*.45));tz+=(dx/len)*laneSpread*.45;}
+        }
+      }
+      const length=Math.hypot(tx-position.x,tz-position.z);
+      if(length<=distance){position.x=tx;position.z=tz;cursor.current++;distance-=length;}
+      else{position.x+=(tx-position.x)/length*distance;position.z+=(tz-position.z)/length*distance;distance=0;}
     }
     const walking=Math.hypot(position.x-before.x,position.z-before.z)>.0001;
     const sitting=!leaving&&cursor.current===route.length&&route.length>1;
-    setIsWalking(walking);setIsSitting(sitting);
+    if(walking!==walkingRef.current){walkingRef.current=walking;setIsWalking(walking);}
+    if(sitting!==sittingRef.current){sittingRef.current=sitting;setIsSitting(sitting);}
     const angle=sitting?DINING_SEATS[index%4].rotation:walking?Math.atan2(position.x-before.x,position.z-before.z):ref.current.rotation.y;
     const difference=Math.atan2(Math.sin(angle-ref.current.rotation.y),Math.cos(angle-ref.current.rotation.y));
-    ref.current.rotation.y+=difference*Math.min(1,delta*12*gameSpeed);
+    ref.current.rotation.y+=difference*Math.min(1,clampedDelta*12*gameSpeed);
   });
   return <group ref={ref} name={'dining-guest-'+customer.id+'-'+index} position={[initial.current.x,0,initial.current.z]} rotation={[0,seatedOnMount.current&&!leaving?DINING_SEATS[index%4].rotation:0,0]}>
     {customer.isVIP&&index===0&&<VIPCrown3D position={[0,4.5,0]}/>}
@@ -234,12 +248,48 @@ const Customer3D = ({ customer, table, tables, actions, staff, gameSpeed }: any)
   );
 };
 
+function stepVisualStaffRoute(
+  pos: THREE.Vector3,
+  entity: { x: number; y: number; walkRoute?: { x: number; z: number }[]; walkDestination?: string; walkStep?: number },
+  clampedDelta: number,
+  gameSpeed: number,
+  tracker: { dest: string; step: number }
+) {
+  const dest = entity.walkDestination ?? '';
+  if (dest !== tracker.dest) {
+    tracker.dest = dest;
+    tracker.step = 1;
+  }
+  const route = entity.walkRoute;
+  const maxStep = entity.walkStep ?? route?.length ?? 0;
+  let targetX = entity.x;
+  let targetZ = entity.y;
+  if (route && route.length > 1 && tracker.step < Math.min(maxStep, route.length)) {
+    const wp = route[tracker.step];
+    const dWp = Math.hypot(wp.x - pos.x, wp.z - pos.z);
+    if (dWp < 0.25) tracker.step++;
+    if (tracker.step < Math.min(maxStep, route.length)) {
+      targetX = route[tracker.step].x;
+      targetZ = route[tracker.step].z;
+    }
+  }
+  const dx = targetX - pos.x;
+  const dz = targetZ - pos.z;
+  const dist = Math.hypot(dx, dz);
+  const alpha = 1 - Math.exp(-clampedDelta * 12 * gameSpeed);
+  pos.x += dx * alpha;
+  pos.z += dz * alpha;
+  return { dx, dz, dist };
+}
+
 const Waiter3D = ({ index, state, actions }: any) => {
   const ref = useRef<THREE.Group>(null);
   const entity = state.waiterEntities[index];
   const isInitializedRef = useRef(false);
   const targetAngleRef = useRef(0);
   const [isWalking, setIsWalking] = useState(false);
+  const isWalkingRef = useRef(false);
+  const routeTrackerRef = useRef({ dest: '', step: 1 });
 
   useFrame((threeState, delta) => {
     if (!ref.current || !entity || state.gameSpeed === 0) return;
@@ -249,28 +299,19 @@ const Waiter3D = ({ index, state, actions }: any) => {
       isInitializedRef.current = true;
     }
 
-    // Smooth position interpolation without frame stutter
-    const targetX = entity.x;
-    const targetZ = entity.y;
-    const dx = targetX - ref.current.position.x;
-    const dz = targetZ - ref.current.position.z;
-    const dist = Math.hypot(dx, dz);
-
-    const lerpSpeed = 1 - Math.exp(-delta * 9 * state.gameSpeed);
-    ref.current.position.x += dx * lerpSpeed;
-    ref.current.position.z += dz * lerpSpeed;
+    const clampedDelta = Math.min(delta, 0.1);
+    const { dx, dz, dist } = stepVisualStaffRoute(ref.current.position, entity, clampedDelta, state.gameSpeed, routeTrackerRef.current);
 
     const moving = dist > 0.12 && entity.state !== 'idle' && entity.state !== 'taking_order' && entity.state !== 'on_break';
-    if (moving !== isWalking) {
+    if (moving !== isWalkingRef.current) {
+      isWalkingRef.current = moving;
       setIsWalking(moving);
     }
 
     // Heading direction
     if (dist > 0.12) {
-      // Actively walking: smoothly face movement direction
       targetAngleRef.current = Math.atan2(dx, dz);
     } else if (entity.state === 'taking_order') {
-      // At table: turn to face table center
       const table = state.tables.find((t: any) => t.id === entity.targetTableId);
       if (table) {
         const tableX = mapPos(table.x);
@@ -278,15 +319,13 @@ const Waiter3D = ({ index, state, actions }: any) => {
         targetAngleRef.current = Math.atan2(tableX - ref.current.position.x, tableZ - ref.current.position.z);
       }
     } else if (entity.state === 'idle' || entity.state === 'on_break') {
-      // At kitchen bar counter / resting: face welcoming towards dining room (+Z)
       targetAngleRef.current = 0;
     }
 
-    // Shortest-arc angle lerp (prevents 360-degree snap spins)
     let angleDiff = targetAngleRef.current - ref.current.rotation.y;
     while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
     while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-    ref.current.rotation.y += angleDiff * (1 - Math.exp(-delta * 8 * state.gameSpeed));
+    ref.current.rotation.y += angleDiff * (1 - Math.exp(-clampedDelta * 8 * state.gameSpeed));
   });
 
   if (!entity) return null;
@@ -315,6 +354,8 @@ const Cleaner3D = ({ index, state, actions }: any) => {
   const isInitializedRef = useRef(false);
   const targetAngleRef = useRef(0);
   const [isWalking, setIsWalking] = useState(false);
+  const isWalkingRef = useRef(false);
+  const routeTrackerRef = useRef({ dest: '', step: 1 });
 
   useFrame((threeState, delta) => {
     if (!ref.current || !entity || state.gameSpeed === 0) return;
@@ -324,16 +365,12 @@ const Cleaner3D = ({ index, state, actions }: any) => {
       isInitializedRef.current = true;
     }
 
-    const dx = entity.x - ref.current.position.x;
-    const dz = entity.y - ref.current.position.z;
-    const dist = Math.hypot(dx, dz);
-
-    const lerpSpeed = 1 - Math.exp(-delta * 9 * state.gameSpeed);
-    ref.current.position.x += dx * lerpSpeed;
-    ref.current.position.z += dz * lerpSpeed;
+    const clampedDelta = Math.min(delta, 0.1);
+    const { dx, dz, dist } = stepVisualStaffRoute(ref.current.position, entity, clampedDelta, state.gameSpeed, routeTrackerRef.current);
 
     const moving = dist > 0.12 && entity.state !== 'idle' && entity.state !== 'cleaning' && entity.state !== 'on_break';
-    if (moving !== isWalking) {
+    if (moving !== isWalkingRef.current) {
+      isWalkingRef.current = moving;
       setIsWalking(moving);
     }
 
@@ -351,7 +388,7 @@ const Cleaner3D = ({ index, state, actions }: any) => {
     let angleDiff = targetAngleRef.current - ref.current.rotation.y;
     while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
     while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-    ref.current.rotation.y += angleDiff * (1 - Math.exp(-delta * 8 * state.gameSpeed));
+    ref.current.rotation.y += angleDiff * (1 - Math.exp(-clampedDelta * 8 * state.gameSpeed));
   });
 
   if (!entity) return null;
@@ -366,33 +403,43 @@ const Cleaner3D = ({ index, state, actions }: any) => {
 
 const Chef3D = ({ index, state, actions }: any) => {
   const ref = useRef<THREE.Group>(null);
-  const [target, setTarget] = useState([-5 + index * 2.5, -12.5]);
+  const targetRef = useRef<[number, number]>([-5 + index * 2.5, -12.5]);
   const [isWalking, setIsWalking] = useState(false);
+  const isWalkingRef = useRef(false);
   const targetAngleRef = useRef(0);
   const entity = state.chefEntities[index] || { stamina: 100, state: 'idle', id: `c_${index}` };
 
   useFrame((threeState, delta) => {
     if (state.gameSpeed === 0) return;
     if (entity.state === 'on_break') {
-      setIsWalking(false);
+      if (isWalkingRef.current) {
+        isWalkingRef.current = false;
+        setIsWalking(false);
+      }
       return;
     }
-    const elapsed = delta * state.gameSpeed;
-    if (Math.random() < 1 - Math.exp(-.9 * elapsed)) {
-      setTarget([-5 + index * 2.5 + (Math.random() * 3 - 1.5), -12.5 + (Math.random() * 0.8 - 0.4)]);
+    const elapsed = Math.min(delta, 0.1) * state.gameSpeed;
+    if (Math.random() < 1 - Math.exp(-0.9 * elapsed)) {
+      const cx = Math.max(-17.5, Math.min(17.5, -5 + index * 2.5 + (Math.random() * 3 - 1.5)));
+      const cz = Math.max(-13.8, Math.min(-11.6, -12.5 + (Math.random() * 0.8 - 0.4)));
+      targetRef.current = [cx, cz];
     }
     if (ref.current) {
-      const dx = target[0] - ref.current.position.x;
-      const dz = target[1] - ref.current.position.z;
+      const dx = targetRef.current[0] - ref.current.position.x;
+      const dz = targetRef.current[1] - ref.current.position.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist > 0.1) {
-        setIsWalking(true);
-        ref.current.position.x += dx * (1 - Math.exp(-elapsed * 2.5));
-        ref.current.position.z += dz * (1 - Math.exp(-elapsed * 2.5));
+      const walking = dist > 0.1;
+      if (walking !== isWalkingRef.current) {
+        isWalkingRef.current = walking;
+        setIsWalking(walking);
+      }
+      if (walking) {
+        const alpha = 1 - Math.exp(-elapsed * 2.5);
+        ref.current.position.x += dx * alpha;
+        ref.current.position.z += dz * alpha;
         targetAngleRef.current = Math.atan2(dx, dz);
       } else {
-        setIsWalking(false);
         targetAngleRef.current = 0; // Face dining area
       }
 
@@ -481,9 +528,10 @@ const AnimatedDoor = memo(({ isNear, position = [0, 0, 14.8], rotation = [0, Mat
   useFrame((state, delta) => {
     const targetZLeft = isNear ? -1.5 : -0.75;
     const targetZRight = isNear ? 1.5 : 0.75;
+    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 5);
     if (leftDoorRef.current && rightDoorRef.current) {
-      leftDoorRef.current.position.z = THREE.MathUtils.lerp(leftDoorRef.current.position.z, targetZLeft, delta * 5);
-      rightDoorRef.current.position.z = THREE.MathUtils.lerp(rightDoorRef.current.position.z, targetZRight, delta * 5);
+      leftDoorRef.current.position.z = THREE.MathUtils.lerp(leftDoorRef.current.position.z, targetZLeft, alpha);
+      rightDoorRef.current.position.z = THREE.MathUtils.lerp(rightDoorRef.current.position.z, targetZRight, alpha);
     }
   });
 
@@ -708,11 +756,14 @@ return <>
         <PendantLamp3D position={[-7, 9.8, 6]} isNight={isNight} />
         <PendantLamp3D position={[7, 9.8, 6]} isNight={isNight} />
 
-        {/* Corner architectural houseplants */}
+        {/* Corner & side-wall architectural houseplants */}
         <IndoorPlant3D position={[-18.5, 0, -13.5]} type="tall" />
         <IndoorPlant3D position={[18.5, 0, -13.5]} type="fiddle" />
+        <IndoorPlant3D position={[-18.6, 0, 4]} type="palm" />
+        <IndoorPlant3D position={[18.6, 0, 4]} type="tall" />
         <IndoorPlant3D position={[-18.5, 0, 21]} type="palm" />
         <IndoorPlant3D position={[18.5, 0, 21]} type="fiddle" />
+        <HostessPodium3D position={[3.8, 0, 20.4]} isNight={isNight} />
 
         {isNight && <pointLight position={[0, 6, 0]} intensity={75} distance={32} color="#ffdab1" />}
 

@@ -5,8 +5,8 @@ import {getSurfaceMaterial} from '../graphics/surfaceMaterials';
 /** One asphalt texture, world-scale grain and weather treatment across the entire map. */
 export function CityRoadMaterial({wet=0,snow=0}:{wet?:number;snow?:number}){
  const material=useMemo(()=>{
-  const m=getSurfaceMaterial('asphalt','#494c51',1,1).clone();
-  m.color.set(wet?'#b1b6be':'#ffffff');m.roughness=wet?.24:.92;m.metalness=wet?.25:0;
+  const m=getSurfaceMaterial('asphalt','#5c5a53',1,1).clone();
+  m.color.set(wet?'#b4bac2':'#ffffff');m.roughness=wet?.28:.94;m.metalness=wet?.2:0;
   m.onBeforeCompile=shader=>{
    shader.uniforms.roadSnow={value:snow};shader.uniforms.roadSnowColor={value:new Color('#818990')};
    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>

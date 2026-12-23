@@ -13,8 +13,8 @@ using UnityEngine.InputSystem;
 [Serializable] public class BusinessFrame : BusinessContents
 {
     public BusinessContents[] frontages;
-    public int version, floor, week, day, revision; public string focus, selected, detail, area, weather; public bool night, cutaway, fast, meter, market;
-    public float hours, wind, snow, rain; public BusinessProperty[] properties;
+    public int version, layoutVersion, floor, week, day, revision; public string focus, selected, detail, area, weather; public bool night, cutaway, fast, meter, market;
+    public float hours, wind, snow, rain, simTime; public BusinessProperty[] properties;
 }
 [Serializable] public class BusinessProperty { public string id, name, kind, offer, accent, wall, design, tenure, siteId, cityCategory; public float x, z, stock; public int floors,exteriorFloors; public bool owned,existing,preserveExterior; }
 [Serializable] public class BusinessTable { public string id, customer; public float x, z; public bool dirty; public BusinessMeal[] meals; }
@@ -147,7 +147,14 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         else if (p.kind == "land")
         {
             Box(architecture, "Land parcel", new(0, .08f, 0), new(19, .13f, 19), ColorMat("8E9277"));
-            for (int i = -1; i <= 1; i += 2) { Box(architecture, "Site boundary", new(i * 9.4f, .8f, 0), new(.12f, 1.5f, 19), wood); Box(architecture, "Site boundary", new(0, .8f, i * 9.4f), new(19, 1.5f, .12f), wood); }
+            Box(architecture, "Site lawn", new(0, .14f, 0), new(18.6f, .12f, 18.6f), ColorMat("6E885B"));
+            for (int i = -1; i <= 1; i += 2) {
+                Box(architecture, "Site hedge", new(i * 9.0f, .52f, 0), new(.55f, .72f, 18.6f), ColorMat("496645"));
+                Box(architecture, "Site hedge", new(0, .52f, i * 9.0f), new(18.6f, .72f, .55f), ColorMat("496645"));
+                Box(architecture, "Site boundary", new(i * 9.4f, .42f, 0), new(.12f, .55f, 19), wood);
+                Box(architecture, "Site boundary", new(0, .42f, i * 9.4f), new(19, .55f, .12f), wood);
+                Plant(architecture, new(i * 7.2f, .2f, -7.2f), 1.35f);
+            }
         }
         else if (p.kind == "park") Park(architecture);
         else if (p.kind == "plaza") MallExterior(architecture,p);
@@ -356,6 +363,14 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             DecorateLobby(rooms, p); Interaction(rooms, new(0, 1.2f, 4), new(7, 2, 2), "run"); return;
         }
         int perFloor = p.kind == "hotel" ? 4 : p.kind == "plaza" ? 4 : 3;
+        if (p.kind != "plaza")
+        {
+            // Hallway runner & subtle rear cornice anchor upper cutaway floors cleanly.
+            Box(rooms, "Hallway carpet runner", new(0, .47f, -6.5f), new(21.2f, .025f, 2.5f), ColorMat(p.kind == "hotel" ? "355046" : "6E6254"));
+            Box(rooms, "Hallway brass edge", new(0, .48f, -5.32f), new(21.2f, .016f, .09f), ColorMat("B89C68"));
+            Box(rooms, "Hallway brass edge", new(0, .48f, -7.68f), new(21.2f, .016f, .09f), ColorMat("B89C68"));
+            Box(rooms, "Upper elevator core", new(-9.4f, 1.85f, -6.5f), new(1.8f, 2.8f, 1.6f), ColorMat("4D5659"));
+        }
         for (int n = 0; n < perFloor; n++)
         {
             int index = (frame.floor - 1) * perFloor + n; if (p.kind == "plaza") index = frame.floor * 4 + n;
@@ -365,19 +380,35 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             var room = Group(rooms, "Unit " + index); room.localPosition = new(x, .44f, 2);
             Box(room, "Timber floor", new(0, -.02f, 0), new(width - .12f, .04f, 12), wood);
             Box(room, "Room partition", new(-width / 2, 1.5f, 0), new(.12f, 3, 12), plaster);
+            Box(room, "Cutaway cap", new(-width / 2, 3.02f, 0), new(.18f, .06f, 12.06f), ColorMat("F1EBE0"));
+            if (n == perFloor - 1) Box(room, "Room end partition", new(width / 2, 1.5f, 0), new(.12f, 3, 12), plaster);
             Box(room, "Bathroom partition", new(width / 2 - 1.2f, 1.25f, 3.5f), new(2.3f, 2.5f, .1f), plaster);
             Box(room, "Bathroom tile floor", new(width / 2 - 1.25f, .02f, 4.7f), new(2.2f, .035f, 2.3f), paving);
             Box(room, "Vanity", new(width / 2 - .5f, .55f, 4.5f), new(.7f, 1.1f, 1.6f), plaster);
             if (p.kind == "plaza")
             {
-                Label(room, string.IsNullOrEmpty(u.tenant) ? "AVAILABLE TO RENT" : u.tenant, new(0, 2.5f, -5.8f), .4f);
+                Box(room, "Shop fascia plaque", new(0, 2.55f, -5.85f), new(width - .4f, .62f, .1f), ColorMat("243B34"));
+                Label(room, string.IsNullOrEmpty(u.tenant) ? "AVAILABLE TO RENT" : u.tenant, new(0, 2.55f, -5.92f), .28f);
                 Box(room, "Shop glass", new(0, 1.4f, -5.9f), new(width - .3f, 2.8f, .05f), glass);
                 Box(room, "Shop display counter", new(0, .65f, -3), new(width - 1.5f, 1.3f, 1), wood);
             }
             else
             {
+                // Half-height cutaway front wall with doorway gap so rooms read as enclosed interiors.
+                float wing = Mathf.Max(.6f, (width - 1.55f) * .5f);
+                foreach (int side in new[] { -1, 1 }) {
+                    Box(room, "Cutaway front wall", new(side * (width * .5f - wing * .5f), .45f, -5.95f), new(wing, .9f, .12f), plaster);
+                    Box(room, "Cutaway front cap", new(side * (width * .5f - wing * .5f), .92f, -5.95f), new(wing + .04f, .05f, .16f), ColorMat("F1EBE0"));
+                    Box(room, "Door jamb", new(side * .75f, .52f, -5.95f), new(.09f, 1.04f, .16f), wood);
+                }
                 FurnishGuestRoom(room,p.kind,u.type,width,u.dirty);
-                Label(room, (p.kind == "hotel" ? "ROOM " : "HOME ") + (frame.floor * 100 + n + 1) + (u.dirty ? " · CLEANING" : u.occupied ? " · OCCUPIED" : " · READY"), new(0, 2.8f, -5.9f), .26f);
+                // Framed Forest & Gold status plaque replaces raw floating white text.
+                string status = u.dirty ? "CLEAN" : u.occupied ? "OCCUPIED" : "READY";
+                string badgeBg = u.dirty ? "7C4A22" : u.occupied ? "1B4336" : "2B4854";
+                float plaqueW = Mathf.Min(width - .9f, 3.2f);
+                Box(room, "Room plaque trim", new(0, 1.24f, -5.96f), new(plaqueW + .08f, .44f, .06f), ColorMat("C2A466"));
+                Box(room, "Room plaque", new(0, 1.24f, -5.99f), new(plaqueW, .36f, .06f), ColorMat(badgeBg));
+                Label(room, (p.kind == "hotel" ? "RM " : "APT ") + (frame.floor * 100 + n + 1) + " · " + status, new(0, 1.24f, -6.04f), .16f);
             }
             Interaction(room, new(0, 1, 0), new(width - .3f, 2, 11), "prices", index);
         }

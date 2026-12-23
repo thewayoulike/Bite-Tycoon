@@ -90,6 +90,7 @@ export function createProposalSample(level:number,restaurantTypes:RestaurantAssi
   }
   empire.district=districtView(empire);
   if(weather){
+    if(weather==='snow')empire.district.week=13;
     for(let seed=1;seed<10000;seed++)if(weatherForDay(empire.district.week,empire.district.day,seed).kind===weather){empire.district.weatherSeed=seed;break;}
   }
   return setEmpireSpeed(empire,0);

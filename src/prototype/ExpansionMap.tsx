@@ -1,8 +1,10 @@
-import {AirportAndCoast3D,CoastalGround3D} from '../components/AirportAndCoast3D';
+import {Suspense,lazy,useEffect,useMemo,useRef,useState} from 'react';
+import {CoastalGround3D} from '../components/AirportAndCoast3D';
 import {showPropertyLabel} from '../empire/propertyMarket';
 import {OuterRoads3D} from '../components/OuterRoads3D';
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+
+const AirportAndCoast3D=lazy(()=>import('../components/AirportAndCoast3D').then(m=>({default:m.AirportAndCoast3D})));
 import { Html, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {propertyById} from './expansionModel';
@@ -24,6 +26,7 @@ import {CitySkyline3D} from '../components/CitySkyline3D';
 import {CommercialPlots3D} from '../components/CommercialPlots3D';
 import {NeighborhoodDistricts3D} from '../components/NeighborhoodDistricts3D';
 import {CITY_AVENUES,CITY_CROSS_STREETS} from '../graphics/cityDistrictLayout';
+import {advanceTrafficClock,evaluateLoopCarSpeed,registerLoopCar,unregisterLoopCar} from '../graphics/cityTraffic';
 import {CITY_VIEWS,MAP_MOUSE_BUTTONS,MAP_TOUCHES,constrainCityPan} from '../graphics/cityNavigation';
 import {CityRailway3D} from '../components/CityRailway3D';
 import {IndustrialSmoke3D} from '../components/IndustrialSmoke3D';
@@ -36,8 +39,8 @@ import {cityCameraNear} from '../graphics/sceneryPerformance';
 const AVENUES=CITY_AVENUES;
 const CROSS_STREETS=CITY_CROSS_STREETS;
 const BLOCK_COLUMNS=[-50,-25,0,25,50];
-// Pavement paths stop short of junctions and stay outside the building footprints.
-const routes: [number,number][][]=[[[8.65,-6],[8.65,29]], [[-16.3,-5],[-16.3,5],[-16.95,5],[-16.95,8],[-16.3,8],[-16.3,29],[-16.3,8],[-16.95,8],[-16.95,5],[-16.3,5]], [[33.7,-5],[33.7,5],[32.9,5],[32.9,8],[33.7,8],[33.7,29],[33.7,8],[32.9,8],[32.9,5],[33.7,5]], [[-58.9,-56],[-58.9,-17]], [[58.8,-55],[58.8,-18]], [[58.8,-4],[58.8,29]]];
+// Curb-anchored sidewalk centerlines keeping >= 0.9m clearance from all building walls and shop trim.
+const routes: [number,number][][]=[[[8.55,-6],[8.55,28]], [[-16.05,-14],[-16.05,4]], [[32.85,-14],[32.85,4]], [[-58.95,-56],[-58.95,-17]], [[58.95,-55],[58.95,-18]], [[58.95,-4],[58.95,29]]];
 function PublicGarden({labels=true,gameSpeed=1,isNight=false}:{labels?:boolean;gameSpeed?:number;isNight?:boolean}) {
   const b=useMemo(()=>createBusiness('owned'),[]);
   return <group position={PUBLIC_GARDEN.position}>
@@ -46,13 +49,26 @@ function PublicGarden({labels=true,gameSpeed=1,isNight=false}:{labels?:boolean;g
   </group>;
 }
 function Car({bounds=[-39,39,-64,64],offset=0,color='#597978',gameSpeed=1,isNight=false}:{bounds?:[number,number,number,number];offset?:number;color?:string;gameSpeed?:number;isNight?:boolean}){
-  const ref=useRef<THREE.Group>(null),elapsed=useRef(0);
-  useFrame((_,delta)=>{elapsed.current+=delta*gameSpeed;if(!ref.current)return;
+  const ref=useRef<THREE.Group>(null),progress=useRef(offset),carId=useRef<number|null>(null);
+  useEffect(()=>{
+    const id=registerLoopCar(bounds[0],bounds[3],Math.PI/2);
+    carId.current=id;
+    return()=>{unregisterLoopCar(id);carId.current=null;};
+  },[bounds]);
+  useFrame((state,delta)=>{
+    if(!ref.current)return;
+    const clamped=Math.min(delta,.1);
+    advanceTrafficClock(clamped,gameSpeed,Math.round(state.clock.elapsedTime*1000));
     const [left,right,back,front]=bounds,width=right-left,depth=front-back;
-    let d=(elapsed.current*4+offset)%(2*(width+depth));
+    const total=2*(width+depth);
+    let d=((progress.current%total)+total)%total;
     const lengths=[width,depth,width,depth];let side=0;while(d>lengths[side]&&side<3){d-=lengths[side];side++;}
     const positions:[number,number,number][]=[[left+d,0,front],[right,0,front-d],[right-d,0,back],[left,0,back+d]];
-    ref.current.position.set(...positions[side]);ref.current.rotation.y=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
+    const heading=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
+    const [px,,pz]=positions[side];
+    const scale=carId.current!==null?evaluateLoopCarSpeed(carId.current,px,pz,heading):1;
+    progress.current+=clamped*gameSpeed*4*scale;
+    ref.current.position.set(px,0,pz);ref.current.rotation.y=heading;
   });
   return <group ref={ref}><RoundedCarBody3D color={color} speed={27} gameSpeed={gameSpeed} isNight={isNight}/></group>;
 }
@@ -115,7 +131,7 @@ useFrame(({camera})=>{const near=camera.position.length()<230;if(near!==previous
 const businessLabels=labels&&nearCenter;
 const developmentKey=Object.keys(market?.parcels??{}).sort().join('|');
 return <CitySnowContext.Provider value={snow}>
-    <CoastalGround3D snow={snow}/><AirportAndCoast3D isNight={isNight} labels={labels}/>
+    <CoastalGround3D snow={snow}/><Suspense fallback={null}><AirportAndCoast3D isNight={isNight} labels={labels}/></Suspense>
     <Roads wet={wet} snow={snow}/><OuterRoads3D wet={wet} snow={snow}/>
     <CitySkyline3D isNight={isNight} snow={snow} market={!!market} developmentKey={developmentKey} onSelect={onSelect}/>
     <CityRailway3D gameSpeed={gameSpeed} labels={labels}/>

@@ -67,3 +67,142 @@ export function buildCityTraffic(routeCount=16,options:{galleriaSuperblock?:bool
  }
  return routes;
 }
+
+/** Shared lightweight traffic coordinator for road cars (car-following headway & 2-phase signals). */
+export const TRAFFIC_WRAP_BOUND = 185;
+const TRACK_SPAN = TRAFFIC_WRAP_BOUND * 2;
+const CROSSROAD_NODES = [-25, 25];
+const SIGNAL_CYCLE = 14; // 0..6.5s E/W green, 6.5..7s clear, 7..13.5s N/S green, 13.5..14s clear
+
+type LinearCarEntry = {
+ id: number;
+ axis: 'x' | 'z';
+ lane: number;
+ direction: 1 | -1;
+ coord: number;
+ baseSpeed: number;
+ currentSpeed: number;
+};
+
+type LoopCarEntry = {
+ id: number;
+ x: number;
+ z: number;
+ heading: number;
+};
+
+let nextVehicleId = 1;
+let signalClock = 0;
+let lastSignalAdvanceFrame = -1;
+const linearCars = new Map<number, LinearCarEntry>();
+const loopCars = new Map<number, LoopCarEntry>();
+
+export function advanceTrafficClock(dt: number, gameSpeed: number, frameToken = 0) {
+ if (frameToken !== lastSignalAdvanceFrame) {
+  lastSignalAdvanceFrame = frameToken;
+  signalClock = (signalClock + Math.min(dt, 0.1) * gameSpeed) % SIGNAL_CYCLE;
+ }
+}
+
+export function isTrafficGreen(axis: 'x' | 'z', clock = signalClock) {
+ const t = ((clock % SIGNAL_CYCLE) + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+ return axis === 'x' ? t < 6.4 : (t >= 7.0 && t < 13.4);
+}
+
+export function registerLinearCar(axis: 'x' | 'z', lane: number, direction: 1 | -1, initialCoord: number, baseSpeed: number) {
+ const id = nextVehicleId++;
+ linearCars.set(id, { id, axis, lane, direction, coord: initialCoord, baseSpeed, currentSpeed: baseSpeed * 0.28 });
+ return id;
+}
+
+export function unregisterLinearCar(id: number) {
+ linearCars.delete(id);
+}
+
+export function stepLinearCar(id: number, dt: number, gameSpeed: number, clockTime = 0) {
+ const car = linearCars.get(id);
+ if (!car) return 0;
+ advanceTrafficClock(dt, gameSpeed, Math.round(clockTime * 1000));
+ const clampedDt = Math.min(dt, 0.1) * gameSpeed;
+ const maxSpeed = car.baseSpeed * 0.28;
+ let speedFactor = 1;
+
+ // 1. IDM-lite headway against vehicles ahead in same lane and direction
+ for (const other of linearCars.values()) {
+  if (other.id === id || other.axis !== car.axis || other.direction !== car.direction) continue;
+  if (Math.abs(other.lane - car.lane) > 2.2) continue;
+  let gap = (other.coord - car.coord) * car.direction;
+  if (gap <= 0) gap += TRACK_SPAN;
+  if (gap < 4.8) { speedFactor = 0; break; }
+  if (gap < 11.5) speedFactor = Math.min(speedFactor, (gap - 4.8) / 6.7);
+ }
+
+ // 2. Yield behind stop line (6.5m..11.5m from intersection center) when perpendicular phase is active or box occupied
+ const green = isTrafficGreen(car.axis);
+ for (const node of CROSSROAD_NODES) {
+  const distToCenter = (node - car.coord) * car.direction;
+  if (distToCenter > 6.2 && distToCenter < 11.8) {
+   let crossBusy = false;
+   for (const other of linearCars.values()) {
+    if (other.axis === car.axis) continue;
+    const ox = other.axis === 'x' ? other.coord : other.lane;
+    const oz = other.axis === 'z' ? other.coord : other.lane;
+    const ix = car.axis === 'x' ? node : car.lane;
+    const iz = car.axis === 'z' ? node : car.lane;
+    if (Math.abs(ox - ix) < 6.0 && Math.abs(oz - iz) < 6.0) { crossBusy = true; break; }
+   }
+   if (!green || crossBusy) {
+    speedFactor = Math.min(speedFactor, Math.max(0, (distToCenter - 7.4) / 4.4));
+   }
+  }
+ }
+
+ const targetSpeed = maxSpeed * speedFactor;
+ car.currentSpeed += (targetSpeed - car.currentSpeed) * Math.min(1, clampedDt * 5 + 0.1);
+ car.coord += car.currentSpeed * car.direction * clampedDt;
+ if (car.direction === 1 && car.coord > TRAFFIC_WRAP_BOUND) car.coord = -TRAFFIC_WRAP_BOUND;
+ if (car.direction === -1 && car.coord < -TRAFFIC_WRAP_BOUND) car.coord = TRAFFIC_WRAP_BOUND;
+ return car.coord;
+}
+
+export function registerLoopCar(x: number, z: number, heading: number) {
+ const id = nextVehicleId++;
+ loopCars.set(id, { id, x, z, heading });
+ return id;
+}
+
+export function unregisterLoopCar(id: number) {
+ loopCars.delete(id);
+}
+
+/** Returns allowed speed multiplier (0..1) for a perimeter loop car based on vehicles ahead & signals. */
+export function evaluateLoopCarSpeed(id: number, x: number, z: number, heading: number) {
+ const me = loopCars.get(id);
+ if (me) { me.x = x; me.z = z; me.heading = heading; }
+ const fx = Math.sin(heading), fz = Math.cos(heading);
+ let factor = 1;
+ for (const other of loopCars.values()) {
+  if (other.id === id) continue;
+  const rx = other.x - x, rz = other.z - z;
+  const ahead = rx * fx + rz * fz;
+  const lateral = Math.abs(rx * fz - rz * fx);
+  if (ahead > 0 && ahead < 9.5 && lateral < 2.3) {
+   if (ahead < 4.5) return 0;
+   factor = Math.min(factor, (ahead - 4.5) / 5.0);
+  }
+ }
+ // Yield cleanly at city avenue / cross-street junctions when perpendicular phase is active
+ const axis: 'x' | 'z' = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z';
+ if (!isTrafficGreen(axis)) {
+  for (const ax of CITY_AVENUES) for (const cz of CITY_CROSS_STREETS) {
+   const rx = ax - x, rz = cz - z;
+   const ahead = rx * fx + rz * fz;
+   const lateral = Math.abs(rx * fz - rz * fx);
+   if (ahead > 4.2 && ahead < 8.5 && lateral < 3.5) {
+    factor = Math.min(factor, Math.max(0, (ahead - 4.8) / 3.7));
+   }
+  }
+ }
+ return factor;
+}
+

@@ -118,7 +118,7 @@ export function lodgingFurnitureGeometry(layout:LodgingLayout){
   return m.finish();
 }
 
-export function LodgingInterior3D({layout,name,isNight}:{layout:LodgingLayout;name:string;isNight:boolean}){
+export function LodgingInterior3D({layout,name,isNight,hoveredRoom=null,selectedRoom=null,onHoverRoom,onSelectRoom}:{layout:LodgingLayout;name:string;isNight:boolean;hoveredRoom?:number|null;selectedRoom?:number|null;onHoverRoom?:(index:number|null)=>void;onSelectRoom?:(index:number)=>void}){
   const geometry=useMemo(()=>lodgingFurnitureGeometry(layout),[layout]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   return <>
@@ -135,11 +135,47 @@ export function LodgingInterior3D({layout,name,isNight}:{layout:LodgingLayout;na
       <mesh castShadow><cylinderGeometry args={[.33,.5,.18,16]}/><meshStandardMaterial color={layout.kind==='hotel'?'#a48b60':'#d9c7a9'} roughness={.48} metalness={layout.kind==='hotel'?.45:.1}/></mesh>
       <mesh position={[0,-.105,0]} rotation={[Math.PI/2,0,0]}><circleGeometry args={[.46,16]}/><meshStandardMaterial color="#fff4da" emissive="#ffd8a4" emissiveIntensity={isNight?1.3:.15} side={THREE.DoubleSide}/></mesh>
     </group>)}
-    {layout.rooms.map(room=><group key={room.index} position={[room.door.x,2.5,room.door.z]}>
-      <mesh position={[0,.06,0]}><boxGeometry args={layout.kind==='hotel'?[.18,.12,1.82]:[1.82,.12,.18]}/><meshStandardMaterial color="#9c8870"/></mesh>
-      {[-1,1].map(side=><mesh key={side} position={layout.kind==='hotel'?[0,-1.2,side*.91]:[side*.91,-1.2,0]}><boxGeometry args={[.1,2.45,.1]}/><meshStandardMaterial color="#a38c73"/></mesh>)}
-      <group rotation={[0,layout.kind==='hotel'?-Math.sign(room.door.x)*Math.PI/2:0,0]} position={[0,.23,0]}><mesh><boxGeometry args={[.65,.21,.06]}/><meshStandardMaterial color="#6b614d"/></mesh><mesh position={[0,0,.04]}><planeGeometry args={[.58,.16]}/><meshBasicMaterial map={getSignTexture(`${layout.floor}${String(room.index%(layout.kind==='hotel'?4:3)+1).padStart(2,'0')}`)} transparent/></mesh></group>
-    </group>)}
-    {isNight&&<pointLight position={[0,3.8,1]} color="#ffe0b1" intensity={22} distance={19} decay={2}/>}
+    {layout.floor>0&&<group name="lodging-upper-finish">
+      {/* Warm cream plaster back wall finish with wainscot rail & brass trim */}
+      <mesh position={[0,.48,-9.92]} receiveShadow><boxGeometry args={[19.6,.94,.05]}/><meshStandardMaterial color={layout.kind==='hotel'?'#5c6c5e':'#d9d0be'} roughness={.88}/></mesh>
+      <mesh position={[0,.97,-9.89]}><boxGeometry args={[19.6,.055,.08]}/><meshStandardMaterial color="#c4a66a" metalness={.45} roughness={.42}/></mesh>
+      {/* Framed botanical prints centered between upper windows */}
+      {(layout.kind==='hotel'?[0]:[-4.2,1.7]).map(ax=><group key={`art-${ax}`} position={[ax,1.9,-9.86]}>
+        <mesh><boxGeometry args={[1.28,1.02,.05]}/><meshStandardMaterial color="#8f734a" roughness={.5}/></mesh>
+        <mesh position={[0,0,.03]}><planeGeometry args={[1.12,.86]}/><meshStandardMaterial color="#f2ece0" roughness={.95}/></mesh>
+        <mesh position={[0,.02,.038]}><circleGeometry args={[.26,16]}/><meshStandardMaterial color="#516f58" roughness={.9}/></mesh>
+      </group>)}
+      {/* Patterned hallway carpet runner with subtle brass border */}
+      {layout.kind==='hotel'?(
+        <group position={[0,.022,0]}>
+          <mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[2.1,18.2]}/><meshStandardMaterial color="#2f4a3f" roughness={.94}/></mesh>
+          {[-.94,.94].map(rx=><mesh key={rx} position={[rx,.002,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[.08,18.0]}/><meshStandardMaterial color="#c4a568" roughness={.85}/></mesh>)}
+        </group>
+      ):(
+        <group position={[0,.022,7.4]}>
+          <mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[17.8,1.65]}/><meshStandardMaterial color="#695e50" roughness={.95}/></mesh>
+          {[-.72,.72].map(rz=><mesh key={rz} position={[0,.002,rz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[17.6,.07]}/><meshStandardMaterial color="#c4a568" roughness={.85}/></mesh>)}
+        </group>
+      )}
+    </group>}
+    {layout.rooms.map(room=>{const showBadge=hoveredRoom===room.index||selectedRoom===room.index;return <group key={room.index}>
+      <mesh position={[room.center.x,.04,room.center.z]} rotation={[-Math.PI/2,0,0]}
+        onPointerOver={e=>{e.stopPropagation();onHoverRoom?.(room.index);}}
+        onPointerOut={e=>{e.stopPropagation();onHoverRoom?.(hoveredRoom===room.index?null:hoveredRoom);}}
+        onClick={e=>{e.stopPropagation();onSelectRoom?.(room.index);}}>
+        <planeGeometry args={[6.4,6.4]}/><meshBasicMaterial transparent opacity={0} depthWrite={false}/>
+      </mesh>
+      <group position={[room.door.x,2.5,room.door.z]}>
+        <mesh position={[0,.06,0]}><boxGeometry args={layout.kind==='hotel'?[.18,.12,1.82]:[1.82,.12,.18]}/><meshStandardMaterial color="#8f785f"/></mesh>
+        {[-1,1].map(side=><mesh key={side} position={layout.kind==='hotel'?[0,-1.2,side*.91]:[side*.91,-1.2,0]}><boxGeometry args={[.1,2.45,.1]}/><meshStandardMaterial color="#967e64"/></mesh>)}
+        {/* Forest & Gold framed room number badge rendered on hover/selection */}
+        {showBadge&&<group rotation={[0,layout.kind==='hotel'?-Math.sign(room.door.x)*Math.PI/2:0,0]} position={[0,.25,0]}>
+          <mesh><boxGeometry args={[.86,.30,.055]}/><meshStandardMaterial color="#c5a668" metalness={.45} roughness={.4}/></mesh>
+          <mesh position={[0,0,.012]}><boxGeometry args={[.78,.23,.055]}/><meshStandardMaterial color="#1a3d32" roughness={.7}/></mesh>
+          <mesh position={[0,0,.044]}><planeGeometry args={[.68,.18]}/><meshBasicMaterial map={getSignTexture(`${layout.kind==='hotel'?'RM':'APT'} ${layout.floor}${String(room.index%(layout.kind==='hotel'?4:3)+1).padStart(2,'0')}`)} transparent/></mesh>
+        </group>}
+      </group>
+    </group>;})}
+    {isNight&&<pointLight position={[0,3.8,1]} color="#ffe0b1" intensity={24} distance={20} decay={2}/>}
   </>;
 }

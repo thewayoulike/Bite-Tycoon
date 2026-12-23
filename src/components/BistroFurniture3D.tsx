@@ -232,14 +232,34 @@ export const BistroTable3D = memo(({ table, index, isEating, actions, servedReci
               <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.1} />
             </Sphere>
           </group>
+
+          {/* Compact brass menu holder & table number card */}
+          <group position={[-0.01, 0, -0.3]}>
+            <Cylinder args={[0.045, 0.052, 0.02, 12]} position={[0, 0.01, 0]}>
+              <meshStandardMaterial color="#b3915a" metalness={0.85} roughness={0.25} />
+            </Cylinder>
+            <Cylinder args={[0.008, 0.008, 0.13, 8]} position={[0, 0.075, 0]}>
+              <meshStandardMaterial color="#b3915a" metalness={0.85} roughness={0.25} />
+            </Cylinder>
+            <Box args={[0.13, 0.16, 0.012]} position={[0, 0.18, 0]}>
+              <meshStandardMaterial color="#f6f0e2" roughness={0.9} />
+            </Box>
+          </group>
+
+          {/* Four woven coasters at seat edge positions */}
+          {[[-0.78, 0.24], [0.78, -0.24], [-0.24, -0.78], [0.24, 0.78]].map(([cx, cz], ci) => (
+            <Cylinder key={`coaster-${ci}`} args={[0.095, 0.1, 0.008, 16]} position={[cx, 0.004, cz]} receiveShadow>
+              <meshStandardMaterial color="#a68356" roughness={0.92} />
+            </Cylinder>
+          ))}
         </group>
       )}
 
       {/* Served plates retain the actual order after tickets leave the queue. */}
       {isEating && servedRecipeIds.slice(0, 6).map((recipeId, i, dishes) => {
         const angle = i / dishes.length * Math.PI * 2;
-        return <group key={`${recipeId}-${i}`} position={[Math.cos(angle) * .69, .805, Math.sin(angle) * .69]} rotation={[0, -angle, 0]}>
-          <FoodPlate3D recipeId={recipeId} scale={.93} />
+        return <group key={`${recipeId}-${i}`} position={[Math.cos(angle) * .75, .805, Math.sin(angle) * .75]} rotation={[0, -angle, 0]}>
+          <FoodPlate3D recipeId={recipeId} scale={.48} />
         </group>;
       })}
       {/* DIRTY TABLE DISHES & CRUMBS */}
@@ -247,10 +267,10 @@ export const BistroTable3D = memo(({ table, index, isEating, actions, servedReci
         <group position={[0, 0.803, 0]}>
           {/* Stacked dirty plates */}
           <group position={[0.15, 0, 0.1]} rotation={[0, 0.2, 0]}>
-            <Cylinder args={[0.22, 0.18, 0.03, 24]} position={[0, 0.015, 0]}>
+            <Cylinder args={[0.155, 0.125, 0.022, 24]} position={[0, 0.011, 0]}>
               <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
             </Cylinder>
-            <Cylinder args={[0.18, 0.14, 0.03, 24]} position={[0.02, 0.045, 0.01]} rotation={[0, 0.4, 0]}>
+            <Cylinder args={[0.13, 0.1, 0.022, 24]} position={[0.015, 0.033, 0.01]} rotation={[0, 0.4, 0]}>
               <meshStandardMaterial color="#cbd5e1" roughness={0.6} />
             </Cylinder>
             {/* Sauce smudges */}

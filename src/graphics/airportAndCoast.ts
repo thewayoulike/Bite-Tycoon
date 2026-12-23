@@ -2,12 +2,70 @@ import * as THREE from 'three';
 import {ModelParts, seededRandom, type Vec3} from './modelParts';
 import {RAIL_X} from './cityRailway';
 
+import {waveHeight} from './coastalWater';
+
 // Public scenery lives outside all existing property parcels.
 export const AIRPORT_OFFSET_X=800;
 export const AIRPORT = {x: 415, z: -55, runwayX: 368, runwayStart: -194, runwayEnd: 94};
 export const SCENIC_BOUNDS = {minX: -290, maxX: 560, minZ: -290, maxZ: 500};
 export const coastEdge = (x: number) => 302 + Math.sin(x / 84) * 8 + Math.cos(x / 39) * 3;
 export const FLIGHT_SECONDS = 150;
+
+export type HarborSlip = {
+  kind: 'fishing' | 'yacht' | 'sloop';
+  x: number;
+  z: number;
+  heading: number;
+  slipWidth: number;
+  slipLength: number;
+  beam: number;
+  length: number;
+};
+
+export const MARINA_PIERS = {
+  headwalk: { minX: -6.5, maxX: 81, minZ: 330.5, maxZ: 335.5 },
+  westWalk: { minX: -6.5, maxX: -1.5, minZ: 292.5, maxZ: 335.5 },
+  fingers: [8, 25, 42, 59, 76].map((x) => ({ x, minX: x - 1.0, maxX: x + 1.0, minZ: 332.5, maxZ: 365.5 })),
+};
+
+export const HARBOR_SLIPS: HarborSlip[] = [
+  { kind: 'fishing', x: 2.8, z: 345, heading: 0, slipWidth: 8.5, slipLength: 29.5, beam: 2.7, length: 6.6 },
+  { kind: 'sloop', x: 13.8, z: 350, heading: Math.PI, slipWidth: 7.5, slipLength: 29.5, beam: 2.9, length: 10.8 },
+  { kind: 'fishing', x: 20.5, z: 346, heading: 0, slipWidth: 7.5, slipLength: 29.5, beam: 2.7, length: 6.6 },
+  { kind: 'fishing', x: 30.2, z: 348, heading: 0, slipWidth: 7.5, slipLength: 29.5, beam: 2.7, length: 6.6 },
+  { kind: 'fishing', x: 37.2, z: 356, heading: Math.PI, slipWidth: 7.5, slipLength: 29.5, beam: 2.7, length: 6.6 },
+  { kind: 'fishing', x: 50.5, z: 349, heading: 0, slipWidth: 15.0, slipLength: 29.5, beam: 2.7, length: 6.6 },
+  { kind: 'yacht', x: 67.5, z: 351, heading: Math.PI, slipWidth: 15.0, slipLength: 29.5, beam: 4.0, length: 15.6 },
+];
+
+export const MOVING_VESSELS = [
+  { kind: 'fishing' as const, x: -13, z: 414, rx: 30, rz: 20, phase: 12 },
+  { kind: 'yacht' as const, x: 83, z: 426, rx: 32, rz: 22, phase: 14 },
+  { kind: 'sloop' as const, x: -122, z: 431, rx: 32, rz: 22, phase: 16 },
+];
+
+export function movingVesselPose(vessel: (typeof MOVING_VESSELS)[number], time: number) {
+  const a = (time + vessel.phase) * 0.035;
+  const x = vessel.x + Math.sin(a) * vessel.rx;
+  const z = vessel.z + Math.cos(a) * vessel.rz;
+  const dx = Math.cos(a) * vessel.rx;
+  const dz = -Math.sin(a) * vessel.rz;
+  const norm = Math.hypot(dx, dz) || 1;
+  return { x, z, dx: dx / norm, dz: dz / norm, heading: Math.atan2(dx, dz) };
+}
+
+/** 3-point buoyancy solver sampling bow, port stern, and starboard stern against ocean waves. */
+export function sampleBuoyancy(x: number, z: number, heading: number, halfLength: number, halfBeam: number, time: number, wind = 8) {
+  const sinH = Math.sin(heading), cosH = Math.cos(heading);
+  const hBow = waveHeight(x + sinH * halfLength, z + cosH * halfLength, time, wind);
+  const hPort = waveHeight(x - sinH * halfLength + cosH * halfBeam, z - cosH * halfLength - sinH * halfBeam, time, wind);
+  const hStbd = waveHeight(x - sinH * halfLength - cosH * halfBeam, z - cosH * halfLength + sinH * halfBeam, time, wind);
+  const heave = (hBow + hPort + hStbd) / 3;
+  const pitch = Math.atan2((hPort + hStbd) * 0.5 - hBow, Math.max(1, halfLength * 2));
+  const roll = Math.atan2(hStbd - hPort, Math.max(1, halfBeam * 2));
+  return { heave, pitch, roll };
+}
+
 const airportRoute = new THREE.CatmullRomCurve3([
   [-432,1.9,-170],[-432,1.9,-90],[-432,10,40],[-432,42,160],
   [-520,82,235],[-610,100,95],[-605,95,-130],[-510,75,-330],
@@ -16,14 +74,38 @@ const airportRoute = new THREE.CatmullRomCurve3([
 const coastalRoute = new THREE.CatmullRomCurve3([
   [-340,86,195],[-90,94,270],[190,105,180],[240,100,-160],[-50,92,-240],[-330,90,-80]
 ].map(v => new THREE.Vector3(...v as Vec3)), true, 'centripetal');
+
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
 export function flightPose(seconds: number, coastal = false) {
   const route = coastal ? coastalRoute : airportRoute;
   const duration = coastal ? 210 : FLIGHT_SECONDS;
   const t = ((seconds % duration) + duration) % duration / duration;
-  const position = route.getPointAt(t), tangent = route.getTangentAt(t);
+  // Smooth periodic speed curve: slower runway roll near t=0/1 (~0.35x), full speed at cruise
+  const u = coastal ? t : (t - (0.65 / (Math.PI * 2)) * Math.sin(t * Math.PI * 2));
+  const uWrapped = ((u % 1) + 1) % 1;
+  const eps = 0.008;
+  const uPrev = ((uWrapped - eps) % 1 + 1) % 1;
+  const uNext = (uWrapped + eps) % 1;
+
+  const position = route.getPointAt(uWrapped), tangent = route.getTangentAt(uWrapped);
+  const tPrev = route.getTangentAt(uPrev), tNext = route.getTangentAt(uNext);
   position.y = Math.max(1.9, position.y);
-  if(!coastal)position.x+=AIRPORT_OFFSET_X;
-  return {position, heading: Math.atan2(tangent.x,tangent.z), pitch: -Math.atan2(tangent.y,Math.hypot(tangent.x,tangent.z)), bank: position.y < 20 ? 0 : Math.sin(t*Math.PI*2)*.12};
+  if (!coastal) position.x += AIRPORT_OFFSET_X;
+
+  const heading = Math.atan2(tangent.x, tangent.z);
+  const hPrev = Math.atan2(tPrev.x, tPrev.z);
+  const hNext = Math.atan2(tNext.x, tNext.z);
+  const dHeading = Math.atan2(Math.sin(hNext - hPrev), Math.cos(hNext - hPrev));
+  const altRamp = smoothstep(10, 28, position.y);
+  const bank = Math.max(-0.35, Math.min(0.35, -dHeading * 4.2)) * altRamp;
+  const climbFlare = !coastal && position.y > 2.0 && position.y < 18 && tangent.y > 0 ? smoothstep(2.0, 9.0, position.y) * (1 - smoothstep(9.0, 18.0, position.y)) : 0;
+  const pitch = -Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z)) - climbFlare * 0.095;
+
+  return { position, heading, pitch, bank };
 }
 export function cityGroundGeometry() {
   const s = new THREE.Shape();
@@ -263,12 +345,27 @@ export function buildCoast() {
     if(z<384){wood.box([-70+side*3.5,2.2,z],[.14,1.2,.14],'#d0bea0');details.branch([-70+side*3.5,2.55,z],[-70+side*3.5,2.55,z+5],.045,.045,'#d2c3a6');}
   }
   for(let x=-85;x<=-55;x+=5){wood.box([x,.2,392],[.4,4.4,.4],'#705d4b');wood.box([x,2.1,398],[.15,1.2,.15],'#cdb795');}
-  // Marina piers, bollards and moorings.
+  // Marina piers, pilings with tidal collars, bollards, and mooring lines.
   wood.box([38,.8,333],[86,.35,5],'#9d8263');
   wood.box([-4,.8,314],[5,.35,43],'#a28a6c');
   for(const x of [8,25,42,59,76]){
     wood.box([x,.8,349],[2,.35,33],'#9d8263');
-    for(const z of [337,347,357]){wood.box([x,-.1,z],[.4,3,.4],'#706151');details.add(new THREE.CylinderGeometry(.16,.2,.5,8),'#576c70',[x,1.2,z]);}
+    for(const z of [337,347,357,364]){
+      wood.box([x,-.65,z],[.42,4.1,.42],'#6b5847');
+      wood.box([x,-.06,z],[.48,.42,.48],'#3d382f');
+      details.add(new THREE.CylinderGeometry(.16,.2,.5,8),'#576c70',[x,1.2,z]);
+    }
+  }
+  // Taut mooring ropes linking centered slip boats to adjacent finger-pier bollards.
+  for(const [bx,bz,px,pz] of [
+    [2.8,342.4,8,337],[2.8,347.8,8,347],
+    [13.8,345.2,8,347],[13.8,354.8,8,357],
+    [20.5,343.2,25,337],[20.5,348.8,25,347],
+    [30.2,345.2,25,347],[37.2,353.2,42,357],
+    [50.5,346.2,42,347],[50.5,351.8,59,347],
+    [67.5,344.4,59,347],[67.5,357.6,76,357],
+  ] as [number,number,number,number][]){
+    details.branch([bx,.68,bz],[px,1.25,pz],.035,.035,'#c7b590',4);
   }
   // A continuous stone breakwater: a walkable crest, parapet and compact sea-side armour.
   const random=seededRandom(804),length=Math.hypot(54,74),angle=Math.atan2(54,74);

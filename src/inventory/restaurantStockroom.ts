@@ -53,7 +53,8 @@ export function orderRestaurantStock(r:GameState,id:string,qty:number,mode:Deliv
  if(!INGREDIENTS[id]||!Number.isInteger(qty)||qty<=0)return r;
  r=ensureRestaurantStockroom(r);const room=r.stockroom!,def=expandedStorage(ingredientDefinition(id),r.stockroom),rule=room.rules[id];
  qty=Math.min(qty,Math.max(0,Math.floor((rule?.maximum??def.capacity)-(r.inventory[id]??0)-incoming(room,id))));if(qty<=0)return r;
- const cost=stockQuote(def,qty,mode);if(r.money+1e-8<cost)return r;
+ const discount=Math.min(0.25,Math.max(0,r.wholesaleDiscount??0));
+ const cost=Math.round(stockQuote(def,qty,mode)*(1-discount)*100)/100;if(r.money+1e-8<cost)return r;
  if(automatic&&cost>restaurantPurchasingFunds(r).spendable+1e-8)return r;
  const label=`${automatic?'Manager: ':''}${def.name} · ${qty} ordered${mode==='emergency'?' · delivered now':' · next morning'}`;
  let next:GameState={...r,money:r.money-cost,stats:{...r.stats,inventoryCosts:r.stats.inventoryCosts+cost,totalExpenses:r.stats.totalExpenses+cost},manager:automatic?{...r.manager,spent:r.manager.spent+cost}:r.manager,stockroom:{...room,serial:room.serial+1,orders:[...room.orders,{id:room.serial+1,itemId:id,qty,cost,dueDay:restaurantDay(r)+(mode==='emergency'?0:1)}],notes:[label,...room.notes].slice(0,12)}};

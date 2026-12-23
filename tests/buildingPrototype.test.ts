@@ -12,6 +12,7 @@ import {OUTER_LOTS,isOuterPark,buildOuterCity} from '../src/graphics/outerCity';
 import {createHash} from 'node:crypto';
 import {buildResidentialHouseDetails} from '../src/graphics/residentialHouseDetails';
 import {HOUSE_PALETTES,houseAppearanceAt,houseMaterialTint} from '../src/graphics/residentialAppearance';
+import {residentialPlot} from '../src/graphics/residentialPlots';
 
 // Three's Node file-loader path reports the same progress event as a browser.
 if(typeof ProgressEvent==='undefined') Object.defineProperty(globalThis,'ProgressEvent',{value:class extends Event {
@@ -100,7 +101,8 @@ test('the real house exterior is batched for the city and fits every paired resi
     assert.ok(!boxes[0].intersectsBox(boxes[1]),'neighboring roofs and porches must not overlap');
     for(const b of boxes)assert.ok(b.min.x>=lot.position[0]-8.8&&b.max.x<=lot.position[0]+8.8&&b.min.z>=lot.position[2]-8.8&&b.max.z<=lot.position[2]+8.8,'house stays within its block');
   }
-  assert.equal(OUTER_HOUSES.flat().length,OUTER_LOTS.filter(l=>l.zone==='homes'&&!isOuterPark(l.x,l.z)).length*2);
+  const outerHomeLots=OUTER_LOTS.filter(l=>l.zone==='homes'&&!isOuterPark(l.x,l.z));
+  assert.equal(OUTER_HOUSES.flat().length,outerHomeLots.reduce((n,l)=>n+residentialPlot(l.x,l.z).houses.length,0));
   for(const p of OUTER_HOUSES.flat())assert.ok(p.scale[1]*2.55>2.2,'doors keep adult headroom');
   parts.forEach(p=>p.geometry.dispose());
 });
@@ -109,10 +111,23 @@ test('residential paint and details vary by home, persist by plot and keep adjac
   const all=[...DISTRICT_HOUSES,...OUTER_HOUSES.flat()];
   assert.equal(new Set(all.map(h=>h.palette)).size,HOUSE_PALETTES.length);
   assert.deepEqual([...new Set(all.map(h=>h.style))].sort(),[0,1,2]);
-  for(const group of [DISTRICT_HOUSES,...OUTER_HOUSES])for(let i=0;i<group.length;i+=2){
-    assert.notEqual(group[i].palette,group[i+1].palette);
-    assert.notEqual(group[i].style,group[i+1].style);
+  for(let i=0;i<DISTRICT_HOUSES.length;i+=2){
+    assert.notEqual(DISTRICT_HOUSES[i].palette,DISTRICT_HOUSES[i+1].palette);
+    assert.notEqual(DISTRICT_HOUSES[i].style,DISTRICT_HOUSES[i+1].style);
   }
+  [0,1,2,3].forEach(q=>{
+    const lots=OUTER_LOTS.filter(l=>l.zone==='homes'&&!isOuterPark(l.x,l.z)&&(l.x<0?1:0)+(l.z<0?2:0)===q);
+    let cursor=0;
+    for(const lot of lots){
+      const count=residentialPlot(lot.x,lot.z).houses.length;
+      if(count===2){
+        assert.notEqual(OUTER_HOUSES[q][cursor].palette,OUTER_HOUSES[q][cursor+1].palette);
+        assert.notEqual(OUTER_HOUSES[q][cursor].style,OUTER_HOUSES[q][cursor+1].style);
+      }
+      cursor+=count;
+    }
+    assert.equal(cursor,OUTER_HOUSES[q].length);
+  });
   for(const lot of CITY_LOTS.filter(l=>l.kind==='homes'))for(const side of [0,1]){
     assert.deepEqual(houseAppearanceAt(lot.position[0],lot.position[2],side),houseAppearanceAt(lot.position[0],lot.position[2],side));
   }

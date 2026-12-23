@@ -53,11 +53,16 @@ function MovingPerson({person,p,index,speed,onServe,floor=0}:{person:VenueVisito
   const[walking,setWalking]=useState(true),walkingRef=useRef(true);
   const target=useMemo(()=>new THREE.Vector3(),[]);
   useFrame((_,delta)=>{
-    if(person.state==='waiting')target.set(-3+index*.8,0,8.9+Math.floor(index/4)*.65);
-    else if(person.state==='leaving')target.set(floor?6.4:0,0,floor?8.7:11.5);
-    else target.set(p.kind==='park'?Math.sin(person.seed)*7:6,0,p.kind==='park'?Math.cos(person.seed)*5:6.8);
+    const clamped=Math.min(delta,.06);
+    if(person.state==='waiting')target.set(-3+index*.8,0,8.2+Math.floor(index/4)*.55);
+    else if(person.state==='leaving')target.set(floor?6.4:0,0,floor?8.7:p.kind==='park'?8.6:9.6);
+    else if(p.kind==='park'){
+      const px=Math.sin(person.seed)*7.5,pz=Math.cos(person.seed)*5.5,r=Math.hypot(px,pz+.5);
+      if(r<5.3){const s=5.4/(r||1);target.set(px*s,0,-.5+(pz+.5)*s);}
+      else target.set(px,0,pz);
+    }else target.set(6,0,6.8);
     const distance=position.current.distanceTo(target),moving=distance>.08&&speed>0;
-    if(moving)position.current.lerp(target,Math.min(1,delta*speed*2.8/distance));
+    if(moving)position.current.lerp(target,Math.min(1,clamped*speed*2.8/distance));
     if(moving!==walkingRef.current){walkingRef.current=moving;setWalking(moving);}
     if(ref.current){ref.current.position.copy(position.current);if(moving)ref.current.rotation.y=Math.atan2(target.x-position.current.x,target.z-position.current.z);}
   });

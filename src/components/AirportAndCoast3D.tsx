@@ -1,8 +1,8 @@
-import {memo, useEffect, useMemo, useRef} from 'react';
+import {memo, useContext, useEffect, useMemo, useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {Html, Text} from '@react-three/drei';
 import * as THREE from 'three';
-import {buildAirport, buildAirliner, buildCoast, buildFishingBoat, buildLeisureBoat, cityGroundGeometry, flightPose} from '../graphics/airportAndCoast';
+import {buildAirport, buildAirliner, buildCoast, buildFishingBoat, buildLeisureBoat, cityGroundGeometry, flightPose, HARBOR_SLIPS, MOVING_VESSELS, movingVesselPose, sampleBuoyancy} from '../graphics/airportAndCoast';
 import {getSurfaceMaterial} from '../graphics/surfaceMaterials';
 import {coastalWaterVertex, coastalWaterFragment, createCoastalSkyReflection, createWaterRippleMap, createWaterSurface} from '../graphics/coastalWater';
 import {SnowSurfaceMaterial} from './SnowSurfaceMaterial';
@@ -11,6 +11,7 @@ import {OuterCars3D, OuterTrees3D} from './OuterStreetAssets3D';
 import {RealCharacter3D} from './RealCharacter3D';
 import {PedestrianCrowd3D} from './PedestrianCrowd3D';
 import {AirportPassengers3D} from './AirportPassengers3D';
+import {WeatherMotionContext} from './Weather3D';
 import type {OuterCarPlacement, OuterTreePlacement} from '../graphics/outerCity';
 
 const TREES:OuterTreePlacement[]=[
@@ -31,22 +32,26 @@ export const CoastalGround3D=memo(function CoastalGround3D({snow=0}:{snow?:numbe
   return <mesh name="coastal-city-terrain" geometry={geometry} receiveShadow material={getSurfaceMaterial('grass',snow?'#d8dedf':'#868679',190,140)}/>;
 });
 function CoastalWater({isNight}:{isNight:boolean}) {
+  const motion=useContext(WeatherMotionContext);
+  const simSpeed=motion?motion.speed:1;
+  const wind=motion?motion.wind:8;
   const material=useRef<THREE.ShaderMaterial>(null),elapsed=useRef(0);
   const rippleMap=useMemo(createWaterRippleMap,[]),geometry=useMemo(createWaterSurface,[]);
   useEffect(()=>()=>{rippleMap.dispose();geometry.dispose();},[rippleMap,geometry]);
   const uniforms=useMemo(()=>THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{
-    time:{value:0},night:{value:0},wakes:{value:[new THREE.Vector4(),new THREE.Vector4(),new THREE.Vector4()]}
+    time:{value:0},wind:{value:8},night:{value:0},wakes:{value:[new THREE.Vector4(),new THREE.Vector4(),new THREE.Vector4()]}
   }]),[]);
   // Attach the owned texture after merging: UniformsUtils would clone it.
   uniforms.rippleMap={value:rippleMap};
   useFrame((_,delta)=>{
-    elapsed.current+=Math.min(delta,.1);
+    elapsed.current+=Math.min(delta,.1)*simSpeed;
     if(material.current){
       material.current.uniforms.time.value=elapsed.current;
+      material.current.uniforms.wind.value=wind;
       material.current.uniforms.night.value=isNight?1:0;
-      [[-13,410,6],[83,426,7],[-122,431,8]].forEach(([x,z,index],i)=>{
-        const a=(elapsed.current+index*2)*.035,dx=Math.cos(a)*32,dz=-Math.sin(a)*22,n=Math.hypot(dx,dz);
-        uniforms.wakes.value[i].set(x+Math.sin(a)*32,z+Math.cos(a)*22,dx/n,dz/n);
+      MOVING_VESSELS.forEach((vessel,i)=>{
+        const pose=movingVesselPose(vessel,elapsed.current);
+        uniforms.wakes.value[i].set(pose.x,pose.z,pose.dx,pose.dz);
       });
     }
   });
@@ -59,10 +64,11 @@ function PlaneMeshes({model,isNight}:{model:PlaneModel;isNight:boolean}){
   return <><mesh geometry={model.shell} castShadow><meshStandardMaterial vertexColors roughness={.42} metalness={.25}/></mesh><mesh geometry={model.glass}><meshStandardMaterial vertexColors roughness={.18} metalness={.5}/></mesh><mesh geometry={model.metal}><meshStandardMaterial vertexColors roughness={.55} metalness={.35}/></mesh><mesh geometry={model.lights}><meshStandardMaterial vertexColors emissive="#ffe5ba" emissiveIntensity={isNight?1.5:.25}/></mesh></>;
 }
 function FlyingPlane({model,isNight,coastal=false}:{model:PlaneModel;isNight:boolean;coastal?:boolean}){
+  const motion=useContext(WeatherMotionContext);
+  const simSpeed=motion?motion.speed:1;
   const ref=useRef<THREE.Group>(null),elapsed=useRef(coastal?35:16);
-  // Ambient transport keeps moving while the business clock is paused.
   useFrame((_,delta)=>{
-    elapsed.current+=Math.min(delta,.1);
+    elapsed.current+=Math.min(delta,.1)*simSpeed;
     if(!ref.current)return;
     const pose=flightPose(elapsed.current,coastal);
     ref.current.position.copy(pose.position);ref.current.rotation.set(pose.pitch,pose.heading,pose.bank,'YXZ');
@@ -70,25 +76,41 @@ function FlyingPlane({model,isNight,coastal=false}:{model:PlaneModel;isNight:boo
   return <group ref={ref} name={coastal?'coastal-flyover-airliner':'airport-arriving-departing-airliner'} scale={coastal?.85:1}><PlaneMeshes model={model} isNight={isNight}/></group>;
 }
 type BoatModel=ReturnType<typeof buildFishingBoat>;
-function FishingBoat({model,x,z,index,moving=false}:{model:BoatModel;x:number;z:number;index:number;moving?:boolean}){
-  const ref=useRef<THREE.Group>(null),elapsed=useRef(index*2);
+function Vessel({model,x,z,index,heading=0,halfLength=3.3,halfBeam=1.35,movingVessel}:{model:BoatModel;x:number;z:number;index:number;heading?:number;halfLength?:number;halfBeam?:number;movingVessel?:(typeof MOVING_VESSELS)[number]}){
+  const motion=useContext(WeatherMotionContext);
+  const simSpeed=motion?motion.speed:1;
+  const wind=motion?motion.wind:8;
+  const ref=useRef<THREE.Group>(null),elapsed=useRef(0);
   useFrame((_,delta)=>{
-    elapsed.current+=Math.min(delta,.1);
+    elapsed.current+=Math.min(delta,.1)*simSpeed;
     if(!ref.current)return;
     const t=elapsed.current;
-    ref.current.position.set(x+(moving?Math.sin(t*.035)*32:0),.08+Math.sin(t*1.1+index)*.06,z+(moving?Math.cos(t*.035)*22:0));
-    ref.current.rotation.set(Math.sin(t*.9)*.018,moving?Math.atan2(Math.cos(t*.035)*32,-Math.sin(t*.035)*22):.2+index*.2,Math.sin(t*.8+index)*.025);
+    if(movingVessel){
+      const pose=movingVesselPose(movingVessel,t);
+      const b=sampleBuoyancy(pose.x,pose.z,pose.heading,halfLength,halfBeam,t,wind);
+      ref.current.position.set(pose.x,.08+b.heave,pose.z);
+      ref.current.rotation.set(b.pitch,pose.heading,b.roll,'YXZ');
+    }else{
+      const yaw=heading+Math.sin(t*.55+index)*.022*(wind/10+.5);
+      const b=sampleBuoyancy(x,z,yaw,halfLength,halfBeam,t,wind);
+      ref.current.position.set(x,.08+b.heave,z);
+      ref.current.rotation.set(b.pitch,yaw,b.roll,'YXZ');
+    }
   });
-  return <group ref={ref} position={[x,.1,z]} name={moving?'harbour-fishing-boat':'moored-fishing-boat'}>
+  return <group ref={ref} position={[x,.1,z]} name={movingVessel?'harbour-fishing-boat':'moored-fishing-boat'}>
     <mesh geometry={model.hull} castShadow><meshStandardMaterial vertexColors roughness={.5}/></mesh><mesh geometry={model.details} castShadow><meshStandardMaterial vertexColors roughness={.7}/></mesh><mesh geometry={model.glass}><meshStandardMaterial vertexColors metalness={.35} roughness={.25}/></mesh>
   </group>;
 }
 function LighthouseBeam({isNight}:{isNight:boolean}){
+  const motion=useContext(WeatherMotionContext);
+  const simSpeed=motion?motion.speed:1;
   const ref=useRef<THREE.Group>(null);
-  useFrame((_,delta)=>{if(ref.current)ref.current.rotation.y+=Math.min(delta,.1)*.38;});
+  useFrame((_,delta)=>{if(ref.current)ref.current.rotation.y+=Math.min(delta,.1)*simSpeed*.38;});
   return <group ref={ref} position={[174,15.5,374]} visible={isNight}><mesh position={[0,0,22]} rotation={[Math.PI/2,0,0]}><coneGeometry args={[4,44,16,1,true]}/><meshBasicMaterial color="#fff0bf" transparent opacity={.045} depthWrite={false} side={THREE.DoubleSide}/></mesh></group>;
 }
 export const AirportAndCoast3D=memo(function AirportAndCoast3D({isNight=false,labels=true}:{isNight?:boolean;labels?:boolean}){
+  const motion=useContext(WeatherMotionContext);
+  const crowdSpeed=motion?motion.speed*.8:.8;
   const airport=useScenery(buildAirport),coast=useScenery(buildCoast),plane=useScenery(buildAirliner),boat=useScenery(buildFishingBoat),yacht=useScenery(buildYacht),sloop=useScenery(buildSloop);
   const trees=useStreetLibrary('trees'),cars=useStreetLibrary('vehicles');
   const skyReflection=useMemo(createCoastalSkyReflection,[]);
@@ -116,12 +138,10 @@ export const AirportAndCoast3D=memo(function AirportAndCoast3D({isNight=false,la
       <mesh geometry={coast.details} castShadow><SnowSurfaceMaterial roughness={.65}/></mesh>
       <mesh geometry={coast.glass}><meshStandardMaterial vertexColors roughness={.22} metalness={.4}/></mesh>
       <mesh geometry={coast.lights}><meshStandardMaterial vertexColors emissive="#ffe2a0" emissiveIntensity={isNight?1.8:.05}/></mesh>
-      {[4,21,38,55,72].map((x,i)=><FishingBoat key={x} model={boat} x={x} z={344+i%2*10} index={i}/>)}
-      <FishingBoat model={boat} x={-13} z={410} index={6} moving/>
-      <FishingBoat model={yacht} x={83} z={426} index={7} moving/><FishingBoat model={sloop} x={-122} z={431} index={8} moving/>
-      <FishingBoat model={yacht} x={65} z={349} index={9}/><FishingBoat model={sloop} x={14} z={350} index={10}/>
-      {[351,363,377].map((z,i)=><group key={z} position={[-72,1.6,z]} rotation-y={-Math.PI/2}><RealCharacter3D role="customer" seed={71+i*17} isSitting seatHeight={.65} gameSpeed={1} detail="crowd"/></group>)}
-      <PedestrianCrowd3D routes={WALK_ROUTE} count={6} gameSpeed={.8}/>
+      {HARBOR_SLIPS.map((slip,i)=><Vessel key={`${slip.kind}-${slip.x}`} model={slip.kind==='yacht'?yacht:slip.kind==='sloop'?sloop:boat} x={slip.x} z={slip.z} heading={slip.heading} halfLength={slip.length*.5} halfBeam={slip.beam*.5} index={i}/>)}
+      {MOVING_VESSELS.map((v,i)=><Vessel key={`moving-${v.kind}-${v.x}`} model={v.kind==='yacht'?yacht:v.kind==='sloop'?sloop:boat} x={v.x} z={v.z} halfLength={v.kind==='yacht'?7.8:v.kind==='sloop'?5.4:3.3} halfBeam={v.kind==='yacht'?2:v.kind==='sloop'?1.45:1.35} index={i+10} movingVessel={v}/>)}
+      {[351,363,377].map((z,i)=><group key={z} position={[-72,1.6,z]} rotation-y={-Math.PI/2}><RealCharacter3D role="customer" seed={71+i*17} isSitting seatHeight={.65} gameSpeed={motion?motion.speed:1} detail="crowd"/></group>)}
+      <PedestrianCrowd3D routes={WALK_ROUTE} count={6} gameSpeed={crowdSpeed}/>
       <Text position={[-32,3.5,300.6]} fontSize={.8} color="#e8efd6">BAIT & TACKLE</Text>
       <Text position={[91,3.5,310.6]} fontSize={.9} color="#e8efd6">HARBOUR HOUSE</Text>
       <LighthouseBeam isNight={isNight}/>

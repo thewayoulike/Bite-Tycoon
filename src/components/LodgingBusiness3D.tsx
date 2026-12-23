@@ -13,7 +13,7 @@ import {RealCharacter3D} from './RealCharacter3D';
 import {LodgingGuest} from './LodgingGuest3D';
 
 function Marker({point,title,note,onClick,disabled=false}:{point:FloorPoint;title:string;note:string;onClick:()=>void;disabled?:boolean}){
-  return <group position={[point.x,2.1,point.z]}><Html center zIndexRange={[6,0]}><button className="venue-hotspot" disabled={disabled} onClick={event=>{event.stopPropagation();onClick();}}><strong>{title}</strong><small>{note}</small></button></Html></group>;
+  return <group position={[point.x,2.1,point.z]}><Html center zIndexRange={[6,0]}><button className="venue-hotspot" style={{background:'#1f332c',color:'#f4ecdc',borderColor:'#c4a66a'}} disabled={disabled} onClick={event=>{event.stopPropagation();onClick();}}><strong style={{color:'#f7df9d'}}>{title}</strong><small style={{color:'#ddd3be'}}>{note}</small></button></Html></group>;
 }
 
 function LodgingPeople({visits=[],visitors,layouts,floor,speed,isNight,hour,onPerson}:{visits?:AmenityVisit[];visitors:VenueVisitor[];layouts:LodgingLayout[];floor:number;speed:number;isNight:boolean;hour:number;onPerson:(person:VenueVisitor)=>void}){
@@ -35,19 +35,25 @@ export function LodgingBusiness3D({p,b,floor,gameSpeed,interactive,onInteract,se
   const layout=layouts[Math.min(floor,layouts.length-1)],waiting=venue.visitors.filter(v=>v.state==='waiting');
   const people=useMemo(()=>[...venue.visitors,...venue.units.flatMap((unit,index)=>unit.occupied&&!venue.visitors.some(person=>person.unit===index&&person.state==='using')?[{id:-index-1,seed:unit.seed,state:'using' as const,unit:index,patience:0,remaining:unit.remaining}]:[])],[venue.visitors,venue.units]);
   const crew=ensureCrew(p,b),staffHere=(role:string)=>crew.filter(e=>e.role===role&&available(e,lodgingClock(b).hours)&&(e.zone<0||e.zone===floor));
+  const [hoveredRoom,setHoveredRoom]=useState<number|null>(null);
+  const [selectedRoom,setSelectedRoom]=useState<number|null>(null);
+  useEffect(()=>{setHoveredRoom(null);setSelectedRoom(null);},[floor,p.id]);
   const act=(action:VenueInteraction,id?:number)=>{if(interactive)onInteract?.(action,id);};
   return <>
     <mesh position={[0,-.16,0]} receiveShadow><boxGeometry args={[18,.3,20]}/><meshStandardMaterial color="#b7a58e" roughness={.85}/></mesh>
-    <LodgingInterior3D layout={layout} name={p.name} isNight={isNight}/>
+    <LodgingInterior3D layout={layout} name={p.name} isNight={isNight} hoveredRoom={interactive?hoveredRoom:null} selectedRoom={interactive?selectedRoom:null} onHoverRoom={setHoveredRoom} onSelectRoom={idx=>{setSelectedRoom(idx);act('prices',idx);}}/>
     {floor===0&&shiftActive(b,'service')&&layout.staff.slice(0,staffHere('service').length).map((point,i)=><group key={`service-${i}`} position={[point.x,0,point.z]} onClick={e=>{e.stopPropagation();act('staff');}}><RealCharacter3D role="receptionist" seed={p.id.length*5+i} gameSpeed={gameSpeed} isWorking={serviceActive&&waiting.length>0}/></group>)}
     {(['care','maintenance',...(p.kind==='apartments'?['cleaner','supervisor']:[])]).flatMap(role=>shiftActive(b,role)?crew.filter(e=>e.role===role&&available(e,lodgingClock(b).hours)).slice(0,4).map((employee,i)=>{const jobs=venue.units.map((u,n)=>({u,n})).filter(({n})=>employee.zone<0||employee.zone===1+Math.floor(n/perFloor)).filter(({u,n})=>role==='care'?((u.dirty&&(p.kind!=='hotel'||!u.occupied))||(p.kind==='apartments'&&roomNeedsRepair(b,n))):role==='cleaner'?u.dirty:role==='supervisor'?b.lodging?.issues.some(i=>i.unit===n&&!i.resolved&&i.kind!=='repair'):roomNeedsRepair(b,n));return <LodgingWorker3D key={`${role}-${i}`} layouts={layouts} floor={floor} unit={jobs[i]?.n??-1} role={role==='care'||role==='cleaner'?'cleaner':role==='supervisor'?'receptionist':'maintenance'} seed={role==='care'?21+i:84+i} speed={serviceActive?gameSpeed:0} onClick={()=>act('staff')}/>;}):[])}
     {floor===0&&staffHere('manager').length>0&&<RealCharacter3D role="manager" seed={45} position={[layout.manager.x,0,layout.manager.z]} gameSpeed={gameSpeed}/>}
     {p.kind==='hotel'&&floor===0&&staffHere('concierge').length>0&&shiftActive(b,'concierge')&&<group position={[3,0,-4.7]} onClick={e=>{e.stopPropagation();act('staff');}}><RealCharacter3D role="receptionist" seed={65} gameSpeed={gameSpeed} isWorking={serviceActive}/></group>}
     {p.kind==='hotel'&&floor===maxFloors(p)+1&&b.lodging?.facilities.includes('laundry')&&staffHere('laundry').length>0&&shiftActive(b,'laundry')&&<group position={[2,0,5.8]} onClick={e=>{e.stopPropagation();act('staff');}}><RealCharacter3D role="cleaner" seed={72} gameSpeed={gameSpeed} isWorking={serviceActive}/></group>}
     <LodgingPeople visits={b.serviceDepth?.visits} visitors={people} layouts={layouts} floor={floor} speed={gameSpeed} isNight={isNight} hour={lodgingClock(b).hours} onPerson={person=>act(person.state==='waiting'?'serve':'bookings',person.state==='waiting'?person.id:undefined)}/>
-    {layout.rooms.map(room=>{const unit=venue.units[room.index];if(!unit)return null;return <group key={room.index}>
-      <mesh position={[room.door.x,.035,room.door.z]} rotation={[-Math.PI/2,0,0]} onClick={event=>{event.stopPropagation();act('prices',room.index);}}><planeGeometry args={p.kind==='hotel'?[.5,1.35]:[1.35,.5]}/><meshStandardMaterial color={unit.dirty?'#b99168':unit.occupied?'#7a958c':'#b9ae97'}/></mesh>
-      {interactive&&<Marker point={room.center} title={`${roomLabel(p,room.index)} · ${roomTypes(p).find(t=>t.id===unit.type)?.name??''}`} note={`${unit.occupied?'Occupied':unit.dirty?'Needs cleaning':'Ready'} · $${unit.rate??unit.rent??85} · manage`} onClick={()=>act('prices',room.index)}/>}
+    {layout.rooms.map(room=>{const unit=venue.units[room.index];if(!unit)return null;const showBadge=hoveredRoom===room.index||selectedRoom===room.index;return <group key={room.index}>
+      <mesh position={[room.door.x,.035,room.door.z]} rotation={[-Math.PI/2,0,0]}
+        onPointerOver={e=>{e.stopPropagation();setHoveredRoom(room.index);}}
+        onPointerOut={e=>{e.stopPropagation();setHoveredRoom(prev=>prev===room.index?null:prev);}}
+        onClick={event=>{event.stopPropagation();setSelectedRoom(room.index);act('prices',room.index);}}><planeGeometry args={p.kind==='hotel'?[.5,1.35]:[1.35,.5]}/><meshStandardMaterial color={unit.dirty?'#b99168':unit.occupied?'#7a958c':'#b9ae97'}/></mesh>
+      {interactive&&showBadge&&<Marker point={room.center} title={`${roomLabel(p,room.index)} · ${roomTypes(p).find(t=>t.id===unit.type)?.name??''}`} note={`${unit.occupied?'Occupied':unit.dirty?'Needs cleaning':'Ready'} · $${unit.rate??unit.rent??85} · manage`} onClick={()=>{setSelectedRoom(room.index);act('prices',room.index);}}/>}
     </group>;})}
     {interactive&&<>
       {floor===0&&<Marker point={{x:-3,z:-2.6}} title={venueRules(p)?.verb??'Reception'} note={serviceBlocker(p,b)??`${waiting.length} waiting · click to serve`} disabled={!!serviceBlocker(p,b)} onClick={()=>act('serve')}/>}

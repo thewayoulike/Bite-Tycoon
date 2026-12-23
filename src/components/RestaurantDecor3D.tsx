@@ -37,6 +37,43 @@ export const IndoorPlant3D = memo(({ position, type = 'fiddle' }: { position: [n
   </group>
 ));
 
+// Hostess Welcome Podium near restaurant entry door
+export const HostessPodium3D = memo(({ position, isNight }: { position: [number, number, number]; isNight?: boolean }) => (
+  <group position={position} rotation={[0, -0.35, 0]} name="hostess-podium">
+    {/* Brass kickplate & walnut cabinet */}
+    <Box args={[1.45, 0.14, 1.05]} position={[0, 0.07, 0]} castShadow receiveShadow>
+      <meshStandardMaterial color="#aa8956" metalness={0.82} roughness={0.25} />
+    </Box>
+    <Box args={[1.38, 2.25, 0.98]} position={[0, 1.26, 0]} castShadow receiveShadow>
+      <primitive attach="material" object={getSurfaceMaterial('wood', '#684a31', 2, 2)} />
+    </Box>
+    {/* Slanted walnut lectern top & brass lip */}
+    <Box args={[1.56, 0.12, 1.16]} position={[0, 2.44, 0]} rotation={[0.14, 0, 0]} castShadow>
+      <meshStandardMaterial color="#4b3320" roughness={0.5} />
+    </Box>
+    <Box args={[1.56, 0.06, 0.06]} position={[0, 2.44, 0.56]}>
+      <meshStandardMaterial color="#c4a66a" metalness={0.85} roughness={0.2} />
+    </Box>
+    {/* Open Forest & Gold reservation ledger */}
+    <Box args={[0.78, 0.05, 0.54]} position={[-0.12, 2.53, 0.05]} rotation={[0.14, 0.08, 0]}>
+      <meshStandardMaterial color="#1f3b2e" roughness={0.75} />
+    </Box>
+    <Box args={[0.7, 0.03, 0.46]} position={[-0.12, 2.55, 0.05]} rotation={[0.14, 0.08, 0]}>
+      <meshStandardMaterial color="#f5efe2" roughness={0.92} />
+    </Box>
+    {/* Small brass podium lamp */}
+    <Cylinder args={[0.04, 0.09, 0.42, 12]} position={[0.48, 2.7, -0.25]}>
+      <meshStandardMaterial color="#b3925d" metalness={0.88} roughness={0.2} />
+    </Cylinder>
+    <Cylinder args={[0.16, 0.22, 0.14, 14]} position={[0.48, 2.94, -0.22]} rotation={[0.2, 0, 0]}>
+      <meshStandardMaterial color="#2a4a3c" roughness={0.55} />
+    </Cylinder>
+    <Sphere args={[0.07, 10, 10]} position={[0.48, 2.86, -0.2]}>
+      <meshStandardMaterial color="#ffeec2" emissive="#ffd180" emissiveIntensity={isNight ? 1.8 : 0.7} />
+    </Sphere>
+  </group>
+));
+
 // Hanging Brass Dome Pendant Light over Dining Tables
 export const PendantLamp3D = memo(({ position, isNight }: { position: [number, number, number]; isNight?: boolean }) => (
   <group position={position}>
@@ -53,12 +90,15 @@ export const PendantLamp3D = memo(({ position, isNight }: { position: [number, n
       <Sphere args={[0.65, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} castShadow>
         <meshStandardMaterial color="#ad8d5f" metalness={0.9} roughness={0.15} />
       </Sphere>
-      {/* Warm Glowing Bulb Inside */}
-      <Sphere args={[0.12, 16, 16]} position={[0, -0.15, 0]}>
-        <meshStandardMaterial color="#fef08a" emissive="#fde047" emissiveIntensity={1.8} />
+      {/* Warm Glowing Bulb & Inner Reflector */}
+      <Sphere args={[0.13, 16, 16]} position={[0, -0.14, 0]}>
+        <meshStandardMaterial color="#fff3b8" emissive="#f8cf68" emissiveIntensity={isNight ? 2.2 : 1.5} />
       </Sphere>
+      <Torus args={[0.63, 0.022, 8, 24]} position={[0, 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <meshStandardMaterial color="#d9bc82" metalness={0.85} roughness={0.2} />
+      </Torus>
       {/* Downward Warm Pool of Light onto tables */}
-      <pointLight position={[0, -0.3, 0]} intensity={isNight ? 32 : 14} distance={12} decay={2} color="#ffcf91" />
+      <pointLight position={[0, -0.32, 0]} intensity={isNight ? 38 : 16} distance={13.5} decay={2} color="#ffd59a" />
     </group>
   </group>
 ));
@@ -220,8 +260,31 @@ export const AttractiveFloor3D = memo(() => {
         <meshStandardMaterial color="#aa8956" metalness={0.85} roughness={0.2} />
       </Box>
 
+      {/* Central Woven Dining Zone Area Rug anchoring the table layout */}
+      <group position={[0, 0.012, 0.5]}>
+        <Plane args={[18.8, 12.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <meshStandardMaterial color="#dcd3be" roughness={0.96} />
+        </Plane>
+        <Plane args={[17.6, 11.0]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
+          <meshStandardMaterial color="#425c4e" roughness={0.95} />
+        </Plane>
+        <Plane args={[16.8, 10.2]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]} receiveShadow>
+          <meshStandardMaterial color="#cec3ab" roughness={0.96} />
+        </Plane>
+        {[-7.8, 7.8].map(rx => (
+          <Box key={`rug-v-${rx}`} args={[0.1, 0.005, 9.8]} position={[rx, 0.004, 0]}>
+            <meshStandardMaterial color="#b9965b" roughness={0.9} />
+          </Box>
+        ))}
+        {[-4.75, 4.75].map(rz => (
+          <Box key={`rug-h-${rz}`} args={[15.7, 0.005, 0.1]} position={[0, 0.004, rz]}>
+            <meshStandardMaterial color="#b9965b" roughness={0.9} />
+          </Box>
+        ))}
+      </group>
+
       {/* Warm Persian Entrance Runner Carpet at Doorway */}
-      <group position={[0, 0.015, 11]}>
+      <group position={[0, 0.016, 11]}>
         <Plane args={[4, 7.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <meshStandardMaterial color="#344e43" roughness={0.9} />
         </Plane>
@@ -244,6 +307,20 @@ export const AttractiveFloor3D = memo(() => {
           <meshStandardMaterial color="#fef3c7" roughness={0.8} />
         </Box>
       </group>
+
+      {/* Subtle Perimeter Contact Shadows grounding baseboards to parquet floor */}
+      <Plane args={[30, 0.9]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, -14.6]}>
+        <meshBasicMaterial color="#24170d" transparent opacity={0.18} depthWrite={false} />
+      </Plane>
+      <Plane args={[30, 0.9]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 14.6]}>
+        <meshBasicMaterial color="#24170d" transparent opacity={0.18} depthWrite={false} />
+      </Plane>
+      <Plane args={[0.9, 30]} rotation={[-Math.PI / 2, 0, 0]} position={[-14.6, 0.006, 0]}>
+        <meshBasicMaterial color="#24170d" transparent opacity={0.18} depthWrite={false} />
+      </Plane>
+      <Plane args={[0.9, 30]} rotation={[-Math.PI / 2, 0, 0]} position={[14.6, 0.006, 0]}>
+        <meshBasicMaterial color="#24170d" transparent opacity={0.18} depthWrite={false} />
+      </Plane>
 
       {/* Perimeter Wall Baseboards */}
       <Box args={[30.5, 0.25, 0.5]} position={[0, 0.125, -15.25]} receiveShadow>

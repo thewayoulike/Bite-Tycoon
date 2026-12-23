@@ -20,7 +20,7 @@ export function createPreviewRig(source:THREE.Group, material?:THREE.Material, p
   const child=bone.children.find(n=>(n as THREE.Bone).isBone);
   rest[name]={q:bone.quaternion.clone(),world:bone.getWorldQuaternion(new THREE.Quaternion()),position:bone.position.clone(),direction:child?child.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize():new THREE.Vector3(0,1,0)};
  }
- const hipHeight=bones.hip.getWorldPosition(new THREE.Vector3()).y,basePositionY=object.position.y;
+ const hipHeight=bones.hip.getWorldPosition(new THREE.Vector3()).y,basePositionY=object.position.y,basePositionZ=object.position.z;
  const parentQ=new THREE.Quaternion(),modelQ=new THREE.Quaternion(),desiredQ=new THREE.Quaternion(),direction=new THREE.Vector3(),deltaQ=new THREE.Quaternion();
  function aim(name:string,x:number,y:number,z:number){
   const bone=bones[name],bind=rest[name];if(!bone||!bind)return;
@@ -33,17 +33,18 @@ export function createPreviewRig(source:THREE.Group, material?:THREE.Material, p
  return {object,scale,bones,headTopOffset,hipHeight,baseY:-bounds.min.y*scale,pose(role:PersonRole,pose:PersonPose,t:number,options?:CastPoseOptions){
   const sitting=pose==='sit'||pose==='eat',walking=pose==='walk',working=pose==='work',stride=Math.sin(t*5.7);
   for(const name of ['hip','spine_01','spine_02','spine_03','head']){bones[name]?.quaternion.copy(rest[name].q);}
-  // Move the scene root in model Y: FBX centimetres and glTF metres share this solver.
+  // Move the scene root in model Y/Z: FBX centimetres and glTF metres share this solver.
   object.position.y=basePositionY+(sitting?(options?.seatHeight??.66)/scale-hipHeight:walking?Math.abs(Math.sin(t*5.7))*.008/scale:pose==='sleep'?0:Math.sin(t*1.7)*.0012/scale);
+  object.position.z=basePositionZ+(sitting?-.08/scale:0);
   object.updateMatrixWorld(true);object.getWorldQuaternion(modelQ);
   for(const [suffix,side] of [['l',1],['r',-1]] as const){
    const swing=stride*side;
-   aim('upperleg_'+suffix,side*.015,sitting?-.18:-1,sitting?1:swing*.37*(walking?1:0));
-   aim('lowerleg_'+suffix,0,-1,sitting?-.025:walking?-Math.max(0,swing)*.45:0);
+   aim('upperleg_'+suffix,side*.015,sitting?-.06:-1,sitting?1:swing*.37*(walking?1:0));
+   aim('lowerleg_'+suffix,0,-1,sitting?-.18:walking?-Math.max(0,swing)*.45:0);
    flatFoot('foot_'+suffix);
    let upper:[number,number,number]=[side*.12,-1,walking?-swing*.29:.02];
    let lower:[number,number,number]=[side*.03,-1,walking?-.1-swing*.23:.1];
-   if(sitting){upper=[side*.18,-1,.45];lower=[-side*.12,-.15,1];}
+   if(sitting){upper=[side*.14,-1,.36];lower=[-side*.15,-.28,1];}
    if((options?.carryTray??(role==='waiter'&&(walking||working)))&&suffix==='l'){upper=[.12,-1,.13];lower=[0,.1,1];}
    if(role==='helper'&&working){upper=[side*.2,-1,.3];lower=[-side*.35,-.05,1];}
    if(['chef','receptionist','cashier','maintenance'].includes(role)&&working){upper=[side*.2,-1,.5];lower=[-side*.15,.05+Math.sin(t*5+side)*.09,1];}

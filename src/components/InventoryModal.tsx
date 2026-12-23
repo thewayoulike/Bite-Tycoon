@@ -70,6 +70,20 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
   return (
     <div className="inventory-console flex flex-col h-full font-mono">
+      <div className="grid grid-cols-3 gap-2 mb-3 text-xs" aria-label="Inventory summary">
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Available Cash</span>
+          <strong className="text-sm font-black">${money.toLocaleString(undefined,{maximumFractionDigits:0})}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Low Stock Alerts</span>
+          <strong className={`text-sm font-black ${lowStockCount>0?'text-amber-700':'text-emerald-800'}`}>{lowStockCount} / {neededList.length}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Catalog Items</span>
+          <strong className="text-sm font-black">{Object.keys(items).length}</strong>
+        </div>
+      </div>
       {stockroom&&<div className="mc-slot p-3 mb-3 text-xs"><strong>Deliveries & stockroom · next morning, or emergency now +10%</strong><details><summary>Buying rules & delivery log ({stockroom.room.notes.length})</summary><p>Paid shipments remain inventory assets. Equipment is managed in Upgrades. Only the selected business pays for its orders.</p>{stockroom.room.notes.map((note,i)=><p key={i}>{note}</p>)}</details></div>}
       {catalog?.selectionActions}
       {/* Top Header & Quick Restock Bar */}

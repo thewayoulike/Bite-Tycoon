@@ -13,7 +13,7 @@ import {restaurantRush,serviceProfile,preparationBoost} from '../restaurantPerso
 import {COOKING_WORK_PER_SECOND,RESTAURANT_STEP_SECONDS} from '../restaurantTiming';
 import {RestaurantServicePlan,BistroBooking,servicePlan,changeServicePlan,isPickup,isCoffee,preparationTime,freshnessModifier,chooseServiceRecipe,bookBistroTable,cancelBistroBooking,reservedTableIds,walkInCapacity,advanceBistroBookings} from '../restaurantOperations';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import {TABLE_POSITIONS,mapPos,ROOM,nextTablePosition,applyTableLayout,normalizeTableLayout,servicePoint,walkStaff,customerTravelTime} from '../restaurantLayout';
+import {TABLE_POSITIONS,mapPos,ROOM,nextTablePosition,applyTableLayout,normalizeTableLayout,servicePoint,walkStaff,customerTravelTime,separateAgents} from '../restaurantLayout';
 export {TABLE_POSITIONS,mapPos} from '../restaurantLayout';
 import { RECIPES, INGREDIENTS, Recipe, Ingredient } from '../data/recipes';
 import { sounds } from '../utils/audio';
@@ -137,6 +137,8 @@ export interface CleanerEntity {
 }
 
 export interface GameState {
+  nextEntityId?: number;
+  wholesaleDiscount?: number;
   customerDepartures?:import("../empire/customerDepartures").CustomerDeparture[];
   crew?:import("../career/crew").Employee[];
   advanced?:import("../career/restaurant").RestaurantDepth;
@@ -232,6 +234,7 @@ Object.entries(STARTING_INVENTORY).forEach(([ing, qty]) => {
 });
 
 export const INITIAL_STATE: GameState = {
+  nextEntityId: 1,
   money: STARTING_MONEY,
   week: 1,
   time: 0,
@@ -299,9 +302,15 @@ export function consumeFIFO(batches: StockBatch[], amount: number) {
 type UsedStock = { id: string; qty: number; cost: number };
 
 /** A VIP pays this share of the menu price on top of the bill, not a second full price. */
-const VIP_PREMIUM = 0.25;
+const VIP_PREMIUM = 0.45;
 function vipItemBonus(price: number, isVIP: boolean) {
   return isVIP ? Math.round(price * VIP_PREMIUM * 100) / 100 : 0;
+}
+
+function allocateEntityId(state: GameState): number {
+  const id = state.nextEntityId ?? 1;
+  state.nextEntityId = id + 1;
+  return id;
 }
 
 function drawIngredients(inventory: Record<string, number>, batches: Record<string, StockBatch[]>, ingredients: Record<string, number>): { cost: number; stock: UsedStock[] } | null {
@@ -321,16 +330,32 @@ function drawIngredients(inventory: Record<string, number>, batches: Record<stri
 }
 
 function refundUnserved(state: GameState, tickets: Order[]) {
-  let cost = 0;
+  let refundedCost = 0;
+  let wastedCost = 0;
   for (const order of tickets) {
+    const canRefundRaw = order.state === 'pending' || (order.state === 'cooking' && order.progress < 20);
     for (const line of order.stock ?? []) {
       if (line.qty <= 0) continue;
-      state.inventory[line.id] = (state.inventory[line.id] ?? 0) + line.qty;
-      state.inventoryBatches[line.id] = [...(state.inventoryBatches[line.id] ?? []), { qty: line.qty, costPerUnit: line.cost / line.qty }];
-      cost += line.cost;
+      if (canRefundRaw) {
+        state.inventory[line.id] = (state.inventory[line.id] ?? 0) + line.qty;
+        state.inventoryBatches[line.id] = [...(state.inventoryBatches[line.id] ?? []), { qty: line.qty, costPerUnit: line.cost / line.qty }];
+        refundedCost += line.cost;
+      } else {
+        wastedCost += line.cost;
+      }
     }
   }
-  if (cost && state.weekStats) state.weekStats.foodCost = Math.max(0, (state.weekStats.foodCost ?? 0) - cost);
+  if (state.weekStats) {
+    if (refundedCost + wastedCost > 0) {
+      state.weekStats.foodCost = Math.max(0, (state.weekStats.foodCost ?? 0) - refundedCost - wastedCost);
+    }
+    if (wastedCost > 0) {
+      state.weekStats.spoilage = (state.weekStats.spoilage ?? 0) + wastedCost;
+      state.stats.spoilageCosts = (state.stats.spoilageCosts ?? 0) + wastedCost;
+      state.stats.totalExpenses = (state.stats.totalExpenses ?? 0) + wastedCost;
+    }
+  }
+  return { refundedCost, wastedCost };
 }
 
 /** Delivery and pickup guests wait this long, in simulated seconds, before the ticket is cancelled. */
@@ -411,17 +436,31 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
       const partySize = newState.restaurantType==='cafe'?1+Math.floor(Math.random()*2):newState.restaurantType==='diner'?2+Math.floor(Math.random()*3):Math.floor(Math.random() * 4) + 1;
       const walkTime = customerTravelTime(table,partySize,tables);
       const isVIP = Math.random() < 0.10;
+      const cid = allocateEntityId(newState);
 
       const newCustomer: Customer = {
-        id: `c_${Date.now()}_${Math.random()}`, state: 'entering',
-        patience: (isVIP ? 50 : 100)*(restaurantDepth(newState).terrace&&restaurantDepth(newState).terraceOperational!==false?1.2:1), maxPatience: (isVIP ? 50 : 100)*(restaurantDepth(newState).terrace&&restaurantDepth(newState).terraceOperational!==false?1.2:1),
+        id: `c_${cid}`, state: 'entering',
+        patience: (isVIP ? 72 : 100)*(restaurantDepth(newState).terrace&&restaurantDepth(newState).terraceOperational!==false?1.2:1), maxPatience: (isVIP ? 72 : 100)*(restaurantDepth(newState).terrace&&restaurantDepth(newState).terraceOperational!==false?1.2:1),
         tableId: table.id, actionTimer: walkTime, currentBill: 0, isVIP, vipBonus: 0,
         partySize,
         tipModifier: 1
       };
       customers.push(newCustomer);
       tables = tables.map((t) => (t.id === table.id ? { ...t, customerId: newCustomer.id } : t));
-      sounds.playDoorChime();
+      if (isVIP) {
+        sounds.playVIPChime();
+        newFloatingEvents.push({
+          id: `vip_${allocateEntityId(newState)}`,
+          x: mapPos(table.x),
+          z: mapPos(table.y),
+          text: 'VIP Guest Arrived ⭐',
+          subtext: '+45% Bonus · Prioritize Table',
+          type: 'vip',
+          createdAt: Date.now()
+        });
+      } else {
+        sounds.playDoorChime();
+      }
     }
   }
 
@@ -432,8 +471,9 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     const appToRoll = channels[Math.floor(Math.random() * channels.length)];
     const appData = appToRoll==='pickup'?{spawnMultiplier:restaurantRush(newState),fee:0}:ONLINE_APPS[appToRoll as keyof typeof ONLINE_APPS];
     if (Math.random() < (0.03 * appData.spawnMultiplier) * menuDemand(newState) * weather.delivery * delta) {
-      const pseudoTableId = `online_${appToRoll}_${Date.now()}`;
-      const vcId = `vc_${Date.now()}`;
+      const vcSeq = allocateEntityId(newState);
+      const pseudoTableId = `online_${appToRoll}_${vcSeq}`;
+      const vcId = `vc_${vcSeq}`;
       const unlockedRecipes = activeRecipes(newState);
 
       if (unlockedRecipes.length > 0) {
@@ -450,7 +490,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
 
               const finalPrice = randomRecipe.price;
               orders.push({
-                id: `o_${Date.now()}_${Math.random()}`, customerId: vcId, tableId: pseudoTableId,
+                id: `o_${allocateEntityId(newState)}`, customerId: vcId, tableId: pseudoTableId,
                 recipeId: randomRecipe.id, state: 'pending', progress: 0, isOnFire: false, price: finalPrice, stock: drawn.stock
               });
               bill += finalPrice;
@@ -492,9 +532,19 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
         newC.actionTimer = table ? customerTravelTime(table,newC.partySize||1,tables) : 1;
         lostThisTick += (newC.partySize || 1);
         newState.customerDepartures=addDeparture(newState.customerDepartures,{week:newState.week,subject:"Dining party",reason:c.state==="waiting_order"?"Left before their order was taken":"Left while waiting for food",count:newC.partySize||1});
-        refundUnserved(newState, orders.filter(o => o.customerId === newC.id));
+        const { wastedCost } = refundUnserved(newState, orders.filter(o => o.customerId === newC.id));
+        if (wastedCost > 0 && table) {
+          newFloatingEvents.push({
+            id: `waste_${allocateEntityId(newState)}`,
+            x: mapPos(table.x),
+            z: mapPos(table.y),
+            text: `Walkout Waste -$${wastedCost.toFixed(0)}`,
+            color: '#ef4444',
+            type: 'info',
+            createdAt: Date.now()
+          });
+        }
         orders = orders.filter(o => o.customerId !== newC.id);
-        tables = tables.map(t => t.id === newC.tableId ? { ...t, isDirty: true } : t);
       }
     } else if (newC.state === 'eating' && !newC.tableId.startsWith('online_')) {
       newC.patience -= (newState.restaurantType?serviceProfile(newState).eating:15) * delta;
@@ -520,7 +570,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
 
         if (table) {
           newFloatingEvents.push({
-            id: `ev_${Date.now()}_${Math.random()}`,
+            id: `ev_${allocateEntityId(newState)}`,
             x: mapPos(table.x),
             z: mapPos(table.y),
             text: `+${mealEarnings + vipEarnings}`,
@@ -693,7 +743,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
 
               const basePrice = randomRecipe.price;
               const itemBonus = vipItemBonus(basePrice, targetCustomer.isVIP);
-              orders.push({ id: `o_${Date.now()}_${Math.random()}`, customerId: targetCustomer.id, tableId: targetCustomer.tableId, recipeId: randomRecipe.id, state: 'pending', progress: 0, isOnFire: false, price: basePrice, stock: drawn.stock });
+              orders.push({ id: `o_${allocateEntityId(newState)}`, customerId: targetCustomer.id, tableId: targetCustomer.tableId, recipeId: randomRecipe.id, state: 'pending', progress: 0, isOnFire: false, price: basePrice, stock: drawn.stock });
               bill += basePrice; bonus += itemBonus; orderedCount++;
             }
           }
@@ -777,6 +827,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     if (moving) c.stamina = Math.max(0, c.stamina - delta);
     else if (c.state === 'idle') c.stamina = Math.min(100, c.stamina + delta * 3);
   }
+  separateAgents([...waiterEntities, ...cleanerEntities], tables);
 
   // --- CHEFS COOKING & STAMINA ---
   if(newState.restaurantType==='cafe'&&servicePlan(newState).coffeeFirst)orders.sort((a,b)=>Number(isCoffee(b.recipeId))-Number(isCoffee(a.recipeId)));
@@ -835,7 +886,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
       customers = customers.filter(c => !stuck.has(c.id) || c.state !== 'waiting_food');
       orders = orders.filter(o => !stuck.has(o.customerId));
       const cancelledAt = Date.now();
-      newFloatingEvents.push({ id: `online_cancel_${cancelledAt}`, x: 0, z: 0, text: 'Delivery cancelled', subtext: 'The kitchen could not finish it', type: 'info', createdAt: cancelledAt });
+      newFloatingEvents.push({ id: `online_cancel_${allocateEntityId(newState)}`, x: 0, z: 0, text: 'Delivery cancelled', subtext: 'The kitchen could not finish it', type: 'info', createdAt: cancelledAt });
     }
   }
 
@@ -888,6 +939,7 @@ export function takeCustomerOrder(prev: GameState, customerId: string): GameStat
   const tempInv = { ...prev.inventory };
   const tempBatches = { ...prev.inventoryBatches };
 
+  let nextEntityId = prev.nextEntityId ?? 1;
   for (let j = 0; j < itemsToOrder; j++) {
     const availableRecipes = unlockedRecipes.filter(r => Object.entries(r.ingredients).every(([ing, qty]) => (tempInv[ing] || 0) >= qty));
     if (availableRecipes.length > 0) {
@@ -898,7 +950,7 @@ export function takeCustomerOrder(prev: GameState, customerId: string): GameStat
 
       const basePrice = randomRecipe.price;
       const itemBonus = vipItemBonus(basePrice, customer.isVIP);
-      newOrders.push({ id: `o_${Date.now()}_${Math.random()}`, customerId: customer.id, tableId: customer.tableId, recipeId: randomRecipe.id, state: 'pending', progress: 0, isOnFire: false, price: basePrice, stock: drawn.stock });
+      newOrders.push({ id: `o_${nextEntityId++}`, customerId: customer.id, tableId: customer.tableId, recipeId: randomRecipe.id, state: 'pending', progress: 0, isOnFire: false, price: basePrice, stock: drawn.stock });
       bill += basePrice;
       bonus += itemBonus;
     }
@@ -907,6 +959,7 @@ export function takeCustomerOrder(prev: GameState, customerId: string): GameStat
   if (newOrders.length === 0) {
      return {
        ...prev,
+       nextEntityId,
        customers: prev.customers.map(c => c.id === customerId ? { ...c, state: 'leaving', actionTimer: 5 } : c),
        customerDepartures:addDeparture(prev.customerDepartures,{week:prev.week,subject:"Dining party",reason:"No active dish could be prepared with the available ingredients",count:customer.partySize}),
        stats: { ...prev.stats, customersLost: prev.stats.customersLost + customer.partySize },
@@ -916,6 +969,7 @@ export function takeCustomerOrder(prev: GameState, customerId: string): GameStat
 
   return {
     ...prev,
+    nextEntityId,
     inventory: tempInv,
     inventoryBatches: tempBatches,
     weekStats: { ...prev.weekStats, foodCost: prev.weekStats.foodCost + foodCost },
@@ -1165,9 +1219,10 @@ export function useGameLoop(enabled=true,options:GameOptions={}) {
     setState(prev => {
       const table = prev.tables.find(t => t.id === tableId);
       const newFloating = [...(prev.floatingEvents || [])];
+      const seq = prev.nextEntityId ?? 1;
       if (table) {
         newFloating.push({
-          id: `clean_${Date.now()}_${Math.random()}`,
+          id: `clean_${seq}`,
           x: mapPos(table.x),
           z: mapPos(table.y),
           text: '✨ Sparkle Clean!',
@@ -1177,6 +1232,7 @@ export function useGameLoop(enabled=true,options:GameOptions={}) {
       }
       return {
         ...prev,
+        nextEntityId: table ? seq + 1 : seq,
         floatingEvents: newFloating,
         tables: prev.tables.map(t => t.id === tableId ? { ...t, isDirty: false } : t)
       };
@@ -1204,7 +1260,8 @@ export function useGameLoop(enabled=true,options:GameOptions={}) {
       const ingredient = INGREDIENTS[ingredientId];
       if (!ingredient) return prev;
 
-      const actualCost = (ingredient.cost * amount) * (1 - discount);
+      const totalDiscount = Math.min(0.45, discount + (prev.wholesaleDiscount ?? 0));
+      const actualCost = Math.round((ingredient.cost * amount) * (1 - totalDiscount) * 100) / 100;
       const unitCost = actualCost / amount; // Exact price per unit for this specific batch
 
       if (prev.money >= actualCost) {
@@ -1252,7 +1309,7 @@ export function useGameLoop(enabled=true,options:GameOptions={}) {
     setState(prev => ({
       ...prev,
       recipes: prev.recipes.map(r =>
-        r.id === recipeId ? { ...r, price: Math.max(r.basePrice, Math.min(r.basePrice * 3, Number.isFinite(newPrice) ? newPrice : r.price)) } : r
+        r.id === recipeId ? { ...r, price: Math.max(Math.max(1, Math.round(r.basePrice * 0.7)), Math.min(r.basePrice * 3, Number.isFinite(newPrice) ? newPrice : r.price)) } : r
       )
     }));
   };

@@ -21,13 +21,30 @@ export function getFoodKind(recipeId: string): FoodKind {
   return 'bowl';
 }
 const models = new Map<FoodKind,THREE.BufferGeometry>();
-export const foodMaterial = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68});
+export const foodMaterial = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58});
 export function getFoodModel(kind: FoodKind) {
   if (models.has(kind)) return models.get(kind)!;
   const m = new ModelParts();
   const disk = (radius:number,height:number,y:number,color:string,x=0,z=0) =>
     m.add(new THREE.CylinderGeometry(radius,radius*.96,height,24),color,[x,y,z]);
-  m.add(new THREE.LatheGeometry([[0,.012],[.19,.012],[.26,.03],[.295,.051],[.29,.065],[.25,.047],[0,.033]].map(([x,y])=>new THREE.Vector2(x,y)),28),'#eee9db');
+  if (kind === 'coffee' || kind === 'drink') {
+    // Proportional ceramic saucer / coaster with subtle rim.
+    m.add(new THREE.LatheGeometry([[0,.01],[.12,.01],[.17,.025],[.195,.04],[.19,.048],[.16,.035],[0,.025]].map(([x,y])=>new THREE.Vector2(x,y)),24),'#f4efe4');
+    if (kind === 'coffee') {
+      m.box([.14,.042,.05],[.015,.006,.11],'#c7cdd1',[0,.42,0]);
+      m.ellipsoid([.118,.043,.098],[.017,.005,.024],'#d4d9dc');
+    }
+  } else {
+    // Porcelain dinner plate with subtle gold rim line + fork and knife cutlery.
+    m.add(new THREE.LatheGeometry([[0,.012],[.2,.012],[.27,.032],[.312,.054],[.306,.068],[.265,.049],[0,.034]].map(([x,y])=>new THREE.Vector2(x,y)),28),'#f5f1e6');
+    m.add(new THREE.TorusGeometry(.282,.0055,6,28),'#c8ae74',[0,.058,0],[1,1,1],[Math.PI/2,0,0]);
+    // Fork (left) and knife (right) aligned cleanly beside the plate.
+    m.box([-.355,.018,-.02],[.018,.009,.24],'#bfc6cb');
+    for (const tx of [-.014,0,.014]) m.box([-.355+tx,.019,.12],[.005,.007,.065],'#d0d6da');
+    m.box([-.355,.019,.088],[.036,.008,.025],'#c4cbcf');
+    m.box([.355,.018,-.04],[.02,.01,.2],'#bfc6cb');
+    m.box([.355,.019,.105],[.026,.006,.12],'#d7dcdf');
+  }
   if (kind === 'burger') {
     disk(.174,.043,.065,'#c5863d'); disk(.166,.032,.107,'#573225');
     for (let i=0;i<7;i++) {const a=i*6.28/7;m.ellipsoid([Math.cos(a)*.1,.129,Math.sin(a)*.1],[.1,.012,.062],i%2?'#83a946':'#638b3f');}

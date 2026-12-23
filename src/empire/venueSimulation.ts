@@ -12,6 +12,8 @@ import type {StockBatch} from '../inventory/stockroom';
 import {consumeBusinessSupplies,advanceBusinessStockroom} from '../inventory/businessStockroom';
 import {recordStockUse} from '../inventory/stockroom';
 import {weatherForDay,weatherDemand} from './weather';
+import {cityEventForWeek} from './cityEvents';
+import {districtSynergies} from './synergies';
 import {Business,businessSupplies,businessWages,ExpansionState,Property,propertyById,autoStockBusiness} from '../prototype/expansionModel';
 import {retailPrice,retailProduct,retailStockLevel,retailProductFloor,consumeRetailStock} from './retail';
 import {offersFor,offerPrice,offerEnabled,unitOffer} from './businessOffers';
@@ -160,7 +162,10 @@ export function advanceVenues(state:ExpansionState,delta:number,calendarRate=1):
     const hour=(8+clock*7*24/180)%24;
     const staffed={...b,crew:advanceCrew(ensureCrew(p,b),step,hour,{service:b.venue?.visitors.some(v=>v.state==='waiting')?'Serving arrivals':'Ready',care:b.retail?(storeNeedsReceiving(b)||storeNeedsRefill(b)?'Refilling shelves and unpacking':'Ready'):'Stock and cleaning rounds',maintenance:b.retail?.store?.events.some(e=>e.kind==='fridge'&&!e.resolved)?'Repairing refrigeration':b.venue?.units.some(u=>(u.condition??100)<90)?'Repair rounds':'Ready',manager:'Checking purchasing targets',concierge:'Helping visitors',security:'Patrolling shared areas',attendant:'Supervising play',operator:'Operating facilities',electronics:b.venue?.visitors.length?'Advising shoppers':'Ready',receiving:Object.values(b.retail?.store?.receiving??{}).some(n=>n>0)?'Handling deliveries':'Ready',handling:b.retail?.store?.deliveries?.length?'Dispatching orders':'Ready',cleaner:'Cleaning shared spaces',laundry:'Sorting and washing linen',supervisor:'Resident service rounds',specialist:'Preparing fresh counter'})};
     const stocked=advanceRetailEvents(advanceBusinessStockroom(p,staffed,state.week,date),state.week,date);
-    next.businesses[id]=advanceVenue(p,stocked,step,state.week,state.day,weatherDemand(p.kind,weatherForDay(state.week,state.day,state.weatherSeed).kind).visits*promotionDemand(stocked),calendarRate);
+    const cityEv=cityEventForWeek(state.week,state.weatherSeed),syn=districtSynergies(state);
+    const hotelSynergy=p.kind==='hotel'&&stocked.lodging?.facilities.includes('restaurant')?(1+syn.hotelBreakfastBonus):1;
+    const totalDemand=weatherDemand(p.kind,weatherForDay(state.week,state.day,state.weatherSeed).kind).visits*promotionDemand(stocked)*(cityEv?.visits[p.kind]??1)*hotelSynergy;
+    next.businesses[id]=advanceVenue(p,stocked,step,state.week,state.day,totalDemand,calendarRate);
     if(step>0){
       next.businesses[id]=advanceServices(p,next.businesses[id],step,state.week,date);
       next.businesses[id]=advanceTenantTrade(next.businesses[id],step,state.week);

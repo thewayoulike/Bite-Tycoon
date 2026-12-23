@@ -19,7 +19,7 @@ export const MALL_FLOORS=[
 export const MALL_FACILITIES=[
  {id:'play',name:'Little Willow play zone',floor:1,cost:1800,weekly:45,appeal:.16,description:'Soft play, a slide, activity tables and seating for parents. Requires a play attendant and cleaning coverage.'},
  {id:'foodcourt',name:'Shared food-court dining',floor:2,cost:2400,weekly:60,appeal:.20,description:'Dining tables, café seating, tray returns and a dedicated cleaning station.'},
- {id:'cinema',name:'Cinema & games lounge',floor:3,cost:4000,weekly:90,appeal:.24,description:'A small screening room, ticket counter and arcade games Requires a facility operator.'},
+ {id:'cinema',name:'Cinema & games lounge',floor:3,cost:4000,weekly:90,appeal:.24,description:'A small screening room, ticket counter and arcade games. Requires a facility operator.'},
  {id:'roofgarden',name:'Sky garden terrace',floor:4,cost:3000,weekly:50,appeal:.14,description:'Landscaped planters, pergolas, outdoor dining and a quiet seating terrace.'},
 ] as const;
 export type MallFacility=typeof MALL_FACILITIES[number]['id'];

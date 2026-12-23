@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState,type ComponentProps} from 'react';
 import {GameWorld3D} from '../components/GameWorld3D';
-import {attachUnity} from './runtime';
+import {attachUnity,hasUnityBuild} from './runtime';
 import {unityFrame,validUnityEvent,type UnityView} from './bridge';
 import type {VenueInteraction} from '../prototype/BusinessInterior';
 import './unity.css';
 import type {FrameStats} from '../career/FrameMeter';
 import {Building2,KeyRound} from 'lucide-react';
 type Props=ComponentProps<typeof GameWorld3D>;
-function UnitySurface({game,view,onOverview}:{game:Props;view:UnityView;onOverview:()=>void}){
+function UnitySurface({game,view,onOverview,onUnavailable}:{game:Props;view:UnityView;onOverview:()=>void;onUnavailable:()=>void}){
  const host=useRef<HTMLDivElement>(null),latest=useRef({game,view,onOverview});latest.current={game,view,onOverview};
  const[progress,setProgress]=useState(0),[error,setError]=useState<string>();
  const[markers,setMarkers]=useState<{id:string;x:number;y:number;compact?:boolean}[]>([]);
@@ -33,7 +33,7 @@ function UnitySurface({game,view,onOverview}:{game:Props;view:UnityView;onOvervi
    }else game.onInteract(message.action as VenueInteraction,message.id);
   };
   window.addEventListener('business-unity-event',sendEvent);
-  runtime.ready.then(unity=>{if(cancelled)return;const update=()=>{const{game,view}=latest.current;unity.SendMessage('BusinessGameBridge','ApplyFrame',JSON.stringify(unityFrame(game,view)));};update();timer=setInterval(update,100);}).catch(reason=>{if(!cancelled)setError(reason instanceof Error?reason.message:String(reason));});
+  runtime.ready.then(unity=>{if(cancelled)return;const update=()=>{const{game,view}=latest.current;unity.SendMessage('BusinessGameBridge','ApplyFrame',JSON.stringify(unityFrame(game,view)));};update();timer=setInterval(update,100);}).catch(reason=>{if(cancelled)return;const message=reason instanceof Error?reason.message:String(reason);if(message==='Unity browser build is not available yet.'||message==='Unity could not initialize.'){onUnavailable();return;}setError(message);});
   return()=>{cancelled=true;if(timer)clearInterval(timer);window.removeEventListener('business-unity-event',sendEvent);runtime.detach();};
  },[]);
  const properties=unityFrame(game,view).properties;
@@ -58,7 +58,11 @@ function UnitySurface({game,view,onOverview}:{game:Props;view:UnityView;onOvervi
   {(progress<1||error)&&<div className="unity-loading" role="status"><strong>{error?'Your city needs attention':'Loading your city'}</strong><p>{error??'Preparing the 3D world. Your businesses and progress stay connected.'}</p>{!error&&<><progress value={progress} max={1}/><span>{Math.round(progress*100)}%</span></>}<a href="/?saves=1">Saved games</a></div>}</>;
 }
 export function UnityGameWorld(props:Props){
+ const[unityAvailable,setUnityAvailable]=useState<boolean|null>(null);
  const[metrics,setMetrics]=useState<FrameStats|null>(null);
- useEffect(()=>{const receive=(event:Event)=>{try{const value=JSON.parse((event as CustomEvent<string>).detail);if(value.type==='performance'&&Number.isFinite(value.fps)&&Number.isFinite(value.p95)&&value.samples>0)setMetrics({...value,draws:0,triangles:0});}catch{}};window.addEventListener('business-unity-event',receive);return()=>window.removeEventListener('business-unity-event',receive);},[]);
- return <GameWorld3D {...props} externalFrameStats={metrics} renderSurface={(view,onOverview)=><UnitySurface game={props} view={view} onOverview={onOverview}/>}/>;
+ useEffect(()=>{let cancelled=false;hasUnityBuild().then(ok=>{if(!cancelled)setUnityAvailable(ok);});return()=>{cancelled=true;};},[]);
+ useEffect(()=>{if(!unityAvailable)return;const receive=(event:Event)=>{try{const value=JSON.parse((event as CustomEvent<string>).detail);if(value.type==='performance'&&Number.isFinite(value.fps)&&Number.isFinite(value.p95)&&value.samples>0)setMetrics({...value,draws:0,triangles:0});}catch{}};window.addEventListener('business-unity-event',receive);return()=>window.removeEventListener('business-unity-event',receive);},[unityAvailable]);
+ if(unityAvailable===false)return <GameWorld3D {...props}/>;
+ if(unityAvailable===null)return <GameWorld3D {...props} renderSurface={()=>null}/>;
+ return <GameWorld3D {...props} externalFrameStats={metrics} renderSurface={(view,onOverview)=><UnitySurface game={props} view={view} onOverview={onOverview} onUnavailable={()=>setUnityAvailable(false)}/>}/>;
 }

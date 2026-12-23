@@ -2,7 +2,7 @@ import type {Business} from '../prototype/expansionModel';
 import {RETAIL_PRODUCTS,retailProduct,retailProductFloor} from './retail';
 import {storeLevel,productUnlocked} from './supermarket';
 import type {LodgingLayout,FloorPoint} from './lodgingLayout';
-import {lodgingWalkingPath} from './lodgingLayout';
+import {lodgingWalkingPath,nearestWalkablePoint} from './lodgingLayout';
 export type SupermarketDisplay={id:string;kind:'produce'|'bakery'|'chilled'|'frozen'|'grocery';x:number;y:number;z:number;side:number;aisle?:number;width?:number};
 const displaySlots=new Map<string,SupermarketDisplay>();
 const aisleFor=(category:string)=>['Pantry','Snacks','Drinks'].includes(category)?0:['Household','Personal care','Baby care'].includes(category)?1:2;
@@ -50,20 +50,28 @@ export function supermarketProductPoint(b:Business,id:string):FloorPoint{
  return slot.kind==='produce'?{x:slot.x,z:4.9}:slot.kind==='frozen'?{x:Math.min(6.6,slot.x),z:-6.6}:['chilled','bakery'].includes(slot.kind)?{x:slot.x,z:-6.6}:{x:slot.x+slot.side*1.1,z:slot.z};
 }
 
+const finiteSeconds=(layout:LodgingLayout,start:FloorPoint,end:FloorPoint)=>{
+ const s=nearestWalkablePoint(layout,start),e=nearestWalkablePoint(layout,end);
+ const path=lodgingWalkingPath(layout,s,e);
+ if(path.length)return path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.z-path[i].z),0)/2.8+1;
+ return Math.hypot(end.x-start.x,end.z-start.z)*1.35/2.8+1;
+};
+
 const travelCache=new Map<string,{browse:number;checkout:number}>();
 const browseCache=new Map<string,number>();
 export function supermarketBrowseSeconds(b:Business,from:string,to:string){
  const key=storeLevel(b)+':'+from+':'+to;
  const cached=browseCache.get(key);if(cached!==undefined)return cached;
- const path=lodgingWalkingPath(supermarketNavigation(b,retailProductFloor(to)),supermarketProductPoint(b,from),supermarketProductPoint(b,to));
- const seconds=path.length?path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.z-path[i].z),0)/2.8+1:Infinity;
+ const layout=supermarketNavigation(b,retailProductFloor(to));
+ const seconds=finiteSeconds(layout,supermarketProductPoint(b,from),supermarketProductPoint(b,to));
  if(browseCache.size>1000)browseCache.clear();browseCache.set(key,seconds);return seconds;
 }
-export function supermarketTravelSeconds(b:Business,id:string){
- const key=storeLevel(b)+':'+!!b.retail?.store?.legacy+':'+(b.retail?.shelves.join('|')??'')+':'+id;
+export function supermarketTravelSeconds(b:Business,id:string,queueSlot=0){
+ const slotIndex=Math.max(0,Math.min(17,Math.floor(queueSlot)));
+ const key=storeLevel(b)+':'+!!b.retail?.store?.legacy+':'+(b.retail?.shelves.join('|')??'')+':'+id+':'+slotIndex;
  const found=travelCache.get(key);if(found)return found;
  const layout=supermarketNavigation(b,retailProductFloor(id)),point=supermarketProductPoint(b,id);
- const seconds=(start:FloorPoint,end:FloorPoint)=>{const path=lodgingWalkingPath(layout,start,end);return path.length?path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.z-path[i].z),0)/2.8+1:Infinity;};
- const result={browse:seconds(layout.entrance,point),checkout:Math.max(...layout.queue.map(q=>seconds(point,q)))};
+ const queuePoint=layout.queue[Math.min(slotIndex,layout.queue.length-1)]??layout.entrance;
+ const result={browse:finiteSeconds(layout,layout.entrance,point),checkout:finiteSeconds(layout,point,queuePoint)};
  if(travelCache.size>1000)travelCache.clear();travelCache.set(key,result);return result;
 }

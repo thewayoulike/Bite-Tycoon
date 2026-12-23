@@ -10,7 +10,7 @@ export type Point={x:number;z:number};
 export function layoutProblem(tables:Pick<Table,'id'|'x'|'y'>[]):string|null{
  for(const t of tables){
   const x=mapPos(t.x),z=mapPos(t.y);
-  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>15.5||z< -2.8||z>18.5)return 'Keep tables inside the dining area, clear of the kitchen and walls.';
+  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>15||z< -2.8||z>18)return 'Keep tables inside the dining area, clear of the kitchen and walls.';
   if(Math.abs(x)<5.3)return 'Keep the central walking aisle clear.';
   for(const other of tables)if(other.id!==t.id&&Math.abs(x-mapPos(other.x))<8.8&&Math.abs(z-mapPos(other.y))<8.8)return 'Leave room between both sets of chairs for people to walk.';
  }
@@ -30,7 +30,7 @@ export function applyTableLayout(state:GameState,tables:Table[]):GameState{
 export function nextTablePosition(tables:Table[]){
  for(const position of TABLE_POSITIONS)if(!layoutProblem([...tables,{id:'new-table-position',...position}]))return position;
  // An adjusted layout may need the new table nudged within an open bay.
- for(let z=-2.5;z<=18.5;z+=.5)for(let x=-15.5;x<=15.5;x+=.5){
+ for(let z=-2.5;z<=18;z+=.5)for(let x=-15;x<=15;x+=.5){
   const position={x:storedPos(x),y:storedPos(z)};
   if(!layoutProblem([...tables,{id:'new-table-position',...position}]))return position;
  }
@@ -39,41 +39,125 @@ export function nextTablePosition(tables:Table[]){
 
 export const layoutKey=(tables:Table[])=>tables.map(t=>`${t.id}:${t.x}:${t.y}`).join('|');
 export const servicePoint=(table:Table):Point=>({x:mapPos(table.x),z:mapPos(table.y)+4.1});
-export const DINING_OBSTACLES=[{x:-18.5,z:21,radius:1.65},{x:18.5,z:21,radius:1.65}];
+export const DINING_OBSTACLES=[{x:-18.5,z:21,radius:1.65},{x:18.5,z:21,radius:1.65},{x:3.8,z:20.4,radius:1.45}];
+const FRONT_WALL_SLABS=[
+ {minX:-20,maxX:-1.05,minZ:22.15,maxZ:23.85},
+ {minX:1.05,maxX:20,minZ:22.15,maxZ:23.85},
+];
+const inBounds=(point:Point)=>point.x>=-19.25&&point.x<=19.25&&point.z>=-8&&point.z<=ROOM.entry;
+const clampPoint=(point:Point):Point=>({x:Math.max(-19.1,Math.min(19.1,point.x)),z:Math.max(-8,Math.min(ROOM.entry,point.z))});
 export function blockedAt(point:Point,tables:Table[],ignoreId?:string){
+ if(FRONT_WALL_SLABS.some(w=>point.x>w.minX&&point.x<w.maxX&&point.z>w.minZ&&point.z<w.maxZ))return true;
  return DINING_OBSTACLES.some(p=>Math.hypot(point.x-p.x,point.z-p.z)<p.radius)||tables.some(t=>t.id!==ignoreId&&Math.abs(point.x-mapPos(t.x))<3.8&&Math.abs(point.z-mapPos(t.y))<3.8);
 }
 
-/** Aisle routing on a half-unit grid; called once per destination, never every frame. */
-export function walkingPath(start:Point,end:Point,tables:Table[],ignoreId?:string):Point[]{
- const key=(p:Point)=>`${p.x},${p.z}`;
- const from={x:Math.round(start.x*2)/2,z:Math.round(start.z*2)/2},to={x:Math.round(end.x*2)/2,z:Math.round(end.z*2)/2};
- const open=[from],cost=new Map([[key(from),0]]),parent=new Map<string,Point>(),closed=new Set<string>();
- const estimate=(p:Point)=>Math.abs(p.x-to.x)+Math.abs(p.z-to.z);
- while(open.length){
-  let best=0;
-  for(let i=1;i<open.length;i++)if(cost.get(key(open[i]))!+estimate(open[i])<cost.get(key(open[best]))!+estimate(open[best]))best=i;
-  const current=open.splice(best,1)[0],id=key(current);
-  if(id===key(to)){
-   const route:Point[]=[end];let step:Point|undefined=current;
-   while(step){route.push(step);step=parent.get(key(step));}
-   route.reverse();route.unshift(start);
-   const unique=route.filter((p,i)=>i===0||Math.hypot(p.x-route[i-1].x,p.z-route[i-1].z)>.0001);
-   return unique.filter((p,i)=>{
-    if(i===0||i===unique.length-1)return true;
-    const a=unique[i-1],b=unique[i+1];
-    return Math.abs((p.x-a.x)*(b.z-p.z)-(p.z-a.z)*(b.x-p.x))>.0001;
-   });
+function pointToSegmentDist(p:Point,a:Point,b:Point){
+ const dx=b.x-a.x,dz=b.z-a.z,lenSq=dx*dx+dz*dz;
+ if(lenSq<1e-9)return Math.hypot(p.x-a.x,p.z-a.z);
+ const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/lenSq));
+ return Math.hypot(p.x-(a.x+t*dx),p.z-(a.z+t*dz));
+}
+
+function segmentHitsAABB(a:Point,b:Point,minX:number,maxX:number,minZ:number,maxZ:number){
+ const dx=b.x-a.x,dz=b.z-a.z;
+ let low=0,high=1;
+ for(const [start,delta,min,max] of [[a.x,dx,minX,maxX],[a.z,dz,minZ,maxZ]] as const){
+  if(Math.abs(delta)<1e-9){if(start<=min||start>=max)return false;}
+  else{const t1=(min-start)/delta,t2=(max-start)/delta;low=Math.max(low,Math.min(t1,t2));high=Math.min(high,Math.max(t1,t2));}
+ }
+ return low<high&&high>0&&low<1;
+}
+
+export function canWalkStraight(a:Point,b:Point,tables:Table[],ignoreId?:string){
+ if(!inBounds(a)||!inBounds(b))return false;
+ for(const w of FRONT_WALL_SLABS)if(segmentHitsAABB(a,b,w.minX,w.maxX,w.minZ,w.maxZ))return false;
+ for(const obs of DINING_OBSTACLES)if(pointToSegmentDist(obs,a,b)<obs.radius)return false;
+ for(const t of tables){
+  if(t.id===ignoreId)continue;
+  const cx=mapPos(t.x),cz=mapPos(t.y);
+  if(segmentHitsAABB(a,b,cx-3.8,cx+3.8,cz-3.8,cz+3.8))return false;
+ }
+ return true;
+}
+
+function nearestWalkable(point:Point,tables:Table[],ignoreId?:string):Point{
+ const start={x:Math.max(-19.25,Math.min(19.25,Math.round(point.x*2)/2)),z:Math.max(-8,Math.min(ROOM.entry,Math.round(point.z*2)/2))};
+ if(inBounds(start)&&!blockedAt(start,tables,ignoreId))return start;
+ const visited=new Set<string>([`${start.x},${start.z}`]),queue:[Point,number][]=[[start,0]];
+ let head=0,best:Point|null=null,bestDist=Infinity;
+ while(head<queue.length){
+  const [cur,ring]=queue[head++];
+  if(ring>6)break;
+  if(inBounds(cur)&&!blockedAt(cur,tables,ignoreId)){
+   const d=Math.hypot(cur.x-point.x,cur.z-point.z);
+   if(d<bestDist){bestDist=d;best=cur;}
   }
-  closed.add(id);
+  if(best&&ring>=Math.ceil(bestDist*2)+1)break;
   for(const [dx,dz] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
-   const n={x:current.x+dx,z:current.z+dz},nid=key(n);
-   if(n.x< -19.5||n.x>19.5||n.z< -8||n.z>ROOM.entry||closed.has(nid)||blockedAt(n,tables,ignoreId))continue;
-   const next=cost.get(id)!+.5;
-   if(next<(cost.get(nid)??Infinity)){cost.set(nid,next);parent.set(nid,current);if(!open.some(p=>key(p)===nid))open.push(n);}
+   const n={x:cur.x+dx,z:cur.z+dz},nid=`${n.x},${n.z}`;
+   if(n.x<-19.25||n.x>19.25||n.z<-8||n.z>ROOM.entry||visited.has(nid))continue;
+   visited.add(nid);queue.push([n,ring+1]);
   }
  }
- return [start]; // A blocked route never cuts through furniture.
+ return best??start;
+}
+
+const NEIGHBORS:[number,number,number][]=[
+ [.5,0,.5],[-.5,0,.5],[0,.5,.5],[0,-.5,.5],
+ [.5,.5,Math.SQRT1_2*.5],[-.5,.5,Math.SQRT1_2*.5],[.5,-.5,Math.SQRT1_2*.5],[-.5,-.5,Math.SQRT1_2*.5]
+];
+
+/** 8-way binary-heap A* with corner-cut blocking & string-pull smoothing; called once per destination. */
+export function walkingPath(start:Point,end:Point,tables:Table[],ignoreId?:string):Point[]{
+ const safeStart=inBounds(start)&&!blockedAt(start,tables,ignoreId)?start:nearestWalkable(start,tables,ignoreId);
+ const safeEnd=inBounds(end)&&!blockedAt(end,tables,ignoreId)?end:nearestWalkable(end,tables,ignoreId);
+ if(canWalkStraight(safeStart,safeEnd,tables,ignoreId))return [safeStart,safeEnd];
+ const key=(p:Point)=>`${p.x},${p.z}`;
+ const from=nearestWalkable(safeStart,tables,ignoreId),to=nearestWalkable(safeEnd,tables,ignoreId);
+ const toKey=key(to);
+ const cost=new Map([[key(from),0]]),parent=new Map<string,Point>(),closed=new Set<string>();
+ const estimate=(p:Point)=>{const dx=Math.abs(p.x-to.x),dz=Math.abs(p.z-to.z);return Math.min(dx,dz)*(Math.SQRT2-1)+Math.max(dx,dz);};
+ const heap:{p:Point;id:string;f:number}[]=[{p:from,id:key(from),f:estimate(from)}];
+ const push=(node:{p:Point;id:string;f:number})=>{
+  heap.push(node);let i=heap.length-1;
+  while(i>0){const p=(i-1)>>1;if(heap[p].f<=heap[i].f)break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}
+ };
+ const pop=()=>{
+  const top=heap[0],last=heap.pop()!;
+  if(heap.length){heap[0]=last;let i=0;while(true){let s=i,l=i*2+1,r=l+1;if(l<heap.length&&heap[l].f<heap[s].f)s=l;if(r<heap.length&&heap[r].f<heap[s].f)s=r;if(s===i)break;[heap[i],heap[s]]=[heap[s],heap[i]];i=s;}}
+  return top;
+ };
+ while(heap.length){
+  const {p:current,id}=pop();
+  if(closed.has(id))continue;
+  if(id===toKey){
+   const route:Point[]=[safeEnd];let step:Point|undefined=current;
+   while(step){route.push(step);step=parent.get(key(step));}
+   route.reverse();route.unshift(safeStart);
+   const unique=route.filter((p,i)=>i===0||Math.hypot(p.x-route[i-1].x,p.z-route[i-1].z)>.0001);
+   if(unique.length<=2)return unique;
+   const smooth:Point[]=[unique[0]];let anchor=0;
+   while(anchor<unique.length-1){
+    let next=unique.length-1;
+    while(next>anchor+1&&!canWalkStraight(unique[anchor],unique[next],tables,ignoreId))next--;
+    smooth.push(unique[next]);anchor=next;
+   }
+   return smooth;
+  }
+  closed.add(id);
+  const base=cost.get(id)!;
+  for(const [dx,dz,stepCost] of NEIGHBORS){
+   const n={x:current.x+dx,z:current.z+dz},nid=key(n);
+   if(!inBounds(n)||closed.has(nid)||blockedAt(n,tables,ignoreId))continue;
+   if(dx!==0&&dz!==0){
+    const c1={x:current.x+dx,z:current.z},c2={x:current.x,z:current.z+dz};
+    if(!inBounds(c1)||!inBounds(c2)||blockedAt(c1,tables,ignoreId)||blockedAt(c2,tables,ignoreId))continue;
+   }
+   const next=base+stepCost;
+   if(next<(cost.get(nid)??Infinity)){cost.set(nid,next);parent.set(nid,current);push({p:n,id:nid,f:next+estimate(n)});}
+  }
+ }
+ return [safeStart];
 }
 export const pathLength=(route:Point[])=>route.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-route[i].x,p.z-route[i].z),0);
 
@@ -89,10 +173,10 @@ export function customerSeatPath(table:Table,index:number,tables:Table[]):Point[
  const cached=seatRoutes.get(cacheKey);if(cached)return cached;
  const seat=DINING_SEATS[index%4],cx=mapPos(table.x),cz=mapPos(table.y);
  const ux=seat.x/2.8,uz=seat.z/2.8,tx=-uz,tz=ux;
- // A planter can block one side of an otherwise reachable chair near the entrance.
- for(const side of [1,-1]){
-  const approach={x:cx+ux*4.1+tx*1.25*side,z:cz+uz*4.1+tz*1.25*side};
-  const beside={x:cx+seat.x+tx*1.25*side,z:cz+seat.z+tz*1.25*side};
+ for(const dist of [4.1,3.85])for(const side of [1,-1]){
+  const approach=clampPoint({x:cx+ux*dist+tx*1.25*side,z:cz+uz*dist+tz*1.25*side});
+  const beside=clampPoint({x:cx+seat.x+tx*1.25*side,z:cz+seat.z+tz*1.25*side});
+  if(blockedAt(approach,tables)||blockedAt(beside,tables,table.id))continue;
   const aisle=walkingPath({x:0,z:ROOM.entry},approach,tables);
   if(aisle.length<2)continue;
   const route=[...aisle,beside,seatPoint(table,index)];
@@ -100,12 +184,13 @@ export function customerSeatPath(table:Table,index:number,tables:Table[]):Point[
   seatRoutes.set(cacheKey,route);
   return route;
  }
- return [{x:0,z:ROOM.entry}];
+ const direct=walkingPath({x:0,z:ROOM.entry},seatPoint(table,index),tables,table.id);
+ return direct.length>=2?direct:[{x:0,z:ROOM.entry},seatPoint(table,index)];
 }
 export function customerTravelTime(table:Table,partySize:number,tables:Table[]){
  return Math.max(...Array.from({length:Math.max(1,Math.min(4,partySize))},(_,i)=>pathLength(customerSeatPath(table,i,tables))/4+i*.35))+.6;
 }
-type Walker={x:number;y:number;walkRoute?:Point[];walkDestination?:string;walkStep?:number};
+type Walker={id?:string;x:number;y:number;state?:string;walkRoute?:Point[];walkDestination?:string;walkStep?:number};
 export function walkStaff(walker:Walker,end:Point,tables:Table[],distance:number){
  const destination=`${end.x}:${end.z}:${layoutKey(tables)}`;
  if(walker.walkDestination!==destination){walker.walkRoute=walkingPath({x:walker.x,z:walker.y},end,tables);walker.walkStep=1;walker.walkDestination=destination;}
@@ -114,5 +199,22 @@ export function walkStaff(walker:Walker,end:Point,tables:Table[],distance:number
   const p=route[walker.walkStep??1],length=Math.hypot(p.x-walker.x,p.z-walker.y);
   if(length<=distance){walker.x=p.x;walker.y=p.z;distance-=length;walker.walkStep=(walker.walkStep??1)+1;}
   else {walker.x+=(p.x-walker.x)/length*distance;walker.y+=(p.z-walker.y)/length*distance;distance=0;}
+ }
+}
+
+/** Lightweight circular repulsion steering (`r = 0.55m`) preventing moving staff from overlapping. */
+export function separateAgents(agents:Walker[],tables:Table[],radius=.55,maxStep=.35){
+ const minDist=radius*2;
+ for(let i=0;i<agents.length;i++)for(let j=i+1;j<agents.length;j++){
+  const a=agents[i],b=agents[j];
+  const aMoving=a.state&&a.state.startsWith('walking'),bMoving=b.state&&b.state.startsWith('walking');
+  if(!aMoving&&!bMoving)continue;
+  let dx=b.x-a.x,dz=b.y-a.y,dist=Math.hypot(dx,dz);
+  if(dist>=minDist)continue;
+  if(dist<1e-4){dx=i<j?1:-1;dz=0;dist=1;}
+  const push=Math.min(maxStep,(minDist-dist)*(aMoving&&bMoving?.5:1));
+  const nx=dx/dist,nz=dz/dist;
+  if(aMoving){const cand={x:a.x-nx*push,z:a.y-nz*push};if(inBounds(cand)&&!blockedAt(cand,tables)){a.x=cand.x;a.y=cand.z;}}
+  if(bMoving){const cand={x:b.x+nx*push,z:b.y+nz*push};if(inBounds(cand)&&!blockedAt(cand,tables)){b.x=cand.x;b.y=cand.z;}}
  }
 }

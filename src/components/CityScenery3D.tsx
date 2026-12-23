@@ -7,6 +7,7 @@ import { getSurfaceMaterial, getSignTexture } from '../graphics/surfaceMaterials
 import { StreetDetails3D } from './StreetDetails3D';
 import { LandmarkDetails3D } from './LandmarkDetails3D';
 import { RoundedCarBody3D, StylizedTree3D } from './StreetAssets3D';
+import { registerLinearCar, stepLinearCar, unregisterLinearCar } from '../graphics/cityTraffic';
 
 // Victorian Cast-Iron Street Lamp with glowing globe and warm illumination
 export const StreetLamp3D = memo(({ position, isNight }: { position: [number, number, number]; isNight: boolean }) => {
@@ -338,17 +339,20 @@ export const RealisticCar3D = memo(({
   isNight
 }: any) => {
   const ref = useRef<THREE.Group>(null);
+  const carIdRef = useRef<number | null>(null);
+  React.useEffect(() => {
+    const id = registerLinearCar(isHorizontal ? 'x' : 'z', xOffset, direction === -1 ? -1 : 1, initialZ, speed);
+    carIdRef.current = id;
+    return () => {
+      unregisterLinearCar(id);
+      carIdRef.current = null;
+    };
+  }, [isHorizontal, xOffset, direction, initialZ, speed]);
   useFrame((state, delta) => {
-    if (ref.current) {
-      if (isHorizontal) {
-        ref.current.position.x += speed * 0.28 * direction * Math.min(delta, 0.1) * gameSpeed;
-        if (direction === 1 && ref.current.position.x > 140) ref.current.position.x = -140;
-        if (direction === -1 && ref.current.position.x < -140) ref.current.position.x = 140;
-      } else {
-        ref.current.position.z += speed * 0.28 * direction * Math.min(delta, 0.1) * gameSpeed;
-        if (direction === 1 && ref.current.position.z > 140) ref.current.position.z = -140;
-        if (direction === -1 && ref.current.position.z < -140) ref.current.position.z = 140;
-      }
+    if (ref.current && carIdRef.current !== null && gameSpeed > 0) {
+      const nextCoord = stepLinearCar(carIdRef.current, delta, gameSpeed, state.clock.elapsedTime);
+      if (isHorizontal) ref.current.position.x = nextCoord;
+      else ref.current.position.z = nextCoord;
     }
   });
 

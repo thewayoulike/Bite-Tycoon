@@ -23,9 +23,10 @@ export const IndustrialSmoke3D=memo(function IndustrialSmoke3D({isNight=false}:{
     time:{value:0},wind:{value:1},pixelScale:{value:600},tint:{value:new THREE.Color('#8c9398')},
   }]),[]);
   useFrame(({size,gl},delta)=>{
-    elapsed.current+=Math.min(delta,.08);
+    const speed=weather?.speed??1;
+    elapsed.current+=Math.min(delta,.08)*(speed>0?speed:.15);
     const shader=material.current;if(!shader)return;
-    // Update the rendered material explicitly, including when the business clock is paused.
+    // Gently idle at 0.15x when paused, scale coherently when running.
     shader.uniforms.time.value=elapsed.current;shader.uniforms.wind.value=(weather?.wind??8)/12;
     shader.uniforms.tint.value.set(isNight?'#626b78':'#92999d');
     shader.uniforms.pixelScale.value=size.height*gl.getPixelRatio();

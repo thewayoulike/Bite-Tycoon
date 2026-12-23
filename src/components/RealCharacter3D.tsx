@@ -68,7 +68,7 @@ function DetailedCharacter({ source, fast, ...props }: RealCharacterProps & { so
     <group ref={left} matrixAutoUpdate={false}>
       {hasTray && <group position={[0, .02, .02]}>
         <mesh castShadow><cylinderGeometry args={[.23, .23, .02, 20]} /><meshStandardMaterial color="#858e91" metalness={.6} roughness={.3} /></mesh>
-        <group position={[0, .015, 0]}><FoodPlate3D recipeId={trayRecipeId} scale={.7} /></group>
+        <group position={[0, .015, 0]}><FoodPlate3D recipeId={trayRecipeId} scale={.45} /></group>
       </group>}
       {isSitting && isWaitingOrder && <mesh position={[0, -.06, .045]}><boxGeometry args={[.18, .23, .016]} /><meshStandardMaterial color="#466665" /></mesh>}
       {(isSitting && isWaitingFood || isTakingOrder) && <group position={[0, -.045, .02]}>

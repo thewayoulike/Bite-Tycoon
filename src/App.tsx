@@ -4,7 +4,7 @@ import {InteriorSetup} from './empire/InteriorSetup';
 import {changeSandboxInterior} from './empire/interiorStyles';
 import {LAND_PLOTS,siteOffer} from './empire/propertyMarket';
 import {restaurantStockViews} from './inventory/restaurantStockroom';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import {CareerDesk} from './career/CareerDesk';
 import {settings,changeSettings,canChangeWeekLength} from './career/settings';
 import {resetSaveSlots} from './empire/saveSlots';
@@ -18,15 +18,10 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameWorld3D } from './components/GameWorld3D';
-import { ResearchLabModal } from './components/ResearchLabModal';
-import { InventoryModal } from './components/InventoryModal';
+import { useDialogFocus } from './ui/dialogFocus';
 import {RestaurantManagerStatus} from './components/RestaurantManagerStatus';
 import {BusinessInventory} from './empire/BusinessInventory';
 import {BusinessPurchasing} from './empire/BusinessPurchasing';
-import { RecipesModal } from './components/RecipesModal';
-import { StatsModal } from './components/StatsModal';
-import { AnalysisModal } from './components/AnalysisModal';
-import { UpgradesModal } from './components/UpgradesModal';
 import { activeRecipes, nextMilestone, shiftLabel } from './gameplay';
 import { soundEngine } from './utils/audio';
 import {changeBusiness,propertyById} from './prototype/expansionModel';
@@ -47,12 +42,41 @@ import {restaurantStockPlan} from './restaurantPurchasing';
 import {isOpeningRestaurant,restaurantPantryIds} from './restaurantTypes';
 import {restaurantLevel,restaurantMenuLimit} from './restaurantProgression';
 import {businessFinance} from './empire/empire';
+import {districtAlerts} from './empire/districtAlerts';
 import {weeklyProfitLoss} from './empire/weeklyFinance';
 import {WorldPropertyPanel,WorldWeekReport} from './empire/WorldPropertyPanel';
 import type {ManagementTab,RestaurantSection} from './prototype/BusinessManagement';
 import './graphics/gameLook.css';
 import './graphics/forestHud.css';
 import './graphics/managementConsole.css';
+
+const ResearchLabModal = lazy(() => import('./components/ResearchLabModal').then(m => ({ default: m.ResearchLabModal })));
+const InventoryModal = lazy(() => import('./components/InventoryModal').then(m => ({ default: m.InventoryModal })));
+const RecipesModal = lazy(() => import('./components/RecipesModal').then(m => ({ default: m.RecipesModal })));
+const StatsModal = lazy(() => import('./components/StatsModal').then(m => ({ default: m.StatsModal })));
+const AnalysisModal = lazy(() => import('./components/AnalysisModal').then(m => ({ default: m.AnalysisModal })));
+const UpgradesModal = lazy(() => import('./components/UpgradesModal').then(m => ({ default: m.UpgradesModal })));
+
+function ManagementDialog({ onClose, labelledBy, children }: { onClose: () => void; labelledBy: string; children: React.ReactNode }) {
+  const focus = useDialogFocus<HTMLDivElement>(onClose);
+  return (
+    <motion.div
+      ref={focus.ref}
+      onKeyDown={focus.onKeyDown}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+      tabIndex={-1}
+      initial={{ scale: 0.94, y: 16 }}
+      animate={{ scale: 1, y: 0 }}
+      exit={{ scale: 0.94, y: 16 }}
+      className="mc-panel management-console w-full max-w-5xl max-h-[90vh] flex flex-col font-mono shadow-2xl border-4 border-[#373737] outline-none"
+      onClick={e => e.stopPropagation()}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 const originalWarn = console.warn;
 console.warn = (...args) => {
@@ -119,6 +143,8 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
   const needsOpeningType=!prototype&&!district.market&&isOpeningRestaurant(state);
   const focusedRestaurant=!!focusedProperty&&!!empire.restaurants[focusedProperty];
   const nonFood=!!district.businesses[shownId]&&!empire.restaurants[shownId];
+  const crossAlerts=districtAlerts({...empire,district},focusedProperty);
+  const topAlert=crossAlerts[0];
   const overview=()=>{setFocusedProperty(null);setSelectedProperty(null);setActiveTab('restaurant');setInsideVenue(null);};
   const locateSite=(id:string)=>{overview();setSelectedProperty(id);setShowMarket(null);setFirstMarketHidden(true);};
   const selectBuilding=(id:string)=>{
@@ -268,6 +294,17 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                 <AlertTriangle size={14} aria-hidden="true" />
                 <span>Low stock ·</span>
                 <span>{lowStockCount}</span>
+              </button>
+            )}
+
+            {topAlert && (
+              <button
+                onClick={() => enterBuilding(topAlert.businessId, topAlert.section === 'inventory' ? 'inventory' : 'restaurant')}
+                className="hud-stock-alert"
+                title={`Jump to ${topAlert.businessName}: ${topAlert.message}`}
+              >
+                <Building2 size={14} aria-hidden="true" />
+                <span>{topAlert.businessName}: {topAlert.message}</span>
               </button>
             )}
           </div>
@@ -480,12 +517,9 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
             className="absolute inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 pointer-events-auto"
             onClick={() => setActiveTab('restaurant')}
           >
-            <motion.div
-              initial={{ scale: 0.94, y: 16 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.94, y: 16 }}
-              className="mc-panel management-console w-full max-w-5xl max-h-[90vh] flex flex-col font-mono shadow-2xl border-4 border-[#373737]"
-              onClick={e => e.stopPropagation()}
+            <ManagementDialog
+              labelledBy="management-console-title"
+              onClose={() => setActiveTab('restaurant')}
             >
               {/* Window Title Bar */}
               <div className="mc-panel-header p-3 sm:p-4 flex justify-between items-center shrink-0 border-b-4 border-[#8b8b8b]">
@@ -499,7 +533,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                      <Package size={20} />}
                   </div>
                   <div>
-                    <h2 className="text-base sm:text-xl font-black uppercase tracking-wider text-[#2b2b2b] drop-shadow-sm leading-none">
+                    <h2 id="management-console-title" className="text-base sm:text-xl font-black uppercase tracking-wider text-[#2b2b2b] drop-shadow-sm leading-none">
                       {activeTab === 'upgrades' ? 'Staff, Equipment & Operations' :
                        activeTab === 'recipes' ? 'Menu & Prices' :
                        activeTab === 'lab' ? 'Culinary Research & Development' :
@@ -526,6 +560,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
               {/* Modal Body Container */}
               <CashForecastContext.Provider value={{cash:state.money,protectedCash:protectedObligations(propertyById(empire.activeRestaurantId)!,district.businesses[empire.activeRestaurantId],district,state).total+state.manager.reserve,stock:Object.entries(purchasingTargets).reduce((n,[id,t])=>n+Math.max(0,t.target-(state.inventory[id]??0))*(INGREDIENTS[id]?.cost??0),0),weeklyWages:forecastWages(state.staff)}}>
               <div className="management-console-body p-3 sm:p-4 overflow-y-auto custom-scrollbar flex-1">
+                <Suspense fallback={<div className="p-6 text-center text-xs font-bold opacity-70">Loading panel…</div>}>
                 {activeTab === 'lab' && (
                   <ResearchLabModal
                     money={state.money}
@@ -569,6 +604,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                     recipes={state.recipes}
                     inventory={state.inventory}
                     money={state.money}
+                    safeToSpend={Math.max(0, state.money - (state.cashProtection?.total ?? 0) - state.manager.reserve)}
                     onUnlockRecipe={actions.unlockRecipe}
                     onChangePrice={actions.changeRecipePrice}
                     activeMenu={state.activeMenu}
@@ -617,9 +653,10 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                   />
                   </>
                 )}
+                </Suspense>
               </div>
               </CashForecastContext.Provider>
-            </motion.div>
+            </ManagementDialog>
           </motion.div>
         )}
       </AnimatePresence>

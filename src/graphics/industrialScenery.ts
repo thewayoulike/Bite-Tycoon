@@ -13,12 +13,18 @@ export function industrialStacks(x:number,z:number){
 /** Non-interactive industrial scenery: no businesses, staff, stock or saved accounts. */
 export function addIndustrialLot(solid:ModelParts,glass:ModelParts,land:ModelParts,x:number,z:number){
   const {variant,height:h}=industrialProfile(x,z);
-  const wall=variant===0?'#9d9c94':variant===1?'#9b806b':'#829197',roof='#5f686c';
-  solid.box([x,.23,z],[17.5,.04,17.5],'#858783');
+  const lotHash=Math.abs(Math.round(x*7+z*13))%5;
+  const walls=['#9e9c92','#a67e66','#7f9098','#8f7c6b','#8b9684'];
+  const roofs=['#5d666a','#52585b','#66615a','#576268','#5b6159'];
+  const wall=walls[(variant+lotHash)%walls.length],roof=roofs[lotHash];
+  const mirror=lotHash%2===1?-1:1;
+  solid.box([x,.23,z],[17.5,.04,17.5],lotHash%2?'#868882':'#7e827d');
   solid.box([x,h/2+.3,z-2.2],[15,h,10.4],wall);
   solid.box([x,h+.38,z-2.2],[15.4,.25,10.8],roof);
+  // Subtle horizontal masonry/stripe band differentiates neighboring halls.
+  solid.box([x,3.95,z+3.08],[15.1,.34,.08],['#5a696f','#7a5846','#4d645d','#6b6254','#4f5b66'][lotHash]);
   // Corrugated elevations, roof vents and a clerestory window band.
-  for(let dx=-7;dx<=7;dx+=.85)solid.box([x+dx,h/2+.3,z+3.06],[.06,h,.06],'#a7aba7');
+  for(let dx=-7;dx<=7;dx+=.85)solid.box([x+dx*mirror,h/2+.3,z+3.06],[.06,h,.06],'#a7aba7');
   for(const side of [-1,1])for(const dz of [-5.6,-2.3,1])glass.box([x+side*7.54,h-1,z+dz],[.035,.65,2.6],'#596f79');
   for(const dx of [-4,4]){solid.box([x+dx,h+.84,z-3.8],[1.8,.75,1.4],'#8c989a');for(let i=0;i<5;i++)solid.box([x+dx-.6+i*.3,h+.86,z-3.07],[.07,.55,.035],'#4b585c');}
   // Multi-storey production halls, steel frames and roof-level service walkways.

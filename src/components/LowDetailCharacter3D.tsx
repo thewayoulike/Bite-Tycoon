@@ -129,7 +129,7 @@ export const LowDetailCharacter3D = memo(function LowDetailCharacter3D({
     <group ref={leftProp} matrixAutoUpdate={false}>
       {hasTray && <group position={[0, -.065, .06]} rotation={[Math.PI / 2, 0, 0]}>
         <mesh><cylinderGeometry args={[.23, .23, .018, 24]} /><meshStandardMaterial color="#858e91" metalness={.6} roughness={.3} /></mesh>
-        <group position={[0,.012,0]}><FoodPlate3D recipeId={trayRecipeId} scale={.7} /></group>
+        <group position={[0,.012,0]}><FoodPlate3D recipeId={trayRecipeId} scale={.45} /></group>
       </group>}
       {isSitting && isWaitingOrder && <mesh position={[.035, -.09, .018]} rotation={[-.15, 0, -.16]}>
         <boxGeometry args={[.18, .23, .016]} /><meshStandardMaterial color="#466665" />

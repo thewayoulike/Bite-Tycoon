@@ -15,5 +15,5 @@ export function NeighborhoodSun3D({hours,daylight,isNight,cloud,fast}:{hours:num
     target.position.set(Math.round((center?.x??0)/step)*step,0,Math.round((center?.z??0)/step)*step);
     target.updateMatrixWorld();light.current.position.copy(target.position).add(offset);
   });
-  return <><primitive object={target}/><directionalLight ref={light} target={target} intensity={.28+daylight*3.1*(1-cloud*.72)} color={isNight?'#8aa8e6':daylight<.45?'#ffd0a0':'#fff0d4'} castShadow={!fast} shadow-mapSize={[2048,2048]} shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={70} shadow-camera-bottom={-70} shadow-camera-far={210} shadow-normalBias={.035} shadow-bias={-.00015}/></>;
+  return <><primitive object={target}/><directionalLight ref={light} target={target} intensity={.3+daylight*3.05*(1-cloud*.7)} color={isNight?'#8eaee8':daylight<.52?'#ffce94':'#fff3da'} castShadow={!fast} shadow-mapSize={[2048,2048]} shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={70} shadow-camera-bottom={-70} shadow-camera-far={210} shadow-normalBias={.035} shadow-bias={-.00015}/></>;
 }

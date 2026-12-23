@@ -49,16 +49,17 @@ Shader "Business Simulator/Shared City" {
      half3 surface=SAMPLE_TEXTURE2D(_RoadMap,sampler_RoadMap,i.positionWS.xz/5).rgb;
      float footprint=max(length(ddx(i.positionWS.xz)),length(ddy(i.positionWS.xz)));
      float grit=lerp(1,.83+GrassNoise(i.positionWS.xz*58)*.34,1-smoothstep(.008,.08,footprint));
-     base=surface*half3(.89,.95,1.03)*grit*lerp(.88,1.1,GrassNoise(i.positionWS.xz*.17));
+     base=lerp(half3(.24,.235,.225),surface*half3(.98,.97,.93),.68)*grit*lerp(.90,1.09,GrassNoise(i.positionWS.xz*.17));
     }
-    if(_RoadMarkings>.5)base*=lerp(.7,1, smoothstep(.12,.55,GrassNoise(i.positionWS.xz*11)));
+    if(_RoadMarkings>.5)base*=lerp(.76,1, smoothstep(.12,.55,GrassNoise(i.positionWS.xz*11)));
     base=lerp(base,half3(.76,.82,.86),_CitySnow*smoothstep(.64,.95,n.y));
     Light light=CityMainLight(i.positionWS);
-    half diffuse=saturate(dot(n,light.direction));half3 ambient=max(SampleSH(n),half3(.18,.2,.22)*(1-_CityNight*.75));
-    half spec=pow(saturate(dot(n,normalize(light.direction+view))),lerp(12,180,_Smoothness))*_Smoothness;
-    half3 reflection=lerp(half3(.12,.21,.26),half3(.55,.68,.77),saturate(reflect(-view,n).y*.5+.5));
-    half3 color=base*(ambient+light.color*diffuse*light.shadowAttenuation)+light.color*spec*light.shadowAttenuation*.5+reflection*_Metallic*.28;
-    color+=base*_Glow*(.08+_CityNight*1.4);return half4(MixFog(color,i.fog),1);
+    half diffuse=saturate(dot(n,light.direction));half3 ambient=max(SampleSH(n),half3(.22,.23,.23)*(1-_CityNight*.72));
+    half smoothVal=asphalt?min(_Smoothness,.12):_Smoothness;
+    half spec=pow(saturate(dot(n,normalize(light.direction+view))),lerp(12,180,smoothVal))*smoothVal;
+    half3 reflection=lerp(half3(.14,.22,.26),half3(.58,.68,.75),saturate(reflect(-view,n).y*.5+.5));
+    half3 color=base*(ambient+light.color*diffuse*light.shadowAttenuation)+light.color*spec*light.shadowAttenuation*.45+reflection*_Metallic*.28;
+    color+=base*half3(1.12,.94,.72)*_Glow*(.10+_CityNight*1.65);return half4(MixFog(color,i.fog),1);
    }
    ENDHLSL
   }

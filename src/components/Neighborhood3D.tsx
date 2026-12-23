@@ -138,12 +138,13 @@ const NeighborhoodLamp = memo(function NeighborhoodLamp({ position, isNight }: {
 });
 
 type Point = [number, number];
-const INNER_ROUTE: Point[] = [[-17.4, 18], [17.4, 18], [17.4, -17.4], [-17.4, -17.4]];
+const WEST_SHOP_ROUTE: Point[] = [[-78, -33.4], [-42, -33.4], [-42, -35], [-78, -35]];
+const EAST_SHOP_ROUTE: Point[] = [[42, -33.4], [78, -33.4], [78, -35], [42, -35]];
 const NORTH_ROUTE: Point[] = [[-16, -33.4], [16, -33.4], [16, -35], [-16, -35]];
 const WEST_ROUTE: Point[] = [[-33.4, -16], [-33.4, 16], [-35, 16], [-35, -16]];
 const EAST_ROUTE: Point[] = WEST_ROUTE.map(([x, z]) => [-x, z]);
 const PARK_ROUTE: Point[] = [[-16, 34], [16, 34], [16, 38], [-16, 38]];
-const ROUTES = [INNER_ROUTE, NORTH_ROUTE, WEST_ROUTE, EAST_ROUTE, PARK_ROUTE];
+const ROUTES = [WEST_SHOP_ROUTE, EAST_SHOP_ROUTE, NORTH_ROUTE, WEST_ROUTE, EAST_ROUTE, PARK_ROUTE];
 export const Neighborhood3D = memo(function Neighborhood3D({ isNight, gameSpeed }: { isNight: boolean; gameSpeed: number }) {
   const paving = useMemo(() => {
     const blocks: Block[] = [];

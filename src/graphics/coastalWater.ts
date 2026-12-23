@@ -64,14 +64,29 @@ export function createCoastalSkyReflection() {
   return texture;
 }
 
+/** Deterministic 2-octave swell shared between GLSL ocean surface and 3-point boat buoyancy. */
+export function waveHeight(x: number, z: number, time: number, wind = 8) {
+  const edge = 302 + Math.sin(x / 84) * 8 + Math.cos(x / 39) * 3;
+  const depthFactor = Math.max(0, Math.min(1, (z - edge - 5) / 30));
+  const smooth = depthFactor * depthFactor * (3 - 2 * depthFactor);
+  const windScale = 0.65 + Math.min(2.2, Math.max(0, wind) / 14) * 0.7;
+  const swell =
+    (Math.sin((x * 0.85 + z * 0.53) * 0.13 - time * 0.65) * 0.28 +
+      Math.sin((x * -0.4 + z * 0.916) * 0.071 - time * 0.43) * 0.18) *
+    windScale;
+  return swell * smooth;
+}
+
 export const coastalWaterVertex=`
 varying vec3 world;
 uniform float time;
+uniform float wind;
 #include <fog_pars_vertex>
 void main(){
   vec4 p=modelMatrix*vec4(position,1.);
   float edge=302.+sin(p.x/84.)*8.+cos(p.x/39.)*3.;
-  float swell=(sin(dot(p.xz,vec2(.85,.53))*.13-time*.65)*.28+sin(dot(p.xz,vec2(-.4,.916))*.071-time*.43)*.18);
+  float windScale=.65+clamp(wind/14.,0.,2.2)*.7;
+  float swell=(sin(dot(p.xz,vec2(.85,.53))*.13-time*.65)*.28+sin(dot(p.xz,vec2(-.4,.916))*.071-time*.43)*.18)*windScale;
   p.y+=swell*smoothstep(5.,35.,p.z-edge);
   world=p.xyz;
   vec4 mvPosition=viewMatrix*p;
@@ -113,31 +128,40 @@ void main(){
   vec3 reflected=reflect(-view,normal);
   float fresnel=.025+.975*pow(1.-max(0.,dot(normal,view)),5.);
   float cloud=noise(reflected.xz*5.+vec2(time*.003,0.));
-  vec3 sky=mix(vec3(.3,.44,.54),vec3(.08,.2,.34),smoothstep(0.,.85,reflected.y));
-  sky=mix(sky,vec3(.65,.72,.73),smoothstep(.6,.86,cloud)*.3);
-  vec3 bottom=mix(vec3(.022,.19,.16),vec3(.006,.064,.10),smoothstep(0.,120.,depth));
-  float sand=noise(p*.13+vec2(time*.018,0.));
-  bottom+=vec3(.025,.035,.015)*sand*(1.-smoothstep(0.,35.,depth));
-  vec3 color=mix(bottom,sky,fresnel*.85+.08);
+  vec3 sky=mix(vec3(.36,.52,.62),vec3(.09,.24,.40),smoothstep(0.,.85,reflected.y));
+  sky=mix(sky,vec3(.74,.79,.78),smoothstep(.62,.88,cloud)*.28);
+  vec3 shallowCol=vec3(.058,.34,.30);
+  vec3 midCol=vec3(.024,.195,.235);
+  vec3 deepCol=vec3(.011,.088,.145);
+  vec3 bottom=mix(shallowCol,midCol,smoothstep(0.,42.,depth));
+  bottom=mix(bottom,deepCol,smoothstep(30.,145.,depth));
+  float sand=noise(p*.12+vec2(time*.014,0.));
+  // Translucent wet-sand glow right along the beach edge.
+  float wetEdge=1.-smoothstep(0.,9.5,depth);
+  bottom=mix(bottom,vec3(.36,.38,.29)+vec3(.03,.03,.015)*sand,wetEdge*.42);
+  bottom+=vec3(.022,.038,.02)*sand*(1.-smoothstep(0.,32.,depth));
+  vec3 color=mix(bottom,sky,fresnel*.78+.07);
   vec3 sun=normalize(vec3(-.28,.55,-.79));
   vec3 halfVector=normalize(sun+view);
-  float spec=pow(max(0.,dot(normal,halfVector)),220.);
-  float broad=pow(max(0.,dot(normal,halfVector)),22.);
-  color+=vec3(1.,.94,.79)*(spec*1.4+broad*.055)*(1.-night*.94);
-  float shoreNoise=noise(vec2(p.x*.19-time*.08,depth*.28));
-  float surge=sin(depth*.72-time*.95+sin(p.x*.065)*.7+shoreNoise*.55);
-  float foam=smoothstep(.73,.98,surge)*(1.-smoothstep(1.,19.,depth))*(.4+shoreNoise*.6);
-  foam+=exp(-depth*.9)*(.25+shoreNoise*.25);
-  foam+=smoothstep(.63,.78,rippleA.b)*smoothstep(.55,.7,rippleB.b)*.14;
+  float spec=pow(max(0.,dot(normal,halfVector)),240.);
+  float broad=pow(max(0.,dot(normal,halfVector)),26.);
+  color+=vec3(1.,.94,.80)*(spec*1.25+broad*.045)*(1.-night*.94);
+  float shoreNoise=noise(vec2(p.x*.18-time*.07,depth*.26));
+  float surge=sin(depth*.68-time*.88+sin(p.x*.06)*.65+shoreNoise*.5);
+  float nearShore=1.-smoothstep(1.2,15.,depth);
+  float foam=smoothstep(.76,.98,surge)*nearShore*(.4+shoreNoise*.55);
+  foam+=exp(-depth*.95)*(.32+shoreNoise*.22);
+  // Subtle micro-crest shimmer kept strictly near the surf zone so offshore water stays smooth.
+  foam+=smoothstep(.69,.84,rippleA.b)*smoothstep(.62,.78,rippleB.b)*.09*nearShore;
   // Thin broken wakes trail the moving fishing boat, cruiser and sailing boat.
   for(int i=0;i<3;i++){
     vec2 offset=p-wakes[i].xy,heading=wakes[i].zw;
     float behind=-dot(offset,heading),across=abs(dot(offset,vec2(heading.y,-heading.x)));
     float envelope=smoothstep(2.,5.,behind)*(1.-smoothstep(8.,24.,behind));
     float line=1.-smoothstep(.25,.9,abs(across-(behind*.19+.5)));
-    foam+=line*envelope*(.3+noise(p*.8+time*.3)*.4)*.38;
+    foam+=line*envelope*(.3+noise(p*.8+time*.3)*.4)*.36;
   }
-  color=mix(color,vec3(.67,.76,.72),clamp(foam*.7,0.,.8));
+  color=mix(color,vec3(.82,.89,.87),clamp(foam*.68,0.,.78));
   color=mix(color,color*.16+vec3(.006,.015,.029),night);
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>

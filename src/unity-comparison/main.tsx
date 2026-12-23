@@ -5,13 +5,13 @@ import {newGame} from '../empire/newGame';
 import {parseEmpireSave} from '../empire/empire';
 import {decideSave} from '../empire/sessionGuard';
 import {UnityGameWorld} from '../unity/UnityGameWorld';
-import {configureUnityRuntime} from '../unity/runtime';
+import {configureUnityRuntime,defaultUnityBaseUrl} from '../unity/runtime';
 import {comparisonSaveKey,copyComparisonSave,replaceComparisonSave,upgradeSandboxSave} from './saves';
 import {mainGameUrl} from './routes';
 import '../index.css';
 import './style.css';
 
-configureUnityRuntime({baseUrl:'/unity-comparison',name:'UnityComparison',product:'Business Simulator'});
+configureUnityRuntime({baseUrl:defaultUnityBaseUrl(),name:'UnityComparison',product:'Business Simulator'});
 const query=new URLSearchParams(location.search),mode=query.get('mode'),play=!query.has('saves');
 const legacy=location.pathname!=='/'&&location.pathname!=='/index.html';
 if(legacy)location.replace(mainGameUrl(location.href));

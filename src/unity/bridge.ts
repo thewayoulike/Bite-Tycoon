@@ -20,27 +20,48 @@ export type UnityWorldInput={state:GameState;restaurants:Record<string,GameState
 export const UNITY_PROTOCOL=1;
 const cast=(role:GameCharacterRole,seed:string|number,id?:string)=>{const member=gameCastMember(role,characterSeed(seed),id);return {id:member.id,height:member.heightMetres};};
 
+let lastStructureKey='';
+let currentLayoutVersion=1;
+let cachedPropertiesKey='';
+let cachedProperties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number}[]=[];
+
+function structureSignature(district:ExpansionState,restaurants:Record<string,GameState>,focus:string|null){
+ const bizKeys=Object.keys(district.businesses).sort().map(id=>{
+  const b=district.businesses[id],r=restaurants[id];
+  const f=b?.lodging?.openFloors??b?.plaza?.openFloors??(b?.retail?.electronicsUnlocked?2:1);
+  return `${id}:${f}:${b.design??''}:${r?.tables.map(t=>`${t.x},${t.y}`).join(';')??''}`;
+ }).join('|');
+ return `${!!district.market}:${district.week}:${Object.keys(district.market?.parcels??{}).sort().join(',')}:${focus??''}:${bizKeys}`;
+}
+
 /** Rendering snapshots only. Money, purchases, service and saves remain owned by the existing game. */
 export function unityFrame(input:UnityWorldInput,view:UnityView){
  const {district,restaurants,focus}=input;
- const ids=new Set([...PROPERTIES.map(p=>p.id),...Object.keys(district.businesses)]);
- const properties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number}[]=[...ids].flatMap(id=>{
-  const business=district.businesses[id],p=propertyById(id,business);if(!p)return [];
-  const listing=listedPropertyIdentity(id),offer=corePropertyOffer(p,district.market?.listingSeed,district.week);
-  const floors=business?.lodging?.openFloors??business?.plaza?.openFloors??(business?.retail?.electronicsUnlocked?2:1);
-  const exteriorFloors=listing?commercialArchitecture(listing.plot.id).floors:id==='park'?5:id==='hotel'?4:id==='apartments'?5:p.kind==='shop'?1:floors;
-  return [{id,name:business?p.name:district.market?offer.name:p.name,kind:p.kind,x:p.position[0],z:p.position[2],owned:!!business,tenure:business?.tenure,offer:business?.mallCompany?'internal':business?'owned':district.market?offer.mode:'purchase',floors,exteriorFloors,preserveExterior:!!listing,siteId:listing?.plot.id,existing:!!listing,accent:restaurants[id]?.frameColor??p.accent,wall:restaurants[id]?.wallColor,design:p.design??'',stock:business?.retail?retailStockLevel(business.retail):business?.stock??100}];
- });
- for(const plot of district.market?LAND_PLOTS:[]){
-  if(district.market?.parcels[plot.id])continue;
-  const offer=siteOffer(plot,district.market?.listingSeed,district.week);
-  if(ids.has(offer.id))continue;
-  properties.push({id:offer.id,name:offer.name,kind:offer.mode==='land'?'land':offer.mode==='scenery'?'cityshop':offer.kind,x:plot.position[0],z:plot.position[2],owned:false,existing:offer.mode!=='land',preserveExterior:offer.mode!=='land',siteId:plot.id,cityCategory:offer.category,offer:offer.mode,floors:1,exteriorFloors:offer.floors,accent:offer.mode==='land'?'#6c9171':offer.mode==='lease'?'#6698b8':'#c2a15c',design:'',stock:100});
+ const sig=structureSignature(district,restaurants,focus);
+ if(sig!==lastStructureKey){lastStructureKey=sig;currentLayoutVersion++;}
+ const propSig=`${sig}:${Object.keys(district.businesses).map(id=>`${district.businesses[id]?.stock??100}:${restaurants[id]?.frameColor??''}:${restaurants[id]?.wallColor??''}`).join(',')}`;
+ if(propSig!==cachedPropertiesKey){
+  const ids=new Set([...PROPERTIES.map(p=>p.id),...Object.keys(district.businesses)]);
+  const properties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number}[]=[...ids].flatMap(id=>{
+   const business=district.businesses[id],p=propertyById(id,business);if(!p)return [];
+   const listing=listedPropertyIdentity(id),offer=corePropertyOffer(p,district.market?.listingSeed,district.week);
+   const floors=business?.lodging?.openFloors??business?.plaza?.openFloors??(business?.retail?.electronicsUnlocked?2:1);
+   const exteriorFloors=listing?commercialArchitecture(listing.plot.id).floors:id==='park'?5:id==='hotel'?4:id==='apartments'?5:p.kind==='shop'?1:floors;
+   return [{id,name:business?p.name:district.market?offer.name:p.name,kind:p.kind,x:p.position[0],z:p.position[2],owned:!!business,tenure:business?.tenure,offer:business?.mallCompany?'internal':business?'owned':district.market?offer.mode:'purchase',floors,exteriorFloors,preserveExterior:!!listing,siteId:listing?.plot.id,existing:!!listing,accent:restaurants[id]?.frameColor??p.accent,wall:restaurants[id]?.wallColor,design:p.design??'',stock:business?.retail?retailStockLevel(business.retail):business?.stock??100}];
+  });
+  for(const plot of district.market?LAND_PLOTS:[]){
+   if(district.market?.parcels[plot.id])continue;
+   const offer=siteOffer(plot,district.market?.listingSeed,district.week);
+   if(ids.has(offer.id))continue;
+   properties.push({id:offer.id,name:offer.name,kind:offer.mode==='land'?'land':offer.mode==='scenery'?'cityshop':offer.kind,x:plot.position[0],z:plot.position[2],owned:false,existing:offer.mode!=='land',preserveExterior:offer.mode!=='land',siteId:plot.id,cityCategory:offer.category,offer:offer.mode,floors:1,exteriorFloors:offer.floors,accent:offer.mode==='land'?'#6c9171':offer.mode==='lease'?'#6698b8':'#c2a15c',design:'',stock:100});
+  }
+  properties.push({id:PUBLIC_GARDEN.id,name:PUBLIC_GARDEN.name,kind:'park',x:0,z:0,owned:false,offer:'public',floors:1,accent:'#66835d',design:'',stock:100});
+  cachedProperties=properties;cachedPropertiesKey=propSig;
  }
- properties.push({id:PUBLIC_GARDEN.id,name:PUBLIC_GARDEN.name,kind:'park',x:0,z:0,owned:false,offer:'public',floors:1,accent:'#66835d',design:'',stock:100});
+ const properties=cachedProperties;
  const time=worldTime(input.worldProgress),weather=weatherForDay(district.week,district.day,district.weatherSeed);
  const restaurant=focus?restaurants[focus]:undefined,business=focus?district.businesses[focus]:undefined;
- return {version:UNITY_PROTOCOL,market:!!district.market,focus:focus??'',selected:input.selected??'',...view,week:district.week,day:district.day,hours:time.hours,night:time.isNight,weather:weather.kind,wind:weather.wind,snow:weather.snow,rain:weather.wet,speed:(restaurant?restaurant.phase!=='planning':business?.venue?.running)?input.state.gameSpeed:0,
+ return {version:UNITY_PROTOCOL,simTime:Number(input.worldProgress.toFixed(4)),layoutVersion:currentLayoutVersion,market:!!district.market,focus:focus??'',selected:input.selected??'',...view,week:district.week,day:district.day,hours:time.hours,night:time.isNight,weather:weather.kind,wind:weather.wind,snow:weather.snow,rain:weather.wet,speed:(restaurant?restaurant.phase!=='planning':business?.venue?.running)?input.state.gameSpeed:0,
   properties,...unityContents(input,focus,view),frontages:Object.keys(district.businesses).filter(id=>!district.businesses[id].mallCompany).map(id=>({id,...unityContents(input,id,{...view,floor:0}),speed:(restaurants[id]?restaurants[id].phase!=='planning':district.businesses[id]?.venue?.running)?input.state.gameSpeed:0}))};
 }
 
@@ -53,7 +74,7 @@ function unityContents(input:UnityWorldInput,focus:string|null,view:UnityView){
    meals:t.isDirty?[]:(restaurant.customers.find(c=>c.id===t.customerId&&c.tableId===t.id&&c.state==='eating')?.servedRecipeIds??[])
     .flatMap(id=>{const recipe=restaurant.recipes.find(r=>r.id===id);return recipe?[dishVisual(recipe)]:[];})}))??[],
   customers:restaurant?.customers.map(c=>({id:c.id,table:c.tableId,state:c.state,party:c.partySize,patience:c.patience,cast:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const member=CAST_BY_ID.get(diningCastId(characterSeed(c.id),seat,c.partySize))!;return {id:member.id,height:member.heightMetres};}),routes:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const table=restaurant.tables.find(t=>t.id===c.tableId);return {points:table?customerSeatPath(table,seat,restaurant.tables):[]};})}))??[],
-  staff:[...(restaurant?.waiterEntities.map(w=>({id:w.id,role:'waiter',state:w.state,x:w.x,z:w.y,cast:cast('waiter',w.id)}))??[]),...(restaurant?.cleanerEntities.map(w=>({id:w.id,role:'cleaner',state:w.state,x:w.x,z:w.y,cast:cast('cleaner',w.id)}))??[]),...(restaurant?.chefEntities.map((w,index)=>({id:w.id,role:'chef',state:w.state,x:-5+index*4,z:-15,cast:cast('chef',w.id)}))??[])],
+  staff:[...(restaurant?.waiterEntities.map(w=>({id:w.id,role:'waiter',state:w.state,x:w.x,z:w.y,cast:cast('waiter',w.id)}))??[]),...(restaurant?.cleanerEntities.map(w=>({id:w.id,role:'cleaner',state:w.state,x:w.x,z:w.y,cast:cast('cleaner',w.id)}))??[]),...(restaurant?.chefEntities.map((w,index)=>({id:w.id,role:'chef',state:w.state,x:-5+index*4,z:-12.5,cast:cast('chef',w.id)}))??[])],
   units:business?.venue?.units.map((u,index)=>({index,type:u.type??u.shopType??'',occupied:u.occupied,dirty:u.dirty,condition:u.condition??100,cleanliness:u.cleanliness??100,tenant:u.tenantName??'',cast:cast('customer',u.seed)}))??[],
   visitors:business?.venue?.visitors.filter(v=>!business.retail||retailProductFloor(v.productId??'')===view.floor).map(v=>({id:String(v.id),state:v.state,unit:v.unit??-1,seed:v.seed,basket:!!v.basket,cast:cast('customer',v.seed)}))??[],
   crew:crew?['service','care','cleaner','maintenance','receiving','electronics','handling'].map(role=>({role,count:Math.ceil(crewPower(crew,role,time.hours,0,view.floor))})):[],

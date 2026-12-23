@@ -36,6 +36,8 @@ export function buildOuterCity(quadrant:number,modeledHomes=false,street?:OuterS
   const style=appearance?.style??(['sedan','hatchback','suv'] as const)[Math.abs(Math.round(x+z))%3];
   if(cleared)return;
   if(parkingObstacles.some(b=>Math.abs(x-b.x)<b.w/2+.95&&Math.abs(z-b.z)<b.d/2+2.1))return;
+  const nearCrossX=Math.round((x-12.5)/25)*25+12.5,nearCrossZ=Math.round((z-12.5)/25)*25+12.5;
+  if(Math.hypot(x-nearCrossX,z-nearCrossZ)<9.0)return;
   const [px,pz]=cityPosition(x,z);
   street?.placements.cars.push({x:px,z:pz,lotX:Math.round(x/25)*25,lotZ:Math.round(z/25)*25,color,style});
   if(street?.cars||style==='truck')return;

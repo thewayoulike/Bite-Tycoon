@@ -7,13 +7,13 @@ import type {Business} from '../prototype/expansionModel';
 import {supermarketNavigation,supermarketProductPoint} from '../empire/supermarketLayout';
 import {retailProductFloor} from '../empire/retail';
 import {storeLevel,coldProduct} from '../empire/supermarket';
-import {lodgingWalkingPath,advanceFloorWalker,walkablePoint} from '../empire/lodgingLayout';
+import {lodgingWalkingPath,advanceFloorWalker,walkablePoint,nearestWalkablePoint} from '../empire/lodgingLayout';
 import type {FloorPoint,FloorWalker,LodgingLayout} from '../empire/lodgingLayout';
 import {RealCharacter3D} from './RealCharacter3D';
 import type {VenueInteraction} from '../prototype/BusinessInterior';
 function Walker({layout,target,role,seed,speed,basket=false,onClick}:{layout:LodgingLayout;target:FloorPoint;role:'customer'|'helper'|'cleaner';seed:number;speed:number;basket?:boolean;onClick:()=>void}){
  const root=useRef<THREE.Group>(null),walk=useRef<FloorWalker>({position:{...layout.entrance},path:[],next:0,heading:0}),[moving,setMoving]=useState(false),movingRef=useRef(false);
- useEffect(()=>{if(!walkablePoint(layout,walk.current.position))walk.current.position={...layout.entrance};walk.current.path=lodgingWalkingPath(layout,walk.current.position,target);walk.current.next=0;},[layout,target.x,target.z]);
+ useEffect(()=>{if(!walkablePoint(layout,walk.current.position))walk.current.position={...layout.entrance};const safeTarget=nearestWalkablePoint(layout,target);walk.current.path=lodgingWalkingPath(layout,walk.current.position,safeTarget);walk.current.next=0;},[layout,target.x,target.z]);
  useFrame((_,delta)=>{const isMoving=advanceFloorWalker(walk.current,Math.min(.06,delta)*speed*2.8);if(movingRef.current!==isMoving){movingRef.current=isMoving;setMoving(isMoving);}if(root.current){root.current.position.set(walk.current.position.x,0,walk.current.position.z);root.current.rotation.y=walk.current.heading;}});
  return <group ref={root} onClick={e=>{e.stopPropagation();onClick();}}><RealCharacter3D role={role} seed={seed} gameSpeed={speed} isWalking={moving} isWorking={role!=='customer'&&!moving}/>{basket&&<mesh position={[0,.85,.35]}><boxGeometry args={[.48,.3,.3]}/><meshStandardMaterial color="#517264"/></mesh>}</group>;
 }

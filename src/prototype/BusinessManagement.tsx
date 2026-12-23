@@ -1,7 +1,6 @@
 import {MallStaffDepth} from '../empire/MallDepthManagement';
-import {SupermarketOperations,SupermarketLevels,SupermarketStaff} from '../empire/SupermarketManagement';
 import {BusinessLoans} from '../empire/BusinessLoans';
-import {useState} from 'react';
+import {Suspense,lazy,useState} from 'react';
 import {ArrowUpRight, Check, Package, Sparkles, Users, Wallet} from 'lucide-react';
 import {BUSINESS_TEAMS,businessSupplies,businessWages,changeBusiness,ExpansionState,hireBusinessStaff,lendCash,loanRepayment,project,PROPERTIES,Property,repayLoan,restockBusinessItem,setBusinessManager} from './expansionModel';
 import type {GameState} from '../hooks/useGameLoop';
@@ -13,10 +12,14 @@ import {BusinessPurchasing} from '../empire/BusinessPurchasing';
 import {BusinessStatements} from '../empire/BusinessStatements';
 import {isLodging} from '../empire/lodging';
 import {LodgingManagement} from '../empire/LodgingManagement';
-import {PlazaManagement} from '../empire/PlazaManagement';
 import {UnlockDetails} from '../components/UnlockDetails';
 import '../components/restaurantProgression.css';
 import {ELECTRONICS_FLOOR_COST,ELECTRONICS_FLOOR_CUSTOMERS,unlockElectronicsFloor} from '../empire/retail';
+
+const PlazaManagement=lazy(()=>import('../empire/PlazaManagement').then(m=>({default:m.PlazaManagement})));
+const SupermarketOperations=lazy(()=>import('../empire/SupermarketManagement').then(m=>({default:m.SupermarketOperations})));
+const SupermarketLevels=lazy(()=>import('../empire/SupermarketManagement').then(m=>({default:m.SupermarketLevels})));
+const SupermarketStaff=lazy(()=>import('../empire/SupermarketManagement').then(m=>({default:m.SupermarketStaff})));
 
 const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
 export type RestaurantSection='restaurant'|'upgrades'|'inventory'|'recipes';
@@ -43,10 +46,12 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
       {!restaurant.state.staff.waiters&&<p className="small-note">This business needs you to take orders and serve food until you hire a waiter. Pause the game while planning, or return to help the floor.</p>}
     </section>}
     {b.lodging&&['run','prices','bookings','staff','upgrades'].includes(tab)&&<LodgingManagement p={p} b={b} state={state} section={tab} selectedUnit={selectedUnit} onChange={onChange}/>}
+    <Suspense fallback={<p className="small-note">Loading console…</p>}>
     {b.plaza&&['run','prices','bookings','upgrades'].includes(tab)&&<PlazaManagement p={p} b={b} state={state} section={tab} selectedUnit={selectedUnit} onChange={onChange}/>}
     {b.retail?.store&&tab==='run'&&<SupermarketOperations p={p} b={b} state={state} onChange={onChange}/>}
     {b.plaza?.depth&&tab==='staff'&&<MallStaffDepth p={p} b={b} state={state} onChange={onChange}/>}
     {b.retail?.store&&tab==='staff'&&<SupermarketStaff p={p} b={b} state={state} onChange={onChange}/>}
+    </Suspense>
     {tab==='run'&&!restaurant&&!b.lodging&&!b.plaza&&!b.retail?.store&&<section role="tabpanel" aria-label="Run business">
       <p className="small-note">Set individual prices in {p.kind==='plaza'?'Shops & rents':p.kind==='shop'?'Products & prices':'Offers & prices'}. Your opening team handles routine service; stepping in reduces waiting and lost customers.</p>
       <div className="business-meters">{[['Supplies',b.stock],['Condition',b.condition]].map(([label,n])=><div key={label as string}><span>{label}<strong>{n}%</strong></span><div className="meter"><i style={{width:`${n}%`,background:Number(n)<35?'#bd684b':'#638678'}}/></div></div>)}</div>
@@ -67,7 +72,7 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
       <BusinessPurchasing district={state} p={p} b={b} onChange={onChange}/>
     </section>}
     {tab==='prices'&&!restaurant&&!b.lodging&&!b.plaza&&<BusinessCatalog p={p} b={b} onChange={onChange}/>}
-    {tab==='upgrades'&&b.retail?.store&&<SupermarketLevels p={p} b={b} state={state} onChange={onChange}/>}
+    {tab==='upgrades'&&b.retail?.store&&<Suspense fallback={<p className="small-note">Loading console…</p>}><SupermarketLevels p={p} b={b} state={state} onChange={onChange}/></Suspense>}
     {tab==='upgrades'&&!restaurant&&!b.lodging&&!b.plaza&&!b.retail?.store&&<section className="business-upgrades"><h3>{p.kind==='hotel'?'Hotel comfort & service':p.kind==='apartments'?'Building improvements':p.kind==='shop'?'Supermarket equipment':'Park facilities'}</h3><p>Each level attracts 12% more visitors and speeds up the opening team. Upgrades use this business’s cash and remain assets on its balance sheet.</p>{[1,2,3].map(level=><article key={level}><h4>Level {level} · {['Refresh','Modernize','Premium facilities'][level-1]}</h4><p>{level*12}% more visitor demand · improved service speed</p><UnlockDetails visible="Improved service speed and increased visitor demand. Existing floor layout is retained." milestone={"Install Level "+(level-1)+" first; review service queues before attracting more visitors."} cost={money(600*level)} recurring="No fixed upgrade fee. Increased sales consume more stock; extra hires add wages." needs="Enough product stock and checkout capacity for higher demand." next={level<3?"Level "+(level+1)+" equipment upgrade":"Equipment fully improved; optimize range, prices and service."}/><button className="primary" disabled={level!==b.upgrade+1||b.cash<600*level} onClick={()=>manage('upgrade')}>{level<=b.upgrade?'Installed':`${money(600*level)} · upgrade`}</button></article>)}</section>}
     {tab==='reports'&&!restaurant&&<BusinessStatements p={p} b={b} state={state}/>}
     {tab==='finance'&&<BusinessLoans state={state} p={p} restaurant={restaurant?.state} onChange={onChange}/>}

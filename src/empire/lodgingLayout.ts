@@ -161,6 +161,23 @@ export function clearWalkingSegment(layout:LodgingLayout,a:FloorPoint,b:FloorPoi
   });
 }
 
+/** Find the nearest walkable cell within a bounded radial search so fixed destinations never soft-lock. */
+export function nearestWalkablePoint(layout:LodgingLayout,p:FloorPoint):FloorPoint{
+  if(walkablePoint(layout,p))return p;
+  let best:FloorPoint|null=null,bestDist=Infinity;
+  for(let r=.25;r<=3;r+=.25){
+    for(let dz=-r;dz<=r;dz+=.25)for(let dx=-r;dx<=r;dx+=.25){
+      if(Math.abs(Math.abs(dx)-r)>.01&&Math.abs(Math.abs(dz)-r)>.01)continue;
+      const cand={x:Math.max(-8.5,Math.min(8.5,p.x+dx)),z:Math.max(-9.5,Math.min(11.6,p.z+dz))};
+      if(!walkablePoint(layout,cand))continue;
+      const d=Math.hypot(cand.x-p.x,cand.z-p.z);
+      if(d<bestDist){bestDist=d;best=cand;}
+    }
+    if(best)return best;
+  }
+  return p;
+}
+
 const STEP=.25,WIDTH=69,HEIGHT=85;
 const gridCache=new WeakMap<LodgingLayout,Uint8Array>();
 const gridPoint=(id:number):FloorPoint=>({x:-8.5+id%WIDTH*STEP,z:-9.5+Math.floor(id/WIDTH)*STEP});

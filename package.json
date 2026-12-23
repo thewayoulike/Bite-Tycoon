@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
-    "dev": "vite --host=127.0.0.1 --port=4189 --strictPort",
+    "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "unity:publish": "node tools/publish-unity-comparison.mjs && node tools/comparison-status.mjs",
     "unity:city": "tsx tools/export-unity-city.ts",
-    "preview": "vite preview",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

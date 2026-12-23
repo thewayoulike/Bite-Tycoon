@@ -2,11 +2,33 @@ import {wheelZoomAmount} from './input';
 type UnityInstance={SendMessage:(object:string,method:string,value:string)=>void;Quit:()=>Promise<void>;Module?:{canvas:HTMLCanvasElement}};
 declare global {interface Window {createUnityInstance?:(canvas:HTMLCanvasElement,config:Record<string,unknown>,progress:(n:number)=>void)=>Promise<UnityInstance>}}
 let canvas:HTMLCanvasElement|undefined,instance:Promise<UnityInstance>|undefined;
-let build={baseUrl:'/unity-comparison',name:'UnityComparison',product:'Business Simulator'};
+/** Resolve the default Unity WebGL base URL from VITE_UNITY_BASE_URL or the local folder. */
+export function defaultUnityBaseUrl(fallback='/unity-comparison'):string{
+ const configured=(import.meta as {env?:Record<string,string|undefined>}).env?.VITE_UNITY_BASE_URL?.trim();
+ return (configured||fallback).replace(/\/+$/,'');
+}
+let build={baseUrl:defaultUnityBaseUrl(),name:'UnityComparison',product:'Business Simulator'};
+let availability:Promise<boolean>|undefined;
 /** Configure the active city build before the first canvas is attached. */
 export function configureUnityRuntime(options:typeof build){
  if(instance)throw new Error('Choose the Unity build before starting the game.');
- build={...options};
+ build={...options,baseUrl:options.baseUrl.replace(/\/+$/,'')};
+ availability=undefined;
+}
+/** Check whether the compiled Unity WebGL loader script is present on the server. */
+export function hasUnityBuild():Promise<boolean>{
+ if(!availability){
+  const url=`${build.baseUrl}/Build/${build.name}.loader.js`;
+  availability=fetch(url,{method:'HEAD',cache:'no-store'})
+   .then(res=>res.status===405?fetch(url,{cache:'no-store'}):res)
+   .then(res=>{
+    if(!res.ok)return false;
+    const type=(res.headers.get('content-type')||'').toLowerCase();
+    return !type.includes('text/html');
+   })
+   .catch(()=>false);
+ }
+ return availability;
 }
 const listeners=new Set<(progress:number,error?:string)=>void>();
 let progress=0,error:string|undefined;

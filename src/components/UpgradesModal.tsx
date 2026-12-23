@@ -21,13 +21,20 @@ interface Props {
 
 export function UpgradesModal({ state, onBuyUpgrade, onBuyLevelUpgrade, onHireManager, onUnlockApp, onUpdateManager }: Props) {
   const served = state.stats.customersServed;
+  const obligations = state.cashProtection?.total ?? state.pendingPayroll.reduce((n, p) => n + p.amount, 0) + state.weekStats.wages;
+  const safeToSpend = Math.max(0, state.money - obligations - state.manager.reserve);
   const noSpace=state.tables.length<12&&!nextTablePosition(state.tables),tableBlocked=tablePurchaseBlocker(state,noSpace),profile=serviceProfile(state);
   return <div className="space-y-5">
     <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
       <h3 className="font-bold text-lg">Grow your team as your restaurant grows</h3>
       <p className="text-sm mt-1">{profile.description}</p>
       <p className="text-sm mt-1">{state.testingUnlocked ? 'Testing mode: all staff and delivery partners are available to hire or connect.' : 'Your starter chef handles cooking. Serve 6 guests to unlock a waiter, 16 for a cleaner, and 40 for a purchasing manager.'}</p>
-      <p className="text-sm mt-2 font-semibold">Current wages: ${weeklyWages(state.staff)} / full week · paid after Day 3 of the following week.</p>
+      <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
+        <span>Current wages: ${weeklyWages(state.staff)} / full week · paid after Day 3 next week.</span>
+        <span className={`px-2 py-0.5 rounded border ${safeToSpend < 100 ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-emerald-300 text-emerald-900'}`}>
+          Safe to spend: ${safeToSpend.toLocaleString(undefined, { maximumFractionDigits: 0 })} (after ${Math.ceil(obligations + state.manager.reserve)} bills & reserve)
+        </span>
+      </div>
       <p className="text-xs mt-1">Midweek hires earn prorated wages. Hiring fees are paid immediately.</p>
     </div>
     <div className="grid md:grid-cols-2 gap-3">

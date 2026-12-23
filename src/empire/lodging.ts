@@ -96,10 +96,13 @@ export function manageLodging(state:ExpansionState,id:string,action:LodgingActio
   const booking=l.bookings.find(v=>v.id===action.id&&v.status==='staying');if(p.kind!=='apartments'||!booking||booking.renewal||!booking.leaseEnd||booking.leaseEnd>state.week+1)return state;
   const type=roomTypes(p).find(t=>t.id===booking.type)!,base=apartmentRentBase(b,booking.unit!,type.rate);
   if(![6,12,24].includes(action.weeks)||!Number.isFinite(action.rate)||action.rate<base*.5||action.rate>base*3)return refuse('Choose a valid renewal rent and lease length.');
-  const accepted=l.reputation>=60&&action.rate<=base*(1+(l.reputation-60)/100);
+  const unit=units[booking.unit!],archetype=(['Family','Student','Executive'] as const)[booking.id%3];
+  const bonusAllowance=archetype==='Family'?(action.weeks>=12?0.05:0)+(l.facilities.length*0.015):archetype==='Executive'?((unit?.premiumFinish||unit?.furnishing==='furnished')?0.08:0.02):(action.weeks<=12?0.03:-0.03);
+  const maxRatio=1+(l.reputation-60)/100+bonusAllowance;
+  const accepted=l.reputation>=60&&action.rate<=base*maxRatio;
   l.renewalsOffered=(l.renewalsOffered??0)+1;l.renewalsAccepted=(l.renewalsAccepted??0)+(accepted?1:0);
   l.bookings=l.bookings.map(v=>v.id===booking.id?{...v,renewal:{rate:action.rate,weeks:action.weeks,accepted},noticeGiven:!accepted}:v);
-  label=accepted?'Renewal accepted; the new rent starts at the end of the current lease':'Tenant declined the renewal and will move out at lease end';
+  label=accepted?`${archetype} tenant accepted renewal; new rent starts at lease end`:`${archetype} tenant declined renewal (${action.rate>base*maxRatio?'rent too high for term':'satisfaction too low'}) and will move out`;
  }else if(action.type==='laundry'){
   if(p.kind!=='hotel'||!['outsourced','inhouse'].includes(action.mode))return state;
   if(action.mode==='inhouse'&&!l.facilities.includes('laundry'))return refuse('Build the Floor 3 laundry room first.');

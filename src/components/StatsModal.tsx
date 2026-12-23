@@ -58,6 +58,20 @@ export const StatsModal: React.FC<StatsModalProps> = ({ state,weeklyReport,close
   return (
     <FinancialPeriodView report={weeklyReport} closedReport={closedReport} payroll={{cash:state.money,owed:unpaidWages,due:state.pendingPayroll.filter(p=>state.week>p.dueWeek||(state.week===p.dueWeek&&state.time>=300/7)).reduce((sum,p)=>sum+p.amount,0)}}>
     <div className="flex flex-col h-full font-mono"><CustomerDepartureList items={state.customerDepartures} week={state.week}/>
+      <div className="grid grid-cols-3 gap-2 mb-3 text-xs" aria-label="Financial headline summary">
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Cumulative Net</span>
+          <strong className={`text-sm font-black ${netProfit>=0?'text-emerald-800':'text-red-700'}`}>{formatMoney(netProfit)}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Cash Balance</span>
+          <strong className="text-sm font-black">{formatMoney(state.money)}</strong>
+        </div>
+        <div className="mc-slot px-3 py-2 flex flex-col">
+          <span className="text-[10px] uppercase opacity-75">Service · Avg Ticket</span>
+          <strong className="text-sm font-black">{serviceRate}% · {formatMoney(avgTicket)}</strong>
+        </div>
+      </div>
       {/* Top Banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#8b8b8b] pb-3 mb-3">
         <div className="flex items-center gap-2.5">
