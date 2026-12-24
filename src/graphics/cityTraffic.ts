@@ -19,7 +19,12 @@ export function buildCityTraffic(routeCount=16,options:{galleriaSuperblock?:bool
  for(const x of CITY_AVENUES)for(let z=-62.5;z<62.5;z+=25)edges.push({a:[x,z],b:[x,z+25]});
  for(const z of CITY_CROSS_STREETS)for(let x=-62.5;x<62.5;x+=25)edges.push({a:[x,z],b:[x+25,z]});
  const nodes=new Map<string,Point>(),graph=new Map<string,string[]>();
- const retained=edges.filter(e=>!options.galleriaSuperblock||!(e.a[0]===12.5&&e.b[0]===12.5&&Math.min(e.a[1],e.b[1])>=-62.5&&Math.max(e.a[1],e.b[1])<=-12.5));
+ // The mall campus closes the streets that would cross its buildings and car park.
+ const closed=(e:Edge)=>{
+  const x=(e.a[0]+e.b[0])/2,z=(e.a[1]+e.b[1])/2,vertical=e.a[0]===e.b[0];
+  return vertical?x===12.5&&z>-112.5&&z<-12.5||x===-12.5&&z>-112.5&&z<-62.5:z===-62.5&&x>-12.5&&x<37.5;
+ };
+ const retained=edges.filter(e=>!options.galleriaSuperblock||!closed(e));
  for(const e of retained){const a=key(e.a),b=key(e.b);nodes.set(a,e.a);nodes.set(b,e.b);graph.set(a,[...(graph.get(a)??[]),b]);graph.set(b,[...(graph.get(b)??[]),a]);}
  const routes:TrafficRoute[]=[];
  for(let index=0;index<routeCount;index++){

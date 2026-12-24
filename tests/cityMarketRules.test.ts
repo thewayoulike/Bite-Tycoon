@@ -43,9 +43,21 @@ test('the same empty shop can be fitted for either permitted use, with its exter
  }
 });
 
+test('the commercial district is mostly shops, food and offices with only a few places to stay',()=>{
+ const built=LAND_PLOTS.filter(p=>!p.vacant).map(p=>siteOffer(p,17)),count=(kind:string)=>built.filter(o=>o.kind===kind&&o.mode!=='scenery').length;
+ assert.equal(count('hotel'),4);assert.equal(count('apartments'),3);
+ assert.ok(count('restaurant')>=9,`restaurants ${count('restaurant')}`);assert.ok(count('shop')>=17);
+ const trades=new Set(built.map(o=>o.category).filter(Boolean));
+ for(const trade of ['barber','pharmacy','bakery','clinic','bank','gym','salon','butcher','vet','cafe','office'])assert.ok(trades.has(trade),trade);
+ assert.ok(trades.size>=30,`only ${trades.size} kinds of local business`);
+ for(const plot of LAND_PLOTS.filter(p=>!p.vacant)){const o=siteOffer(plot,17);if(!['hotel','apartments'].includes(o.kind))assert.ok(o.floors<=3);}
+ // Lodging bought at an address before this change still loads.
+ assert.equal(propertyById('trading-city-350-475-hotel')?.kind,'hotel');
+});
+
 test('tall buildings stay purchase-only hotels or apartments, without construction replacing them',()=>{
  const towers=LAND_PLOTS.filter(p=>!p.vacant&&commercialArchitecture(p.id).tall);
- assert.ok(towers.length>10);
+ assert.equal(towers.length,7);
  for(const plot of towers)for(const week of [1,15,40]){
   const offer=siteOffer(plot,17,week);
   assert.equal(offer.mode,'purchase');assert.ok(['hotel','apartments'].includes(offer.kind));

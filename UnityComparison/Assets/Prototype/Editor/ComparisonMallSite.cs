@@ -27,7 +27,7 @@ public static class ComparisonMallSite
         }
         return output;
     }
-    static Mesh Subtract(Mesh source,Rect rectangle){
+    internal static Mesh Subtract(Mesh source,Rect rectangle){
         var p=source.vertices;var ns=source.normals;var cs=source.colors;var uv=source.uv;
         var vertices=new List<Vertex>();var indices=source.triangles;
         void Add(List<Vertex> poly){for(int n=1;n<poly.Count-1;n++){
@@ -35,6 +35,12 @@ public static class ComparisonMallSite
             vertices.Add(poly[0]);vertices.Add(poly[n]);vertices.Add(poly[n+1]);
         }}
         for(int t=0;t<indices.Length;t+=3){
+            Vector3 p0=p[indices[t]],p1=p[indices[t+1]],p2=p[indices[t+2]];
+            // Most city triangles are nowhere near the cut: keep them untouched.
+            if(Mathf.Max(p0.x,p1.x,p2.x)<=rectangle.xMin||Mathf.Min(p0.x,p1.x,p2.x)>=rectangle.xMax||Mathf.Max(p0.z,p1.z,p2.z)<=rectangle.yMin||Mathf.Min(p0.z,p1.z,p2.z)>=rectangle.yMax){
+                for(int i=0;i<3;i++){int n=indices[t+i];vertices.Add(new Vertex{p=p[n],n=ns.Length==p.Length?ns[n]:Vector3.up,uv=uv.Length==p.Length?uv[n]:Vector2.zero,colour=cs.Length==p.Length?cs[n]:Color.white});}
+                continue;
+            }
             var triangle=Enumerable.Range(0,3).Select(i=>{int n=indices[t+i];return new Vertex{p=p[n],n=ns.Length==p.Length?ns[n]:Vector3.up,uv=uv.Length==p.Length?uv[n]:Vector2.zero,colour=cs.Length==p.Length?cs[n]:Color.white};}).ToList();
             // Four disjoint outside regions preserve long triangles crossing the cut.
             Add(Clip(triangle,0,rectangle.xMin,false));Add(Clip(triangle,0,rectangle.xMax,true));
@@ -44,7 +50,7 @@ public static class ComparisonMallSite
         var mesh=new Mesh{name=source.name+" / mall perimeter",indexFormat=IndexFormat.UInt32};
         mesh.SetVertices(vertices.Select(v=>v.p).ToList());mesh.SetNormals(vertices.Select(v=>v.n).ToList());mesh.SetUVs(0,vertices.Select(v=>v.uv).ToList());mesh.SetColors(vertices.Select(v=>v.colour).ToList());mesh.SetTriangles(Enumerable.Range(0,vertices.Count).ToArray(),0);mesh.RecalculateBounds();return mesh;
     }
-    static void SaveMesh(Mesh mesh,string path){var old=AssetDatabase.LoadAssetAtPath<Mesh>(path);if(old){EditorUtility.CopySerialized(mesh,old);Object.DestroyImmediate(mesh);EditorUtility.SetDirty(old);}else AssetDatabase.CreateAsset(mesh,path);}
+    internal static void SaveMesh(Mesh mesh,string path){var old=AssetDatabase.LoadAssetAtPath<Mesh>(path);if(old){EditorUtility.CopySerialized(mesh,old);Object.DestroyImmediate(mesh);EditorUtility.SetDirty(old);}else AssetDatabase.CreateAsset(mesh,path);}
     static Bounds Bounds(Transform root){var r=root.GetComponentsInChildren<Renderer>();var b=r[0].bounds;foreach(var item in r)b.Encapsulate(item.bounds);return b;}
     static void Sign(Transform parent,string name,Vector3 at,float width,Material font){
         var root=new GameObject(name).transform;root.SetParent(parent,false);root.localPosition=at;
@@ -56,6 +62,7 @@ public static class ComparisonMallSite
         Directory.CreateDirectory(Folder);AssetDatabase.Refresh();EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");
         var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();
         var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prototype/SharedCity/City.prefab");
+        bool campusNeeded=false; // The wider campus replaces the plaza once the prefab is saved.
         var path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
         try{
             var existing=city.transform.Find("Relocated civic buildings");if(existing)Object.DestroyImmediate(existing.gameObject);
@@ -96,7 +103,7 @@ public static class ComparisonMallSite
             }
             occupancy.buildings=footprints.ToArray();PrefabUtility.SaveAsPrefabAsset(city,path);AssetDatabase.SaveAssets();
             string result="Galleria: four-plot block at (12.5,-37.5), 43.2m square public site; internal street removed; school, clinic and library relocated onto public civic land. All commercial parcel IDs preserved.";
-            File.WriteAllText("../artifacts/unity-comparison/mall-site-layout.txt",result);return result;
-        }finally{PrefabUtility.UnloadPrefabContents(city);}
+            AssetDatabase.Refresh();campusNeeded=true;return result;
+        }finally{PrefabUtility.UnloadPrefabContents(city);if(campusNeeded)MallCampusSetup.Apply();}
     }
 }

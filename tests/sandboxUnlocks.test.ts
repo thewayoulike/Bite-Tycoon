@@ -18,7 +18,7 @@ test('Sandbox opens every finite level and floor without faking performance or c
  const e=newGame('sandbox'),d=districtView(e),h=d.businesses.hotel,a=d.businesses.apartments,m=d.businesses.park;
  assert.equal(h.lodging!.openFloors,5);assert.equal(h.venue!.units.length,20);
  assert.equal(a.lodging!.openFloors,10);assert.equal(a.venue!.units.length,30);
- assert.equal(m.plaza!.openFloors,5);assert.equal(m.venue!.units.length,20);assert.equal(m.plaza!.depth!.zones.length,5);
+ assert.equal(m.plaza!.openFloors,5);assert.equal(m.venue!.units.length,80);assert.equal(m.plaza!.depth!.zones.length,5);
  assert.equal(d.businesses.shop.retail!.store!.level,5);
  assert.equal(availableRetailProducts(d.businesses.shop).length,RETAIL_PRODUCTS.length);
  for(const p of RETAIL_PRODUCTS)assert.equal(retailSelectionDisabled(d.businesses.shop,p.id),false,p.id);

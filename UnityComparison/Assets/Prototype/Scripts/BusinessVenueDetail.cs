@@ -7,59 +7,7 @@ public sealed partial class BusinessGameBridge
 {
     void Plant(Transform parent, Vector3 at, float size = 1)
     {
-        Box(parent, "Ceramic planter", at + Vector3.up * .3f * size, new Vector3(.65f,.6f,.65f) * size, plaster);
-        Sphere(parent, "Indoor foliage", at + Vector3.up * .95f * size, new Vector3(.85f,1.1f,.85f) * size, ColorMat("51745D"));
-    }
-    void ApplyBuildingDesign(Transform root, BusinessProperty p)
-    {
-        if (p.kind is "land" or "park" or "plaza") return;
-        ApplyCityFacade(root,p);
-        ApplyRestaurantPaint(root,p);
-        if (p.design == "modern")
-        {
-            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>()) if (renderer.sharedMaterial == brick) renderer.sharedMaterial = ColorMat("9DA9AB");
-            Box(root, "Modern entrance blade", new(0,3.7f,-10), new(11,.18f,2), metal);
-        }
-        if (p.design == "garden")
-        {
-            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>()) if (renderer.sharedMaterial == brick) renderer.sharedMaterial = ColorMat("C2B8A2");
-            for (int side = -1; side <= 1; side += 2) for (int n = 0; n < 4; n++) { Box(root,"Timber facade screen",new(side*(5+n),2,-9.9f),new(.15f,3.8f,.25f),wood); Plant(root,new(side*(5+n),0,-10.4f),.7f); }
-        }
-        if (p.kind == "hotel")
-        {
-            for (int side = -1; side <= 1; side += 2) { Box(root,"Hotel entrance column",new(side*5,2.6f,-10.4f),new(.5f,5, .5f),ColorMat("B89D6B")); Plant(root,new(side*7,0,-10),1.1f); }
-            Box(root,"Hotel carpet arrival",new(0,.13f,-10),new(5,.08f,3),ColorMat("566D65"));
-        }
-        if (p.kind == "apartments") for (int level=1;level<=p.floors;level++) for(int bay=-1;bay<=1;bay++)
-        {
-            float y=level*2.9f+.35f; Box(root,"Private balcony",new(bay*6,y,-10),new(4.5f,.18f,1.7f),plaster);
-            Box(root,"Balcony glass railing",new(bay*6,y+.65f,-10.8f),new(4.4f,1.1f,.08f),glass); Plant(root,new(bay*6+1.6f,y,-10),.5f);
-        }
-
-    }
-    void ApplyCityFacade(Transform root,BusinessProperty p)
-    {
-        if(p.kind is not ("restaurant" or "cafe" or "shop"))return;
-        uint seed=2166136261;foreach(char c in p.id)seed=unchecked((seed^c)*16777619);
-        string[] walls={"DFDED2","A6BAC5","B8C2AD","D7C4AC","C6CED0","597481","EAE4D4","B6ABA1"};
-        string[] accents={"305562","596A46","8C4F40","364554","897044","CEBC91","49696B","464E55"};
-        int style=(int)(seed%10);if(style>=8)return; // A minority retain original brick or timber.
-        foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>()){
-            var source=renderer.sharedMaterial;if(!source)continue;
-            string name=source.name.ToLowerInvariant();
-            bool wall=name.Contains("brick")||name.Contains("limestone")||name.Contains("cedar timber");
-            bool accent=name=="dark metal"||name.Contains("upholstery");
-            if(!wall&&!accent)continue;
-            string key="Facade "+source.name+" "+style;
-            if(!colorCache.TryGetValue(key,out var material)){
-                material=new Material(source){name=key,enableInstancing=true};
-                ColorUtility.TryParseHtmlString("#"+(wall?walls[style]:accents[style]),out var color);
-                material.SetColor("_BaseColor",color);
-                if(wall){material.SetTexture("_BaseMap",Texture2D.whiteTexture);material.SetFloat("_Smoothness",.24f);}
-                colorCache[key]=material;
-            }
-            renderer.sharedMaterial=material;
-        }
+        string item=Plants[Pick(at,3)];Real(parent,item,at,at.x*40,Even(size*(item=="plant_fiddle"?1:item=="plant_monstera"?1.2f:1.45f)),null,"Indoor foliage");
     }
     void ApplyRestaurantPaint(Transform root,BusinessProperty p)
     {
@@ -88,31 +36,38 @@ public sealed partial class BusinessGameBridge
         Box(root,"Lobby runner",new(0,.46f,-2),new(4,.025f,10),ColorMat(hotel?"727F75":"9D8B76"));
         Box(root,"Reception feature panel",new(0,2.4f,9.75f),new(8,3.5f,.12f),wood);
         for(int n=-2;n<=2;n++)Box(root,"Reception bronze trim",new(n*1.5f,2.4f,9.65f),new(.045f,3.5f,.04f),ColorMat("C2AB78"));
-        foreach(int side in new[]{-1,1}){Plant(root,new(side*9,.44f,6),1.4f);Plant(root,new(side*9,.44f,-6),1.2f);Box(root,"Lobby side table",new(side*6,.9f,-.5f),new(2.1f,.16f,1.1f),wood);}
+        Box(root,"Lobby stone floor",new(0,.459f,0),new(21.8f,.016f,19.8f),ColorMat(hotel?"A79C8B":"A3A69C"));
+        for(int n=0;n<14;n++)Box(root,"Lobby floor joint",new(-10.4f+n*1.6f,.468f,0),new(.03f,.008f,19.8f),ColorMat("857B6C"));for(int n=0;n<12;n++)Box(root,"Lobby floor joint",new(0,.468f,-8.8f+n*1.6f),new(21.8f,.008f,.03f),ColorMat("857B6C"));
+        foreach(int side in new[]{-1,1}){
+            Plant(root,new(side*9.6f,.46f,6.5f),1.3f);Plant(root,new(side*9.6f,.46f,-7),1.2f);
+            Real(root,hotel?"rug0":"rug2",new(side*6,.47f,.8f),0,new(2,1,2.2f),null,"Lobby seating rug");Real(root,"coffeetable",new(side*6,.47f,.45f),0,new(1.3f,1,1.1f),null,"Lobby side table");Real(root,"coffeetable_dressing",new(side*6,.89f,.45f));
+            foreach(int seat in new[]{-1,1})Real(root,"armchair",new(side*6+seat*.75f,.47f,-1.05f),180+seat*8,null,hotel?"B5734F":"7F8F78");
+            Real(root,"floorlamp",new(side*7.7f,.46f,2.1f));Real(root,"console",new(side*3.2f,.46f,9.3f));Real(root,"flowers",new(side*3.2f,1.28f,9.3f),0,Even(1.2f));Real(root,"lamp",new(side*3.2f+.45f,1.28f,9.3f),0,Even(1.1f));
+        }
         if(hotel)
         {
-            Box(root,"Luggage storage",new(8,1.1f,-2),new(2,1.4f,4),wood);
-            for(int n=0;n<4;n++)Box(root,"Stored luggage",new(8,2,-3+n*.8f),new(.7f,1,.5f),ColorMat(n%2==0?"405B6A":"866249"));
-            Box(root,"Coffee station",new(-8,1.1f,-4),new(2,1.3f,3),wood);Box(root,"Coffee machine",new(-8,2,-4),new(.8f,.7f,.8f),metal);
+            Real(root,"keyrack",new(0,1.35f,9.55f),0,Even(1.3f),null,"Room key rack");
+            Real(root,"trolley",new(8.6f,.46f,-3.2f),70,null,null,"Luggage storage");Real(root,"trolley",new(8.9f,.46f,-5),90,null,null,"Luggage storage");
+            string[] cases={"405B6A","B5734F","3F6F5A","8E6F7B"};for(int n=0;n<4;n++)Real(root,"suitcase",new(9.6f-n%2*.5f,.46f,-1.6f+n*.35f),80+n*7,Even(1+n%2*.12f),cases[n],"Stored luggage");
+            Real(root,"coffeestation",new(-9.9f,.46f,-4),-90,Even(1.15f),"3E6460","Coffee station");
         }
         else
         {
-            for(int n=0;n<12;n++)Box(root,"Resident mailbox",new(-8+n%4*.7f,1.4f+n/4*.4f,9.7f),new(.6f,.32f,.2f),metal);
-            Box(root,"Parcel lockers",new(8,1.6f,-3),new(2,2.5f,2),wood);
-            Label(root,"RESIDENT LOUNGE  /  PARCELS & MAIL",new(0,3,-8.9f),.45f);
+            Real(root,"mailboxes",new(-5.3f,.95f,9.5f),0,Even(1),null,"Resident mailbox");
+            Real(root,"lockers",new(10.1f,.46f,-3),90,Even(1.05f),null,"Parcel lockers");Real(root,"parcel",new(9.7f,.46f,-4.6f),70,Even(1.3f));Real(root,"parcel",new(9.75f,.77f,-4.6f),100,Even(.9f));Real(root,"parcel",new(9.6f,.46f,-5.3f),110);
+            Real(root,"coffeestation",new(-9.9f,.46f,-4),-90,Even(1.1f),"7F8F78","Resident coffee bar");Real(root,"bookcase",new(5.2f,.46f,9.5f),0,Even(1.1f));
+            Label(root,"RESIDENT LOUNGE  /  PARCELS & MAIL",new(0,2.65f,9.5f),.34f);
         }
     }
     void DecorateHome(Transform room,string kind,string type,float width)
     {
         if(kind=="apartments")
         {
-            Box(room,"Cooktop",new(width/2-.65f,1.1f,-2.2f),new(.9f,.04f,.8f),metal);
-            Box(room,"Kitchen sink",new(width/2-.65f,1.1f,-3.5f),new(.85f,.05f,.6f),metal);
-            if(!ComparisonProp(room,"HomeTable",new(.7f,0,-4.4f),1.5f))
-                Box(room,"Dining table",new(.7f,.82f,-4.4f),new(1.5f,.12f,1),wood);
-            foreach(int side in new[]{-1,1}) {Box(room,"Dining chair seat",new(.7f+side*1.05f,.5f,-4.4f),new(.55f,.12f,.55f),wood);Box(room,"Dining chair back",new(.7f+side*1.25f,.9f,-4.4f),new(.12f,.8f,.55f),wood);}
+            Real(room,"table",new(.7f,.03f,-4.5f),0,new(.93f,1,1),null,"Dining table");
+            foreach(int side in new[]{-1,1}){Real(room,"chair_wood",new(.7f+side*.92f,.03f,-4.5f),side*90,null,type=="penthouse"?"476C70":"C9A982","Dining chair seat");Real(room,"tablesetting",new(.7f+side*.42f,.78f,-4.5f),side*90);}
+            Real(room,type=="penthouse"?"flowers":"fruitbowl",new(.7f,.78f,-4.5f),0,Even(type=="penthouse"?.75f:.95f));
             if(type=="twobed")Box(room,"Second bedroom divider",new(.65f,1.2f,1.6f),new(.12f,2.4f,3.4f),plaster);
-            if(type=="penthouse"){Plant(room,new(width/2-.5f,0,2.2f),.8f);Box(room,"Penthouse stone island",new(.7f,.6f,-2.4f),new(1.1f,1.2f,1.5f),plaster);}
+            if(type=="penthouse"){Plant(room,new(width/2-.5f,0,2.2f),.8f);Box(room,"Penthouse stone island",new(.7f,.47f,-2.4f),new(.9f,.9f,1.5f),ColorMat("3E6460"));}
         }
         else if(type is "suite" or "business" or "premium")
         {
@@ -128,15 +83,16 @@ public sealed partial class BusinessGameBridge
         {
             if(v.unit>=0&&v.unit/4!=frame.floor)continue;
             string id="visitor-mall-"+v.id;live.Add(id);bool exists=people.ContainsKey(id);float z=(v.unit>=0?v.unit%2:Math.Abs(v.seed)%2)==0?-7f:7f,lane=v.seed%2==0?-3.3f:3.3f;
-            var actor=Actor(id,exists?people[id].transform.localPosition:MallPoint(p,new Vector3(0,.44f,-13)),false,0,v.seed,v.cast);
-            actor.Follow(v.state,new[]{MallPoint(p,new Vector3(0,.44f,-13)),MallPoint(p,new Vector3(lane,.44f,-13)),MallPoint(p,new Vector3(lane,.44f,z))},v.state=="leaving",false);
+            var actor=Actor(id,exists?people[id].transform.localPosition:new Vector3(0,.44f,-13),false,0,v.seed,v.cast);
+            actor.Follow(v.state,new[]{new Vector3(0,.44f,-13),new Vector3(lane,.44f,-13),new Vector3(lane,.44f,z)},v.state=="leaving",false);
         }
         MallTenantPeople(p,live);
         RemovePeople(live);
         string key="mall:"+frame.floor+":"+string.Join(";",frame.units.Select(u=>u.index+u.type+u.tenant+u.occupied))+string.Join(",",frame.facilities??Array.Empty<string>());
         if(key==roomKey)return;roomKey=key;
-        var old=interior.transform.Find("Mall fitout");if(old){old.name="Retired mall fitout";Destroy(old.gameObject);}var root=Group(interior.transform,"Mall fitout");if(GalleriaSite(p))root.localScale=GalleriaPlanScale;
+        var old=interior.transform.Find("Mall fitout");if(old){old.name="Retired mall fitout";Destroy(old.gameObject);}var root=Group(interior.transform,"Mall fitout");
         string[] floorNames={"GRAND SHOPPING HALL","FAMILY & PLAY","FOOD COURT","LIFESTYLE & LEISURE","SKY DINING & GARDEN"};
+        var pearl=plaster;var trim=ColorMat("A8834F");
         Box(root,"Galleria central aisle",new(0,.48f,0),new(7.5f,.06f,28),ColorMat("C8BDA9"));
         Label(root,floorNames[Math.Clamp(frame.floor,0,4)],new(0,3.1f,14.2f),.6f);
         for(int side=-1;side<=1;side+=2)for(int bay=0;bay<2;bay++)
@@ -144,9 +100,10 @@ public sealed partial class BusinessGameBridge
             int n=(side<0?0:2)+bay,index=frame.floor*4+n;var unit=frame.units.FirstOrDefault(u=>u.index==index);if(unit==null)continue;
             // The local -Z shop entrance must face the central shopping aisle.
             var shop=Group(root,"Lease unit "+index);shop.localPosition=new(side*8.05f,.44f,-7+bay*14);shop.localRotation=Quaternion.Euler(0,side<0?-90:90,0);shop.localScale=new(1,1,.88f);
-            Box(shop,"Shop floor",new(0,0,0),new(8.5f,.04f,8.2f),wood);Box(shop,"Tenant partition",new(-4.25f,1.55f,0),new(.12f,3.1f,8.2f),plaster);
+            Box(shop,"Shop floor",new(0,.03f,0),new(8.5f,.04f,8.2f),wood);Box(shop,"Tenant partition",new(-4.25f,1.55f,0),new(.12f,3.1f,8.2f),pearl);Box(shop,"Bronze partition cap",new(-4.25f,3.13f,0),new(.2f,.08f,8.2f),trim);
             foreach(int edge in new[]{-1,1})Box(shop,"Storefront glass",new(edge*2.75f,1.4f,-4.2f),new(2.8f,2.8f,.055f),glass);
-            Box(shop,"Tenant sign",new(0,3,-4.25f),new(8.4f,.65f,.12f),ColorMat(n%2==0?"395C5C":"81664D"));
+            Box(shop,"Tenant sign",new(0,3,-4.25f),new(8.4f,.65f,.12f),ColorMat(n%2==0?"395C5C":"81664D"));Box(shop,"Bronze sign trim",new(0,2.64f,-4.27f),new(8.5f,.08f,.18f),trim);
+            foreach(int edge in new[]{-1,1})for(int post=0;post<2;post++)Box(shop,"Bronze shopfront post",new(edge*(1.35f+post*2.8f),1.35f,-4.22f),new(.1f,2.7f,.12f),trim);
             Label(shop,string.IsNullOrEmpty(unit.tenant)?"AVAILABLE / "+unit.type.ToUpperInvariant():unit.tenant,new(0,3,-4.34f),.34f);
             if(unit.occupied)ShopFitout(shop,unit.type);
             else {Box(shop,"Ready to lease counter",new(0,.7f,1.2f),new(4,1.4f,1.1f),wood);Label(shop,"READY FOR YOUR TENANT",new(0,1.6f,1),.32f);}

@@ -69,12 +69,12 @@ public static class GraphicsChecks
             Assert.IsFalse(visible.Any(p=>p.id=="behind-mall"),"The mall has its own permanent visible galleries, not a generic street lobby.");Assert.IsFalse(visible.Any(p=>p.id=="visible-diner"));
             CheckPersistentExteriors(bridge,root.transform,camera);
             CheckInteriorSurroundings(bridge,root.transform,camera);
-            foreach(string kind in new[]{"hotel","apartments","plaza"}){
+            foreach(string kind in new[]{"hotel","apartments"}){
                 var model=new GameObject(kind);model.transform.SetParent(root.transform);
-                Call(bridge,"Building",model.transform,kind,2);
+                Call(bridge,"Tower",model.transform,new BusinessProperty{id="tower-"+kind,kind=kind,design="heritage"},4,true);
                 Assert.IsFalse(model.GetComponentsInChildren<Transform>().Any(t=>t.name=="Building shell"));
-                Assert.IsTrue(model.GetComponentsInChildren<Transform>().Any(t=>t.name=="Glazing"));
-                Assert.IsTrue(model.GetComponentsInChildren<Transform>().Any(t=>t.name=="Furnished upper room"));
+                Assert.AreEqual(6,model.transform.childCount,"A ground floor, four storeys and a roof.");
+                Assert.IsTrue(model.GetComponentsInChildren<Renderer>().All(r=>r.bounds.min.x>=-8.41f&&r.bounds.max.x<=8.41f),"Towers stay inside their plot.");
             }
             var modelRoot=new GameObject("Character").transform;modelRoot.SetParent(root.transform);
             var skin=modelRoot.gameObject.AddComponent<SkinnedMeshRenderer>();skin.quality=SkinQuality.Bone2;

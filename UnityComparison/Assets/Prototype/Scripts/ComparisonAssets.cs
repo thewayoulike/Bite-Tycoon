@@ -24,15 +24,17 @@ public sealed partial class BusinessGameBridge
         if(comparisonProps.Length==0)return;
         if(property.kind is "restaurant" or "cafe"){
             RestaurantCharacter(root,property);
-            ComparisonProp(root,"CoffeeMachine",new(-5.5f,1.72f,6.8f),1.3f,180);
-            ComparisonProp(root,"KitchenRack",new(5.4f,1.72f,7.2f),1.5f,180);
-            ComparisonProp(root,"FastFoodDisplay",new(2.8f,1.72f,6.6f),1.3f);
-            ComparisonProp(root,"BreakfastBoard",new(-2.2f,1.72f,6.6f),.42f);
-            ComparisonProp(root,"KitchenBread",new(0,1.72f,6.7f),.22f);
-        }else if(property.kind=="shop"&&frame.floor==0){
-            // Display cases are decorative fixtures. Sale stock remains controlled
-            // by the existing stock-facing objects and financial simulation.
-            ComparisonProp(root,"KitchenRack",new(8.9f,.44f,7.2f),1.2f,180);
+        }else if(property.kind=="shop"&&(frame.floor==0||property.id!=frame.focus)){
+            foreach(var r in root.GetComponentsInChildren<MeshRenderer>())switch(r.name){
+                case "Retail shelf":case "Chiller shelf":r.sharedMaterial=ColorMat("7C776C");break;
+                case "Gondola back":case "Chiller white lining":r.sharedMaterial=ColorMat("6B7370");break;
+                case "POS screen body":case "POS lit screen":case "Screen support":r.enabled=false;r.gameObject.SetActive(false);break;
+            }
+            for(int n=0;n<2;n++){Real(root,"till",new(-7.8f+n*4,1.49f,-4.9f),0,Even(1.2f));Real(root,"paperbag",new(-8.1f+n*4,1.49f,-4.1f),15,Even(1.15f));}
+            // Bakery counter, bread wall, flowers, trolleys and baskets are fixtures, not counted stock.
+            foreach(float z in new[]{2.4f,4.3f})Real(root,"cakecase",new(8.4f,.44f,z),90,null,"3E6A56","Bakery counter");
+            Real(root,"breadrack",new(10.55f,.44f,3.4f),90,new(1.3f,1.1f,1));Real(root,"florist",new(9.9f,.44f,-1.2f),90);
+            for(int n=0;n<5;n++)Real(root,"trolley_shop",new(-2.1f,.44f,-7.3f+n*.32f),180);for(int n=0;n<5;n++)Real(root,"basket",new(1,.44f+n*.085f,-7.2f),n*3,Even(1.1f));
         }
     }
     void ComparisonMeal(GameObject table,BusinessContents state,BusinessTable t)

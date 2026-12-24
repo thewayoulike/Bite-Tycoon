@@ -8,6 +8,8 @@ Shader "Business Simulator/Shared City" {
   _RoadMap("Asphalt",2D)="white"{} _RoadSurface("Asphalt: 1 mixed, 2 road",Float)=0
   _RoadNormal("Road surface normal",2D)="bump"{}
   _RoadMarkings("Worn road paint",Float)=0
+  _PavingJoints("Paving slab joints",Float)=0
+  _Foliage("Leaf clusters",Float)=0
  }
  SubShader {
   Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
@@ -21,6 +23,7 @@ Shader "Business Simulator/Shared City" {
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
    #pragma multi_compile_fragment _ _SHADOWS_SOFT
    #include "CityLighting.hlsl"
+   #include "MallCut.hlsl"
    TEXTURE2D(_GrassMap); SAMPLER(sampler_GrassMap);
    TEXTURE2D(_GrassNormal); SAMPLER(sampler_GrassNormal);
    TEXTURE2D(_RoadMap); SAMPLER(sampler_RoadMap);
@@ -29,13 +32,14 @@ Shader "Business Simulator/Shared City" {
    #include "NaturalGrass.hlsl"
    TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
    CBUFFER_START(UnityPerMaterial)
-   float4 _BaseColor; float4 _BaseMap_ST; float _Smoothness,_Metallic,_Glow,_TextureMix,_GrassSurface,_RoadSurface,_RoadMarkings;
+   float4 _BaseColor; float4 _BaseMap_ST; float _Smoothness,_Metallic,_Glow,_TextureMix,_GrassSurface,_RoadSurface,_RoadMarkings,_PavingJoints,_Foliage;
    CBUFFER_END
    float _CitySnow,_CityNight;
    struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 color:COLOR; float2 uv:TEXCOORD0; };
    struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half4 color:COLOR; float2 uv:TEXCOORD2; half fog:TEXCOORD3; };
    Varyings vert(Attributes v){Varyings o;o.positionWS=TransformObjectToWorld(v.positionOS.xyz);o.positionCS=TransformWorldToHClip(o.positionWS);o.normalWS=TransformObjectToWorldNormal(v.normalOS);o.color=v.color;o.uv=TRANSFORM_TEX(v.uv,_BaseMap);o.fog=ComputeFogFactor(o.positionCS.z);return o;}
    half4 frag(Varyings i):SV_Target {
+    OpenMallHall(i.positionWS);
     half3 n=normalize(i.normalWS),view=GetWorldSpaceNormalizeViewDir(i.positionWS);
     half3 base=i.color.rgb*_BaseColor.rgb;
     base*=lerp(1,SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb*1.5,_TextureMix);
@@ -50,6 +54,24 @@ Shader "Business Simulator/Shared City" {
      float footprint=max(length(ddx(i.positionWS.xz)),length(ddy(i.positionWS.xz)));
      float grit=lerp(1,.83+GrassNoise(i.positionWS.xz*58)*.34,1-smoothstep(.008,.08,footprint));
      base=lerp(half3(.24,.235,.225),surface*half3(.98,.97,.93),.68)*grit*lerp(.90,1.09,GrassNoise(i.positionWS.xz*.17));
+    }
+    if(asphalt&&n.y>.65){
+     // Resurfaced patches and faint seams stop long streets reading as one flat strip.
+     float2 cell=floor(i.positionWS.xz/float2(3.1,7.3));float patchTone=frac(sin(dot(cell,float2(12.7,78.2)))*437.5);
+     base*=lerp(1,.9,step(.8,patchTone))*1.22;
+    }
+    if(_Foliage>.5&&i.color.g>i.color.r*1.05){
+     // Leaf-sized light and shade; fades before it can shimmer in the distance.
+     float3 q=i.positionWS;float size=length(fwidth(q));
+     float leaves=GrassNoise(q.xz*7+q.y*3.1)*.5+GrassNoise(q.xy*11+q.z*4.7)*.5;
+     base*=lerp(1,.8+leaves*.4,1-smoothstep(.05,.3,size));
+     n=normalize(n+half3(GrassNoise(q.zy*9)-.5,GrassNoise(q.xz*9)-.5,GrassNoise(q.xy*9)-.5)*.35*(1-smoothstep(.05,.3,size)));
+    }
+    if(_PavingJoints>.5&&n.y>.65){
+     float2 slab=i.positionWS.xz/1.25,edge=abs(frac(slab)-.5),wide=fwidth(slab);
+     float joint=max(smoothstep(.47-wide.x,.5,edge.x),smoothstep(.47-wide.y,.5,edge.y));
+     float tone=frac(sin(dot(floor(slab),float2(41.3,17.9)))*271.3),fade=1-smoothstep(.12,.5,max(wide.x,wide.y));
+     base*=lerp(1,(.95+tone*.11)*(1-joint*.34),fade);
     }
     if(_RoadMarkings>.5)base*=lerp(.76,1, smoothstep(.12,.55,GrassNoise(i.positionWS.xz*11)));
     base=lerp(base,half3(.76,.82,.86),_CitySnow*smoothstep(.64,.95,n.y));

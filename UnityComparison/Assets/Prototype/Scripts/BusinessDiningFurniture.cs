@@ -63,7 +63,7 @@ public sealed partial class BusinessGameBridge
     DiningRod(root,"Glass support rail",new(side*.51f,.798f,-.46f),new(side*.51f,.798f,.46f),.03f,brass);
     DiningRod(root,"Polished glass edge",new(side*.847f,.838f,-.40f),new(side*.847f,.838f,.40f),.013f,ColorMat("7AB5AC"));
    }
-   DiningPanel(root,"Candle coaster",new(0,.867f,0),new(.16f,.014f,.16f),.08f,brass);Sphere(root,"Table candle",new(0,.95f,0),new(.06f,.15f,.06f),ColorMat("F3D29E"));
+   DiningPanel(root,"Candle coaster",new(0,.867f,0),new(.16f,.014f,.16f),.08f,brass);Real(root,"candle",new(0,.874f,0),0,null,null,"Table candle",false);
   }else{
    for(int plank=0;plank<5;plank++)Box(root,"Dining tabletop",new((plank-2)*.34f,.815f,0),new(.328f,.09f,1.38f),wood);
    foreach(int side in new[]{-1,1}){
@@ -73,6 +73,7 @@ public sealed partial class BusinessGameBridge
    Box(root,"Mortise cross stretcher",new(0,.26f,0),new(1.42f,.12f,.12f),wood);
    foreach(int side in new[]{-1,1})Box(root,"Woven placemat",new(side*.49f,.867f,0),new(.42f,.014f,.54f),ColorMat("C1B28D"));
   }
+  if(look!="bistro")Real(root,look=="cafe"?"vase":"condiments",new(0,look=="diner"?.861f:look=="cafe"?.861f:.862f,0),0,Even(look=="cafe"?.8f:1),null,"Table dressing",false);
   var points=new[]{new Vector3(-1.176f,0,0),new Vector3(1.176f,0,0),new Vector3(0,0,1.12f),new Vector3(0,0,-1.12f)};
   for(int n=0;n<4;n++){
    var chair=Group(root,"Dining chair "+look);chair.localPosition=points[n];chair.localRotation=Quaternion.Euler(0,new[]{-90,90,0,180}[n],0);DiningChair(chair,look);

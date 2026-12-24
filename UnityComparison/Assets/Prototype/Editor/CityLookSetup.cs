@@ -1,0 +1,213 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object=UnityEngine.Object;
+
+// Places the Blender city kit (tools/build-city-look.py) in the comparison city.
+// Only scenery changes: parcel names, addresses, streets and saves keep their identity.
+// Safe to run again; each run replaces its own earlier result.
+public static class CityLookSetup
+{
+ const string Kit="Assets/Prototype/Art/CityLook",Out=Kit+"/Prepared",City="Assets/ComparisonPrepared";
+ static readonly string[] Commercial={"CommercialBrick","CommercialGlass","CommercialMansard","CommercialFlats","CommercialMarket","CommercialDeco","CommercialRow","CommercialFlatsSage","CommercialLoft","CommercialBank","CommercialOffice","CommercialBuff","CommercialTerrace","CommercialMansardRose","CommercialRowCool","CommercialHotel","CommercialHotelRose","CommercialStore","CommercialStoreGrey","CommercialShowroom","CommercialArcade","CommercialStoreSage","CommercialShowroomTeal","CommercialArcadeCream","CommercialArcadeBlue","CommercialOfficeLow","CommercialOfficeBrick"};
+ // Buildings look like what the game sells there. Only real apartment sites look residential.
+ static readonly string[] Shops={"CommercialStore","CommercialRow","CommercialShowroom","CommercialMarket","CommercialStoreSage","CommercialRowCool","CommercialShowroomTeal","CommercialStoreGrey","CommercialBank"},
+  Dining={"CommercialArcade","CommercialRow","CommercialArcadeCream","CommercialMarket","CommercialArcadeBlue","CommercialRowCool"},
+  Offices={"CommercialOfficeLow","CommercialGlass","CommercialOfficeBrick","CommercialBank"},
+  Hotels={"CommercialHotel","CommercialHotelRose"},
+  Flats={"CommercialFlats","CommercialMansard","CommercialBrick","CommercialFlatsSage","CommercialMansardRose","CommercialBuff"};
+ static readonly string[] Homes={"HomeCottage","HomeBungalow","HomeDormerGrey","HomeBrick","HomeCrossWhite","HomeCottageSage","HomeModern","HomeDormer","HomeBungalowBlue","HomeCross","HomeBrickBuff"};
+ static readonly string[] Trees={"TreeMaple","TreeLinden","TreeOak","TreeBirch","TreePine","TreePlane","TreeCherry","TreeSpruce","TreeMaple","TreeLinden","TreeOak","TreePlane"};
+ // tools/build-towers.py: the player's own hotels and apartments.
+ static readonly string[] Towers={"TowerApartmentsHeritage","TowerApartmentsModern","TowerApartmentsGarden","TowerHotelHeritage","TowerHotelModern","TowerHotelGarden"};
+ // tools/build-storefronts.py: the player's own restaurants, cafes and supermarkets.
+ static readonly string[] Storefronts={"StorefrontDiner","StorefrontCafe","StorefrontBistro","StorefrontModern","StorefrontMarket","StorefrontMarketHall"};
+ static readonly string[] Streets={"StreetSetA","StreetSetB","StreetSetC"};
+ static readonly Dictionary<string,Material> materials=new();
+
+ static Bounds BoundsOf(GameObject g){var rs=g.GetComponentsInChildren<Renderer>().Where(r=>r.enabled).ToArray();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);return b;}
+ internal static Material Surface(string name){
+  if(materials.TryGetValue(name,out var found)&&found)return found;
+  string path=Out+"/City-"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+  if(!m){m=new Material(Shader.Find("Business Simulator/Shared City"));AssetDatabase.CreateAsset(m,path);}
+  m.name="City-"+name;m.SetFloat("_Smoothness",name=="glass"?.86f:name=="leaf"?.04f:.16f);m.SetFloat("_Metallic",name=="glass"?.6f:0);m.SetFloat("_Glow",name=="lit"?1:0);
+  // Planting on buildings must not be mistaken for lawn by the terrain shader.
+  m.SetFloat("_Foliage",name=="leaf"?1:0);m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
+  if(name=="masonry"){var brick=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-masonry.mat");m.SetTexture("_BaseMap",brick.GetTexture("_BaseMap"));m.SetFloat("_TextureMix",.34f);}
+  EditorUtility.SetDirty(m);materials[name]=m;return m;
+ }
+ static GameObject Prepare(string name){
+  var source=AssetDatabase.LoadAssetAtPath<GameObject>(Kit+"/"+name+".glb");if(!source)throw new InvalidOperationException("Run tools/build-city-look.py first: "+name);
+  var root=new GameObject(name);var model=Object.Instantiate(source,root.transform);
+  foreach(var r in root.GetComponentsInChildren<MeshRenderer>()){
+   string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=key=="clear"?MallCampusSetup.ClearGlass():Surface(key);r.shadowCastingMode=key=="clear"?ShadowCastingMode.Off:ShadowCastingMode.On;
+  }
+  if(name.StartsWith("Tree")){
+   var group=root.AddComponent<LODGroup>();float[] heights={.17f,.05f,.004f};
+   group.SetLODs(Enumerable.Range(0,3).Select(n=>new LOD(heights[n],root.GetComponentsInChildren<Renderer>().Where(r=>r.name.Contains("LOD"+n)).ToArray())).ToArray());
+   if(group.GetLODs().Any(l=>l.renderers.Length==0))throw new InvalidOperationException("Tree detail level missing: "+name);
+   group.fadeMode=LODFadeMode.None;group.RecalculateBounds();
+  }
+  var prefab=PrefabUtility.SaveAsPrefabAsset(root,Out+"/"+name+".prefab");Object.DestroyImmediate(root);return prefab;
+ }
+ static void SaveMesh(Mesh mesh,string path){
+  var old=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+  if(old){EditorUtility.CopySerialized(mesh,old);old.UploadMeshData(false);EditorUtility.SetDirty(old);Object.DestroyImmediate(mesh);}else AssetDatabase.CreateAsset(mesh,path);
+ }
+ static void Combine(GameObject root,string key){
+  foreach(var group in root.GetComponentsInChildren<MeshFilter>().GroupBy(f=>f.GetComponent<MeshRenderer>().sharedMaterial).ToArray()){
+   var mesh=new Mesh{name=key+"-"+group.Key.name,indexFormat=IndexFormat.UInt32};
+   mesh.CombineMeshes(group.Select(f=>new CombineInstance{mesh=f.sharedMesh,transform=root.transform.worldToLocalMatrix*f.transform.localToWorldMatrix}).ToArray(),true,true);
+   mesh.colors32=mesh.colors32;mesh.RecalculateBounds();string path=Out+"/"+mesh.name+".asset";SaveMesh(mesh,path);
+   var batch=new GameObject("City look batch");batch.transform.SetParent(root.transform,false);batch.AddComponent<MeshFilter>().sharedMesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);batch.AddComponent<MeshRenderer>().sharedMaterial=group.Key;
+  }
+  foreach(var child in root.transform.Cast<Transform>().Where(t=>t.name!="City look batch").ToArray())Object.DestroyImmediate(child.gameObject);
+ }
+ static bool Ours(Transform t)=>t.name.StartsWith("Comparison ")||t.name.StartsWith("CITY package /")||t.name.StartsWith("City look /");
+
+ // One prefab holding every interior item: a child per item, a renderer per surface.
+ static Material InteriorMaterial(string key){
+  if(key=="clear")return MallCampusSetup.ClearGlass();
+  string path=Out+"/Interior-"+key+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+  if(!m){m=new Material(Shader.Find("Business Simulator/Interior Item"));AssetDatabase.CreateAsset(m,path);}
+  m.shader=Shader.Find("Business Simulator/Interior Item");m.SetFloat("_Tiled",key=="item"?0:1);m.SetFloat("_TextureMix",key=="timber"?.75f:0);
+  m.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(key=="item"?"Assets/Prototype/Art/Interiors/Labels.png":key=="timber"?"Assets/Prototype/Art/Textures/wood_floor_Diffuse.jpg":"Assets/Prototype/Art/Interiors/none.png"));
+  EditorUtility.SetDirty(m);return m;
+ }
+ static GameObject PrepareInteriorItems(){
+  const string art="Assets/Prototype/Art/Interiors";
+  var label=(TextureImporter)AssetImporter.GetAtPath(art+"/Labels.png");
+  if(label.maxTextureSize!=2048||label.anisoLevel!=4||label.wrapMode!=TextureWrapMode.Repeat){label.maxTextureSize=2048;label.anisoLevel=4;label.wrapMode=TextureWrapMode.Repeat;label.mipmapEnabled=true;label.SaveAndReimport();}
+  var source=AssetDatabase.LoadAssetAtPath<GameObject>(art+"/InteriorItems.glb");if(!source)throw new InvalidOperationException("Run tools/build-interior-items.py first.");
+  var model=Object.Instantiate(source);var root=new GameObject("InteriorItems");var groups=new Dictionary<string,Transform>();
+  foreach(var r in model.GetComponentsInChildren<MeshRenderer>()){
+   int cut=r.name.IndexOf('-');string key=r.name[..cut],name=r.name[(cut+1)..];
+   if(!groups.TryGetValue(name,out var item)){item=new GameObject(name).transform;item.SetParent(root.transform,false);groups[name]=item;}
+   if(Vector3.Distance(r.transform.position,Vector3.zero)>.001f||Quaternion.Angle(r.transform.rotation,Quaternion.identity)>.1f||Vector3.Distance(r.transform.lossyScale,Vector3.one)>.001f)throw new InvalidOperationException("Interior item is not at its origin: "+r.name);
+   var piece=new GameObject("Real "+key);piece.transform.SetParent(item,false);var mesh=r.GetComponent<MeshFilter>().sharedMesh;piece.AddComponent<MeshFilter>().sharedMesh=mesh;
+   var draw=piece.AddComponent<MeshRenderer>();draw.sharedMaterial=InteriorMaterial(key);draw.shadowCastingMode=key=="clear"||mesh.vertexCount>16000?ShadowCastingMode.Off:ShadowCastingMode.On;
+  }
+  Object.DestroyImmediate(model);
+  // Every item named in the game code must exist, so a room can never lose its furniture silently.
+  var code=string.Join("\n",Directory.GetFiles("Assets/Prototype/Scripts","*.cs").Select(File.ReadAllText));
+  var wanted=System.Text.RegularExpressions.Regex.Matches(code,"(?:Real\\(\\w+,|Put\\(|Wall\\(|Sides\\(|RealSize\\()\"([a-z_0-9]+)\"\\s*[,)]").Select(m=>m.Groups[1].Value).Concat(System.Text.RegularExpressions.Regex.Matches(code,"\"((?:dish|tech|product|plant|facing|bed)_[a-z_0-9]+)\"").Select(m=>m.Groups[1].Value)).Distinct().Where(n=>!n.EndsWith("_")).ToArray();
+  var missing=wanted.Where(n=>!groups.ContainsKey(n)).ToArray();if(missing.Length>0)throw new InvalidOperationException("Interior items missing: "+string.Join(", ",missing));
+  var prefab=PrefabUtility.SaveAsPrefabAsset(root,Out+"/InteriorItems.prefab");Object.DestroyImmediate(root);
+  Debug.Log($"INTERIOR_ITEMS {groups.Count} items, {wanted.Length} named in code");return prefab;
+ }
+ [MenuItem("Business Simulator Comparison/Apply city look")]
+ public static void ApplyFromMenu()=>Debug.Log(Apply());
+ public static string Apply(){
+  if(EditorApplication.isPlaying||!Application.dataPath.Replace('\\','/').EndsWith("/UnityComparison/Assets"))throw new InvalidOperationException("Use the stopped comparison editor.");
+  Directory.CreateDirectory(Out);AssetDatabase.Refresh();materials.Clear();
+  EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");
+  var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();var data=JsonUtility.FromJson<SharedCityData>(bridge.sharedCityData.text);
+  var shops=Commercial.Select(Prepare).ToArray();var homes=Homes.Select(Prepare).ToArray();var streets=Streets.Select(Prepare).ToArray();
+  var treeKinds=Trees.Distinct().ToDictionary(n=>n,Prepare);bridge.comparisonTrees=Trees.Select(n=>treeKinds[n]).ToArray();bridge.treePrefab=bridge.comparisonTrees[0];
+  bridge.towerLooks=Towers.Select(Prepare).ToArray();bridge.tradeSymbols=Prepare("TradeSymbols");
+  bridge.storefrontLooks=Storefronts.Select(Prepare).ToArray();
+  // The first plain shells are no longer drawn; dropping them keeps them out of the download.
+  bridge.restaurantExterior=bridge.marketExterior=null;bridge.restaurantExteriors=bridge.marketExteriors=Array.Empty<GameObject>();
+  foreach(var front in bridge.storefrontLooks)foreach(string part in front.name.Contains("Market")?new[]{"base","upper","roof"}:new[]{"base"})if(!front.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(front.name+" has no "+part);
+  foreach(var tower in bridge.towerLooks)foreach(string part in new[]{"base","a","b","c","roof"})if(!tower.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(tower.name+" has no "+part);
+  bridge.interiorItems=PrepareInteriorItems();
+  string path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
+  try{
+   var occupancy=city.GetComponent<CityOccupancy>();var prints=occupancy.buildings.ToList();int homeCount=0,shopCount=0;
+   for(int q=0;q<4;q++){
+    string name="CITY neighbourhood "+q;var old=city.transform.Find(name);if(old)Object.DestroyImmediate(old.gameObject);prints.RemoveAll(f=>f.owner==name);
+    var here=data.houses.Where(h=>(h.x<0?1:0)+(h.z<0?2:0)==q).ToArray();var group=new GameObject(name);group.transform.SetParent(city.transform,false);if(here.Length==0)continue;
+    foreach(var h in here){
+     int seed=Math.Abs((int)(h.x*7+h.z*13)+h.palette*11+h.style*3);var home=Object.Instantiate(homes[seed%homes.Length],group.transform);
+     var b=BoundsOf(home);float scale=Mathf.Min(Mathf.Min(h.width>0?h.width:6.2f,7)/b.size.x,7.6f/b.size.z);
+     // The kit faces -Z; house plots face +Z before their street angle is applied.
+     home.transform.localScale=Vector3.one*scale;home.transform.localPosition=new(h.x,h.y,h.z);home.transform.localRotation=Quaternion.Euler(0,h.angle+180,0);
+     prints.Add(new CityFootprint{owner=name,bounds=BoundsOf(home)});homeCount++;
+    }
+    Combine(group,"Homes"+q);
+   }
+   var kinds=File.ReadAllLines("../artifacts/city-look/commercial-kinds.txt").Select(l=>l.Trim().Split(' ')).ToDictionary(l=>l[0],l=>l[1]);var used=new Dictionary<string,int>();
+   foreach(var site in data.parcels){
+    var group=city.transform.Find("Parcel:"+site.id);if(!group||Math.Abs(site.x)<65&&Math.Abs(site.z)<65)continue;
+    if(!group.Cast<Transform>().Any(Ours))continue; // Vacant land stays vacant.
+    foreach(var child in group.Cast<Transform>().Where(Ours).ToArray())Object.DestroyImmediate(child.gameObject);
+    prints.RemoveAll(f=>f.owner==group.name);
+    int column=Mathf.RoundToInt(site.x/25),line=Mathf.RoundToInt(site.z/25);if(!kinds.TryGetValue(site.id,out string use))throw new InvalidOperationException("No use recorded for "+site.id+". Run tools/export-commercial-kinds.ts.");
+    // Low buildings around the town centre keep the player's own businesses in view.
+    if(site.x> -60&&site.x<115&&site.z> -60&&site.z<135)use="shop";
+    var list=use=="hotel"?Hotels:use=="apartments"?Flats:use=="office"?Offices:use is "restaurant" or "cafe"?Dining:Shops;string family=list==Hotels?"hotels":list==Flats?"apartments":list==Offices?"offices":list==Dining?"restaurants and cafes":"shops";used.TryGetValue(family,out int turnNumber);used[family]=turnNumber+1;int pick=Array.IndexOf(Commercial,list[turnNumber%list.Length]);
+    bool south=((column+line*2)%4+4)%4==0;var turn=Quaternion.Euler(0,south?0:180,0);
+    var shop=Object.Instantiate(shops[pick],group);shop.name="City look / "+shops[pick].name;var b=BoundsOf(shop);
+    shop.transform.localScale=Vector3.one*Mathf.Min(1,Mathf.Min(15.4f/b.size.x,15.2f/b.size.z));shop.transform.localRotation=turn;shop.transform.localPosition=new(site.x,.14f,site.z);
+    b=BoundsOf(shop);shop.transform.localPosition+=new Vector3(site.x-b.center.x,0,site.z-b.center.z);
+    prints.Add(new CityFootprint{owner=group.name,bounds=BoundsOf(shop)});
+    var street=Object.Instantiate(streets[shopCount%streets.Length],group);street.name="City look / street furniture";street.transform.localPosition=new(site.x,.12f,site.z);street.transform.localRotation=turn;shopCount++;
+   }
+   if(homeCount!=data.houses.Length||shopCount<60)throw new InvalidOperationException($"Unexpected city contents: {homeCount} homes, {shopCount} shops.");
+   Roads(city.transform);
+   occupancy.buildings=prints.ToArray();int removed=Walks(data,prints);
+   PrefabUtility.SaveAsPrefabAsset(city,path);File.WriteAllText(City+"/city.json",JsonUtility.ToJson(data));AssetDatabase.Refresh();
+   bridge.sharedCityPrefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);bridge.sharedCityData=AssetDatabase.LoadAssetAtPath<TextAsset>(City+"/city.json");
+   EditorUtility.SetDirty(bridge);EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());AssetDatabase.SaveAssets();
+   string report=$"CITY_LOOK_APPLIED {homeCount} homes, {shopCount} commercial buildings ({string.Join(", ",used.Select(u=>u.Value+" "+u.Key))}), {prints.Count} footprints, {data.pedestrians.Length} pavement walks ({removed} removed)";
+   File.WriteAllText("../artifacts/city-look/placement.txt",report);return report;
+  }finally{PrefabUtility.UnloadPrefabContents(city);}
+ }
+ static void Roads(Transform city){
+  var old=city.Find("City look road markings");if(old)Object.DestroyImmediate(old.gameObject);
+  using var reader=new BinaryReader(File.OpenRead("../artifacts/city-look/road-markings.bytes"));int count=reader.ReadInt32();
+  var p=new Vector3[count];var c=new Color[count];Vector3 V()=>new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+  for(int n=0;n<count;n++){p[n]=V();var k=V();c[n]=new(k.x,k.y,k.z,1);}
+  var mesh=new Mesh{name="Road markings",indexFormat=IndexFormat.UInt32,vertices=p,colors=c,normals=Enumerable.Repeat(Vector3.up,count).ToArray(),uv=new Vector2[count],triangles=Enumerable.Range(0,count).ToArray()};mesh.RecalculateBounds();
+  SaveMesh(mesh,Out+"/Road-markings.asset");
+  var marks=new GameObject("City look road markings");marks.transform.SetParent(city,false);marks.AddComponent<MeshFilter>().sharedMesh=AssetDatabase.LoadAssetAtPath<Mesh>(Out+"/Road-markings.asset");
+  var r=marks.AddComponent<MeshRenderer>();r.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-marks.mat");r.shadowCastingMode=ShadowCastingMode.Off;
+  var paving=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-paving.mat");paving.SetFloat("_PavingJoints",1);paving.SetColor("_BaseColor",new Color(.74f,.72f,.66f));paving.SetFloat("_TextureMix",.12f);EditorUtility.SetDirty(paving);
+ }
+ // Keep the longest clear stretch of every pavement walk, as the CITY package step does.
+ static int Walks(SharedCityData data,List<CityFootprint> prints){
+  int removed=0;var kept=new List<SharedWalk>();
+  foreach(var w in data.pedestrians??Array.Empty<SharedWalk>()){
+   Vector3 a=new(w.start.x,w.start.y,w.start.z),b=new(w.end.x,w.end.y,w.end.z);int steps=Mathf.CeilToInt(Vector3.Distance(a,b)/.2f),start=-1,from=0,to=-1;
+   for(int n=0;n<=steps;n++){
+    var at=Vector3.Lerp(a,b,n/(float)steps);bool safe=!prints.Any(f=>BusinessGameBridge.FootprintContains(f.bounds,at,.45f));if(safe&&start<0)start=n;
+    if((!safe||n==steps)&&start>=0){int end=safe?n:n-1;if(end-start>to-from){from=start;to=end;}start=-1;}
+   }
+   if(to-from<10){removed++;continue;}
+   Vector3 s=Vector3.Lerp(a,b,from/(float)steps),e=Vector3.Lerp(a,b,to/(float)steps);
+   if(prints.Any(f=>BusinessGameBridge.WalkIntersects(f.bounds,s,e,.32f))){removed++;continue;}
+   kept.Add(new SharedWalk{start=new SharedPlacement{x=s.x,y=s.y,z=s.z},end=new SharedPlacement{x=e.x,y=e.y,z=e.z}});
+  }
+  data.pedestrians=kept.ToArray();return removed;
+ }
+
+ // Batch entry points: Unity.exe -batchmode -executeMethod CityLookSetup.ApplyBatch
+ public static void ApplyBatch(){try{Debug.Log(Apply());Debug.Log(MallCampusSetup.Apply());Capture();EditorApplication.Exit(0);}catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}}
+ public static void ApplyAndBuildBatch(){
+  try{Debug.Log(Apply());Debug.Log(MallCampusSetup.Apply());Capture();UnityMigrationBuild.Build();EditorApplication.Exit(File.ReadAllText("../artifacts/unity-comparison/web-build-result.json").Contains("Succeeded")?0:1);}
+  catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+ }
+ // Still pictures of the baked city, for a quick look before a full browser build.
+ public static void Capture(){
+  EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();
+  var data=JsonUtility.FromJson<SharedCityData>(bridge.sharedCityData.text);var city=Object.Instantiate(bridge.sharedCityPrefab);
+  foreach(var name in new[]{"OuterLegacy","Airliner","FishingBoat","Yacht","Sailboat","PassengerTrain","FreightTrain"}){var t=city.transform.Find(name);if(t)t.gameObject.SetActive(false);}
+  foreach(var t in data.trees){var tree=Object.Instantiate(bridge.comparisonTrees[Math.Abs(t.seed)%bridge.comparisonTrees.Length],new Vector3(t.x,.16f,t.z),Quaternion.Euler(0,t.seed%360,0));tree.transform.localScale*=t.scale*BusinessGameBridge.TreeVariety(t.seed);}
+  Shader.SetGlobalFloat("_CityGrassDetail",1);
+  var camera=bridge.viewCamera;camera.aspect=16/9f;camera.fieldOfView=42;var target=new RenderTexture(1600,900,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){antiAliasing=4};
+  void Shot(string file,Vector3 from,Vector3 at){
+   camera.transform.position=from;camera.transform.LookAt(at);camera.targetTexture=target;camera.Render();RenderTexture.active=target;
+   var image=new Texture2D(1600,900,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1600,900),0,0);image.Apply();File.WriteAllBytes("../artifacts/city-look/unity-"+file+".png",image.EncodeToPNG());
+   camera.targetTexture=null;RenderTexture.active=null;Object.DestroyImmediate(image);
+  }
+  Shot("commercial",new(204,62,144),new(146,2,48));Shot("homes",new(-92,48,92),new(-142,2,20));Shot("street",new(162.5f,5,170),new(150,5,120));
+  // The mall name signs are added at runtime.
+  Shot("trees",new(-12.5f,9,-116),new(8,2,-150));Shot("flowers",new(-5.4f,1.7f,-56.9f),new(-4.4f,.75f,-59));Shot("mall",new(48,62,34),new(2,2,-58));Shot("mall-lot",new(-4,9,-14),new(20,4,-58));Shot("mall-rear",new(66,55,-150),new(0,2,-70));
+  Debug.Log("CITY_LOOK_CAPTURED");
+ }
+}

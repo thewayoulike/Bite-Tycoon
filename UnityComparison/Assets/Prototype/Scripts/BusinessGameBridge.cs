@@ -25,7 +25,7 @@ using UnityEngine.InputSystem;
 [Serializable] public class BusinessStock { public string id, category, name, form, color; public float quantity, capacity; public int floor; }
 [Serializable] public class BusinessCrew { public string role; public int count; }
 [Serializable] public class BusinessStaff { public string id, role, state; public float x, z; public BusinessPerson cast; }
-[Serializable] public class BusinessUnit { public int index; public string type, tenant; public bool occupied, dirty; public float condition, cleanliness; public BusinessPerson cast; }
+[Serializable] public class BusinessUnit { public int index, floor, slot; public string type, tenant; public bool occupied, dirty; public float condition, cleanliness; public BusinessPerson cast; }
 [Serializable] public class BusinessVisitor { public string id, state; public int unit, seed; public bool basket; public BusinessPerson cast; }
 
 // Unity is the renderer; the browser remains the sole authority for the existing simulation.
@@ -71,7 +71,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         if (amount == 0 || overviewRequested) return;
         var p=frame?.properties?.FirstOrDefault(p=>p.id==frame.focus);
         bool inside=p?.owned==true&&frame.detail!="exterior"&&frame.detail!="street";
-        float next=distance*Mathf.Exp(Mathf.Clamp(amount,-3,3)*.1f),limit=p!=null&&GalleriaSite(p)?98:p?.kind=="plaza"?58:48;
+        float next=distance*Mathf.Exp(Mathf.Clamp(amount,-3,3)*.1f),limit=p!=null&&GalleriaSite(p)?125:p?.kind=="plaza"?58:48;
         if(inside&&amount>0&&next>limit){
             distance=limit;overviewRequested=true;EmitJson("{\"type\":\"overview\"}");return;
         }
@@ -111,21 +111,28 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         {
             target = SiteCenter(p)+Vector3.up*(.7f+SelectedFloorHeight(p));
             bool outside = frame.detail == "exterior" || frame.detail == "street";
-            distance = outside ? (GalleriaSite(p)?87:p.kind=="plaza"?52:43) : GalleriaSite(p)?66:p.kind == "plaza" ? 39 : p.kind is "restaurant" or "cafe" ? 27 : 32;
-            pitch = outside ? (GalleriaSite(p)?38:p.kind=="plaza"?30:24) : 48; yaw = p.kind=="plaza"?155:outside ? -28 : -10;
+            distance = outside ? (GalleriaSite(p)?112:p.kind=="plaza"?52:43) : GalleriaSite(p)?97:p.kind == "plaza" ? 39 : p.kind is "restaurant" or "cafe" ? 27 : 32;
+            pitch = outside ? (GalleriaSite(p)?38:p.kind=="plaza"?30:24) : 48; yaw = GalleriaSite(p)?204:p.kind=="plaza"?155:outside ? -28 : -10;
             if (frame.detail == "person") { distance = 10; pitch = 9; target.y = 1.6f + SelectedFloorHeight(p); }
             if (outside) target.y = p.kind=="plaza"?Mathf.Max(p.floors,p.exteriorFloors)*MallFloorHeight*.4f:Mathf.Min(7, p.floors * 1.5f);
+            // Show the wing and car park beside the hall, not the hall alone.
+            if (outside && GalleriaSite(p)) target += new Vector3(13,-5,24);
+            else if (GalleriaSite(p)) target += new Vector3(13.5f,0,9.5f); // Hall and east wing together.
         }
         else
         {
             var located = frame.properties.FirstOrDefault(p => p.id == frame.selected);
-            if (located != null) { target = SiteCenter(located); distance = GalleriaSite(located)?96:65; pitch = 48; }
+            if (located != null) { target = SiteCenter(located); distance = GalleriaSite(located)?125:65; pitch = 48; }
             else
             {
                 var savedView=cityData.views?.FirstOrDefault(v=>v.id==frame.area)??new SharedView{target=new[]{0f,2f,0f},position=new[]{82f,64f,116f}};
                 target=new Vector3(savedView.target[0],savedView.target[1],savedView.target[2]);var offset=new Vector3(savedView.position[0],savedView.position[1],savedView.position[2])-target;
                 distance=offset.magnitude;pitch=Mathf.Asin(offset.y/distance)*Mathf.Rad2Deg;yaw=Mathf.Atan2(-offset.x,-offset.z)*Mathf.Rad2Deg;
-                if(frame.detail=="street"){distance=55;pitch=12;}
+                if(frame.detail=="street"){
+                    distance=55;pitch=12;
+                    // Dense blocks have no clear diagonal: look along the middle of the nearest avenue.
+                    if(frame.area is "town" or "commercial" or "industrial"){target.x=Mathf.Round((target.x-12.5f)/25)*25+12.5f;yaw=180;}
+                }
 
             }
         }
@@ -140,10 +147,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         bool renderExterior=!p.preserveExterior&&(!p.existing||StreetApplicable(p));
         if(!renderExterior) { /* Non-business sites retain their shared city model. */ }
         else if (p.kind is "restaurant" or "cafe" or "shop")
-        {
-            var model = Instantiate(ExteriorModel(p), architecture); model.name = "Exterior";
-            if(p.kind=="shop")RetailUpperStoreys(architecture,p,model.transform);
-        }
+            Storefront(architecture,p);
         else if (p.kind == "land")
         {
             Box(architecture, "Land parcel", new(0, .08f, 0), new(19, .13f, 19), ColorMat("8E9277"));
@@ -158,8 +162,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         }
         else if (p.kind == "park") Park(architecture);
         else if (p.kind == "plaza") MallExterior(architecture,p);
-        else Building(architecture, p.kind, Mathf.Max(p.floors,p.exteriorFloors));
-        if(renderExterior)ApplyBuildingDesign(architecture, p);
+        else Tower(architecture,p,Mathf.Clamp(Mathf.Max(p.floors,p.exteriorFloors),1,10),true);
         if(p.kind is not ("park" or "plaza"))FitArchitecture(architecture,root.transform.position);
         if(p.preserveExterior)architecture.localScale=new Vector3(.74f,1,.74f);
         architecture.gameObject.SetActive(renderExterior);
@@ -170,8 +173,9 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         {
             var hit = root.AddComponent<BoxCollider>(); hit.center = SiteOffset(p)+Vector3.up*(p.kind=="plaza"?Mathf.Max(p.floors,p.exteriorFloors)*MallFloorHeight/2:3); hit.size = p.kind=="plaza"?new(SiteExtent(p).x,Mathf.Max(p.floors,p.exteriorFloors)*MallFloorHeight,SiteExtent(p).z):new(21, 6, 21);
             var click = root.AddComponent<BusinessClickTarget>(); click.id = p.id; click.type = "select";
+            if(GalleriaSite(p)){float top=Mathf.Clamp(Mathf.Max(p.floors,p.exteriorFloors),1,5)*MallFloorHeight;var wing=root.AddComponent<BoxCollider>();wing.center=new(21.8f-p.x,top/2,-75.5f-p.z);wing.size=new(22,top,29);}
             if(p.kind=="plaza")return root; // Architectural mall nameboards replace the floating panel.
-            var sign = Group(root.transform, "Property sign"); sign.localPosition = new(0, p.kind is "hotel" or "apartments" ? p.floors * 2.9f + 5 : 10, 0);
+            var sign = Group(root.transform, "Property sign"); sign.localPosition = new(0, p.kind is "hotel" or "apartments" ? Mathf.Max(p.floors,p.exteriorFloors) * 2.9f + 11 : 10, 0);
             Box(sign, "Sign panel", Vector3.zero, new(13, 1.25f, .08f), ColorMat(p.owned ? "163F33" : p.offer == "lease" ? "41687E" : p.kind == "land" ? "52725B" : "795F37"));
             Label(sign, p.name.Length > 34 ? p.name.Substring(0, 31) + "…" : p.name, new(0, .16f, -.07f), .38f);
             Label(sign, p.owned ? "YOUR BUSINESS" : p.kind == "land" ? "LAND · BUILD" : p.offer == "lease" ? "EMPTY SHOP · LEASE" : "BUSINESS · BUY", new(0, -.32f, -.07f), .2f);
@@ -221,14 +225,15 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
                 TrimSampleTerrace(fitout,interior.transform,false,true);
             }
             else if (p.kind == "shop" && frame.floor == 0) Instantiate(marketInterior, interior.transform);
-            else { Box(interior.transform, "Interior floor", new(0, .35f, 0), MallPoint(p,new(p.kind == "plaza" ? 24 : 22, .22f, p.kind=="plaza"?28.8f:20)), paving); Box(interior.transform, "Rear wall", MallPoint(p,new(0, 2.1f, p.kind=="plaza"?14.4f:10)), MallPoint(p,new(p.kind == "plaza" ? 24 : 22, p.kind=="plaza"?3.5f:4.5f, .2f)), plaster); }
-            var fill = Group(interior.transform, "Interior fill light").gameObject.AddComponent<Light>(); fill.type = LightType.Point; fill.transform.localPosition = new Vector3(0, 6, 0); fill.range = 26; fill.intensity = 65; fill.color = new Color(1, .89f, .74f); fill.shadows = LightShadows.None;
+            else if(GalleriaSite(p)){} // GalleriaInterior lays its own floor inside the real walls.
+            else { Box(interior.transform, "Interior floor", new(0, p.kind is "hotel" or "apartments"&&frame.floor>0?.29f:.35f, 0), MallPoint(p,new(p.kind == "plaza" ? 24 : 22, .22f, p.kind=="plaza"?28.8f:20)), paving); Box(interior.transform, "Rear wall", MallPoint(p,new(0, 2.1f, p.kind=="plaza"?14.4f:10)), MallPoint(p,new(p.kind == "plaza" ? 24 : 22, p.kind=="plaza"?3.5f:4.5f, .2f)), plaster); }
+            var fill = Group(interior.transform, "Interior fill light").gameObject.AddComponent<Light>(); fill.type = LightType.Point; fill.transform.localPosition = new Vector3(0, 6, 0); fill.range = 26; fill.intensity = GalleriaSite(p) ? 0 : 46; fill.color = new Color(1, .89f, .74f); fill.shadows = LightShadows.None;
             foreach (var lamp in interior.GetComponentsInChildren<Light>()) if (lamp != fill) lamp.intensity = 22;
-            ApplyRestaurantPaint(interior.transform,p);
+            ApplyRestaurantPaint(interior.transform,p);MatchStorefrontWalls(interior.transform,p);
             if(p.kind=="shop"&&frame.floor==0)AddFoodDisplays(interior.transform);
             ComparisonFitout(interior.transform,p);
             // Only the static fit-out is combined; live people and movable tables are added afterwards.
-            StaticBatchingUtility.Combine(interior);
+            BatchFixed(interior);
             if (!frame.cutaway && p.kind is "restaurant" or "cafe") { Box(interior.transform, "Full room front glazing", new(0, 2, -8), new(17, 3.4f, .08f), glass); }
             Interaction(interior.transform, new(0, 1, 8.5f), new(3, 2, 1), "inventory");
         }
@@ -269,22 +274,46 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             if(frame.floor>0)UpdateElectronicsStock(interior.transform,available);
         }
     }
+    Renderer[] mallHall; bool mallOpen; float mallCutFloor;
     void UpdateCityVisibility()
     {
         bool inside=IsInteriorView();
         foreach(var item in properties)item.Value.SetActive(!inside||item.Key!=frame.focus);
-        if(sharedCity)sharedCity.gameObject.SetActive(true);
+        if(!sharedCity)return;
+        sharedCity.gameObject.SetActive(true);
+        // The Galleria's hall is part of the city model: it stays up and opens at the chosen floor.
+        var mall=inside?frame.properties.FirstOrDefault(p=>p.id==frame.focus&&GalleriaSite(p)):null;
+        mallHall??=new[]{"Mall hall","Mall wing"}.Select(n=>sharedCity.Find(n)).Where(t=>t).SelectMany(t=>t.GetComponentsInChildren<Renderer>()).ToArray();
+        if(mallOpen!=(mall!=null))foreach(var r in mallHall)r.shadowCastingMode=mall!=null||r.name.EndsWith("clear")?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On;
+        if(mallSigns)mallSigns.gameObject.SetActive(mall==null);
+        mallOpen=mall!=null;mallCutFloor=mallOpen?SelectedFloorHeight(mall)+.46f:0;
     }
+    // Goods stand where the aisle signs say: pantry and bakery, home, drinks and snacks, then the fridges.
+    static int ShelfZone(string category)=>category switch{"Chilled" or "Frozen" or "Meat & Fish"=>3,"Pantry" or "Bakery"=>0,"Drinks" or "Snacks"=>2,_=>1};
     void ShowShelfStock(Transform[] models,BusinessStock[] available)
     {
+        if(models.Length==0)return;
+        var spots=models.Select(m=>(model:m,at:PrepareFacing(m).basePosition)).ToArray();
+        if(models==freshProducts||models[0].name=="Fresh produce"){ShowShelfRun(models,available);return;}
+        float offset=spots.Max(s=>s.at.x)>12.5f?12:0;
+        int Zone(Vector3 at)=>at.z>7?3:Mathf.Clamp(Mathf.RoundToInt((at.x-offset+7.3f)/6.1f),0,2);
+        foreach(var zone in spots.GroupBy(s=>Zone(s.at))){
+            var goods=available.Where(i=>ShelfZone(i.category)==zone.Key).ToArray();
+            if(zone.Key==3&&goods.Length<3)goods=goods.Concat(available.Where(i=>i.category=="Drinks")).ToArray();
+            else if(goods.Length==0)goods=available.Where(i=>ShelfZone(i.category)!=3).ToArray();
+            ShowShelfRun(zone.Select(s=>s.model).ToArray(),goods);
+        }
+    }
+    void ShowShelfRun(Transform[] models,BusinessStock[] available)
+    {
         for(int i=0;i<models.Length;i++){
-            int index=available.Length==0?0:Math.Min(available.Length-1,i*available.Length/Math.Max(1,models.Length));
-            var item=available.Length>0?available[index]:null;
-            int start=available.Length==0?0:Mathf.CeilToInt(index*models.Length/(float)available.Length);
-            int end=available.Length==0?0:Mathf.CeilToInt((index+1)*models.Length/(float)available.Length);
-            int visible=item==null?0:Math.Min((int)Mathf.Ceil(item.quantity),Mathf.CeilToInt(Mathf.Clamp01(item.quantity/Mathf.Max(1,item.capacity))*(end-start)));
-            models[i].gameObject.SetActive(item!=null&&i-start<visible);
-            if(item!=null)ShelfItem(models[i],item);
+            if(available.Length==0){models[i].gameObject.SetActive(false);continue;}
+            int index=Math.Min(available.Length-1,i*available.Length/models.Length);var item=available[index];
+            int start=Mathf.CeilToInt(index*models.Length/(float)available.Length),end=Mathf.CeilToInt((index+1)*models.Length/(float)available.Length),count=Math.Max(1,end-start),n=i-start;
+            // Gaps appear along the whole shelf as stock runs down; it is bare only when the product has sold out.
+            int visible=item.quantity<=0?0:Mathf.CeilToInt(Mathf.Sqrt(Mathf.Clamp01(item.quantity/Mathf.Max(1,item.capacity)))*count);
+            models[i].gameObject.SetActive((n+1)*visible/count>n*visible/count);
+            ShelfItem(models[i],item);
         }
     }
     Vector3 RestaurantPoint(float x, float z) => new(x * .42f, .44f, 2 - z * .4f);
@@ -304,7 +333,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             table.transform.localPosition = point;
             ComparisonMeal(table,state,t);
             var dishes = table.transform.Find("Dirty dishes");
-            if (t.dirty && !dishes) { var debris = Group(table.transform, "Dirty dishes"); for (int i = 0; i < 4; i++) Sphere(debris, "Food scraps", new(-.3f + i * .2f, 1.3f, .1f), new(.1f, .025f, .12f), ColorMat("886239")); }
+            if (t.dirty && !dishes) { var debris = Group(table.transform, "Dirty dishes"); Real(debris,"product_plates",new(-.3f,1.31f,.05f),0,Even(1.1f));Real(debris,"wineglass",new(.05f,1.31f,-.2f),0,Even(1.2f));Real(debris,"dish_coffee",new(.35f,1.31f,.15f),40,Even(1.2f));Real(debris,"product_tea_towels",new(.1f,1.31f,.3f),25,Even(.6f)); }
             if (!t.dirty && dishes) Destroy(dishes.gameObject);
         }
         foreach (string id in tableModels.Keys.Where(id => !liveTables.Contains(id)).ToArray()) { Destroy(tableModels[id]); tableModels.Remove(id); }
@@ -346,6 +375,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
     void RemovePeople(HashSet<string> live, Dictionary<string,GameObject> models=null) { models??=people;foreach (string id in models.Keys.Where(id => !live.Contains(id)).ToArray()) { Destroy(models[id]); models.Remove(id); } }
     void Rooms(BusinessProperty p)
     {
+        if (GalleriaSite(p)) { GalleriaInterior(p); return; }
         if (p.kind == "plaza") { MallInterior(p); return; }
         if(frame.floor>p.floors){AmenitiesInterior(p);return;}
         var units = frame.units ?? Array.Empty<BusinessUnit>();
@@ -357,8 +387,8 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         var rooms = Group(interior.transform, "Rooms");
         if (frame.floor == 0 && p.kind != "plaza")
         {
-            PlaceFreeAsset(rooms,"conciergeDesk",new(0,.44f,5),7.2f,0);
-            Label(rooms, p.name, new(0, 3, 9.83f), .7f);
+            Real(rooms,"reception",new(0,.46f,4.9f),0,new(1.4f,1.05f,1.2f),null,"Reception desk");
+            Label(rooms, p.name, new(0, 3.5f, 9.55f), .6f);
             foreach (int side in new[] { -1, 1 }) { Sofa(rooms, new(side * 6, .4f, 2), 0); Box(rooms, "Lift doors", new(side * 7.5f, 1.9f, 9.8f), new(2, 2.9f, .1f), metal); }
             DecorateLobby(rooms, p); Interaction(rooms, new(0, 1.2f, 4), new(7, 2, 2), "run"); return;
         }
@@ -366,6 +396,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         if (p.kind != "plaza")
         {
             // Hallway runner & subtle rear cornice anchor upper cutaway floors cleanly.
+            Box(rooms, "Hallway stone floor", new(0, .44f, -7), new(21.9f, .04f, 5.9f), ColorMat("A39A8B"));
             Box(rooms, "Hallway carpet runner", new(0, .47f, -6.5f), new(21.2f, .025f, 2.5f), ColorMat(p.kind == "hotel" ? "355046" : "6E6254"));
             Box(rooms, "Hallway brass edge", new(0, .48f, -5.32f), new(21.2f, .016f, .09f), ColorMat("B89C68"));
             Box(rooms, "Hallway brass edge", new(0, .48f, -7.68f), new(21.2f, .016f, .09f), ColorMat("B89C68"));
@@ -383,8 +414,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             Box(room, "Cutaway cap", new(-width / 2, 3.02f, 0), new(.18f, .06f, 12.06f), ColorMat("F1EBE0"));
             if (n == perFloor - 1) Box(room, "Room end partition", new(width / 2, 1.5f, 0), new(.12f, 3, 12), plaster);
             Box(room, "Bathroom partition", new(width / 2 - 1.2f, 1.25f, 3.5f), new(2.3f, 2.5f, .1f), plaster);
-            Box(room, "Bathroom tile floor", new(width / 2 - 1.25f, .02f, 4.7f), new(2.2f, .035f, 2.3f), paving);
-            Box(room, "Vanity", new(width / 2 - .5f, .55f, 4.5f), new(.7f, 1.1f, 1.6f), plaster);
+            Box(room, "Bathroom tile floor", new(width / 2 - 1.25f, .02f, 4.7f), new(2.2f, .035f, 2.3f), ColorMat("A9B7B4"));
             if (p.kind == "plaza")
             {
                 Box(room, "Shop fascia plaque", new(0, 2.55f, -5.85f), new(width - .4f, .62f, .1f), ColorMat("243B34"));
@@ -402,6 +432,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
                     Box(room, "Door jamb", new(side * .75f, .52f, -5.95f), new(.09f, 1.04f, .16f), wood);
                 }
                 FurnishGuestRoom(room,p.kind,u.type,width,u.dirty);
+                if(p.kind=="hotel"&&u.occupied)Real(room,"suitcase",new(-width/2+.45f,0,3.35f),-70,null,new[]{"405B6A","B5734F","3F6F5A","8E6F7B"}[index%4],"Guest suitcase");
                 // Framed Forest & Gold status plaque replaces raw floating white text.
                 string status = u.dirty ? "CLEAN" : u.occupied ? "OCCUPIED" : "READY";
                 string badgeBg = u.dirty ? "7C4A22" : u.occupied ? "1B4336" : "2B4854";
@@ -414,52 +445,10 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         }
         UpdateRoomResidents(p);
     }
-    void Bed(Transform parent, Vector3 at, float width, bool dirty)
-    {
-        if(RoomBed(parent,at,width,dirty,"8EAEAD",false))return;
-        Box(parent, "Bed base", at + new Vector3(0, .25f, 0), new(width, .5f, 2.25f), wood);
-        Box(parent, "Mattress", at + new Vector3(0, .61f, 0), new(width + .06f, .25f, 2.2f), ColorMat(dirty ? "BCB29A" : "EEEDE4"));
-        Box(parent, "Duvet", at + new Vector3(0, .79f, -.25f), new(width + .1f, .15f, 1.6f), ColorMat(dirty ? "958970" : "8EAEAD"));
-        Box(parent, "Pillow", at + new Vector3(0, .82f, .78f), new(width * .75f, .16f, .43f), ColorMat("F6F0DF"));
-        Box(parent, "Headboard", at + new Vector3(0, .8f, 1.15f), new(width + .12f, 1.6f, .13f), wood);
-    }
-    void Sofa(Transform parent, Vector3 at, float rotation)
-    {
-        if(PlaceFreeAsset(parent,"loungeSofa",at,2.6f,rotation))return;
-        var root = Group(parent, "Lounge sofa"); root.localPosition = at; root.localRotation = Quaternion.Euler(0, rotation, 0);
-        Box(root, "Seat", new(0, .45f, 0), new(2.6f, .55f, 1), ColorMat("717F6D")); Box(root, "Back", new(0, .95f, .45f), new(2.6f, .8f, .17f), ColorMat("717F6D"));
-    }
-    void Building(Transform parent, string kind, int floors)
-    {
-        bool mall = kind == "plaza"; int count = Mathf.Clamp(floors + (mall ? 0 : 1), 1, 11); float height = count * 2.9f;
-        var wall=kind=="apartments"?brick:plaster;
-        foreach(int side in new[]{-1,1})Box(parent,"Side wall",new(side*9.9f,height/2+.4f,0),new(.2f,height,19),wall);
-        for (int level = 0; level < count; level++)
-        {
-            float baseY=.4f+level*2.9f;
-            Box(parent,"Floor slab",new(0,baseY,0),new(20,.16f,19),paving);
-            Box(parent, "Floor cornice", new(0, 3.22f + level * 2.9f, -.1f), new(20.4f, .16f, 19.4f), metal);
-            for (int bay = -3; bay <= 3; bay++) foreach (int side in new[] { -1, 1 })
-            {
-                float x=bay*2.75f,width=level==0||mall?2.6f:1.8f;
-                // Real openings: never put an opaque wall or frame behind the glass.
-                Box(parent,"Glazing",new(x,baseY+1.4f,side*9.5f),new(width,2.5f,.035f),glass);
-                foreach(int edge in new[]{-1,1})Box(parent,"Window jamb",new(x+edge*(width/2+.035f),baseY+1.4f,side*9.5f),new(.07f,2.6f,.13f),metal);
-                Box(parent,"Window header",new(x,baseY+2.72f,side*9.5f),new(2.75f,.22f,.2f),wall);
-                Box(parent,"Window sill",new(x,baseY+.12f,side*9.5f),new(2.75f,.16f,.2f),wall);
-                if(width<2.6f)Box(parent,"Masonry pier",new(x+1.375f,baseY+1.4f,side*9.5f),new(2.75f-width-.1f,2.5f,.2f),wall);
-            }
-            if(level>0)for(int bay=-2;bay<=2;bay++){
-                var room=Group(parent,"Furnished upper room");room.localPosition=new(bay*3.7f,baseY,0);
-                Box(room,"Privacy partition",new(1.8f,1.4f,0),new(.12f,2.7f,18.8f),wall);
-                if(kind=="plaza"){Box(room,"Upper shop display",new(0,.8f,-6),new(2.2f,1.4f,1.2f),wood);}
-                else{Bed(room,new(-.3f,0,-6.7f),1.3f,false);Box(room,"Room desk",new(.4f,.8f,-4),new(1.7f,.12f,.9f),wood);}
-            }
-        }
-        Box(parent, "Entrance canopy", new(0, 3.2f, -10.6f), new(9, .16f, 3), metal);
-        Box(parent, "Entrance glass", new(0, 1.8f, -9.75f), new(4, 2.6f, .06f), glass);
-        Box(parent, "Roof parapet", new(0, height + .5f, 0), new(20.5f, .35f, 19.5f), plaster);
-    }
+
+    // Seats face local -Z.
+    void Sofa(Transform parent, Vector3 at, float rotation) => Real(parent,"sofa",at,rotation,new(1.18f,1.05f,1.05f),"6F8A7C","Lounge sofa");
+
     void Park(Transform parent)
     {
         Box(parent, "Garden lawn", new(0, .05f, 0), new(20, .1f, 20), greenery); Box(parent, "Garden path", new(0, .15f, 0), new(3, .1f, 20), paving); Box(parent, "Garden path", new(0, .15f, 0), new(20, .1f, 3), paving);
@@ -550,6 +539,11 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         viewCamera.nearClipPlane = Mathf.Clamp(distance*.002f,.08f,1.2f);
         var position = target + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -distance); position.y = Mathf.Max(1.8f, position.y);
         viewCamera.transform.position = instant ? position : Vector3.Lerp(viewCamera.transform.position, position, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime)); viewCamera.transform.LookAt(target);
+        var look=viewCamera.transform.forward;var across=new Vector2(look.x,look.z).normalized;
+        Shader.SetGlobalVector("_MallCut",new Vector4(mallCutFloor,mallOpen?1:0,across.x,across.y));
+        // Neighbouring buildings open where they would hide the room the player is running.
+        var room=!mallOpen&&IsInteriorView()?frame.properties.FirstOrDefault(p=>p.id==frame.focus):null;
+        Shader.SetGlobalVector("_RoomView",room==null?Vector4.zero:new Vector4(room.x,room.z,SelectedFloorHeight(room)+.46f,12.5f));
     }
     void Emit(BusinessClickTarget target)
     {

@@ -1,7 +1,7 @@
 import type {EmpireState} from './empire';
 import {propertyById} from '../prototype/expansionModel';
 import {maxFloors,newLodgingUnit,roomsPerFloor} from './lodging';
-import {newPlazaUnit,PLAZA_FLOORS,SHOPS_PER_FLOOR} from './plaza';
+import {fillPlazaFloors,shopsPerFloor,PLAZA_FLOORS} from './plaza';
 import {ensureMallDepth} from './mallDepth';
 import {RETAIL_PRODUCTS,retailProductFloor} from './retail';
 import {coldProduct} from './supermarket';
@@ -37,7 +37,7 @@ export function unlockSandboxFeatures(empire:EmpireState):EmpireState{
    b={...b,lodging:{...b.lodging,openFloors:floors},venue:{...b.venue,units}};
   }
   if(b.plaza&&b.venue){
-   const units=[...b.venue.units];while(units.length<PLAZA_FLOORS*SHOPS_PER_FLOOR)units.push(newPlazaUnit(units.length));
+   const units=fillPlazaFloors(b.venue.units,PLAZA_FLOORS,shopsPerFloor(b));
    b={...ensureMallDepth({...b,plaza:{...b.plaza,openFloors:PLAZA_FLOORS},venue:{...b.venue,units}}),sandboxUnlockVersion:1};
   }
   businesses[id]=b;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {buildCityTraffic} from '../src/graphics/cityTraffic';
 import {buildOuterRoads} from '../src/graphics/cityRoadModel';
 import {CITY_AVENUES,CITY_CROSS_STREETS} from '../src/graphics/cityDistrictLayout';
+import mallCampus from '../tools/mall-campus.json' with {type:'json'};
 import {ModelParts} from '../src/graphics/modelParts';
 import {buildOuterCity,type OuterStreetModels} from '../src/graphics/outerCity';
 
@@ -44,7 +45,7 @@ test('whole moving cars stay on the rendered asphalt through bends, turns and lo
     for(const length of [-2.05,0,2.05])for(const width of [-.9,0,.9]){
      const x=a.x+(b.x-a.x)*blend+dx*length+dz*width,z=a.z+(b.z-a.z)*blend+dz*length-dx*width;
      assert.ok(onRoad(x,z),`Route ${r}, sample ${i}: car leaves asphalt at ${x.toFixed(2)}, ${z.toFixed(2)}`);
-     if(r>=routes.length+comparisonRoutes.length)assert.ok(!(x>9.25&&x<15.75&&z> -59.25&&z< -15.75),'Car enters the closed street through the mall');
+     if(r>=routes.length+comparisonRoutes.length)assert.ok(!mallCampus.cuts.some(([x0,z0,x1,z1])=>x>x0&&x<x1&&z>z0&&z<z1),'Car enters the closed mall campus');
     }
    }
   }

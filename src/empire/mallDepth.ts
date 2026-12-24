@@ -4,7 +4,7 @@ import {businessSupplies,businessWages,propertyById} from '../prototype/expansio
 import {consumeBusinessSupplies} from '../inventory/businessStockroom';
 import {stockDay} from '../inventory/stockroom';
 import {protectedObligations} from './cashProtection';
-import {MALL_FACILITIES,shopType,plazaFloorCost,plazaFloorMilestone,plazaUnitName,mallWeeklyUpkeep} from './plaza';
+import {MALL_FACILITIES,shopType,plazaFloorCost,plazaFloorMilestone,plazaUnitName,mallWeeklyUpkeep,unitFloor,shopsPerFloor,SHOPS_PER_FLOOR} from './plaza';
 import type {MallFacility} from './plaza';
 import type {WeeklyProfitLoss} from './weeklyFinance';
 export type MallTerm=8|16|24;
@@ -59,7 +59,7 @@ export function mallAccrueRent(b:Business,index:number,week:number,day:number,fi
  const late=!first&&tenant.health<55&&(week+index)%3===0,date=stockDay(week,day);
  const trade=b.tenantTrading?.[index]??{cash:1000,stock:40,sales:0,cogs:0,week,transactions:0,timer:0,turnoverPercent:tenant.turnoverPercent??0,chargedWeek:0};
  const paid=late?0:Math.min(amount,Math.max(0,trade.cash)),due=amount-paid;
- return {...b,cash:b.cash+paid,tenantTrading:{...b.tenantTrading,[index]:{...trade,cash:trade.cash-paid}},books:b.books?{...b.books,revenue:b.books.revenue+amount}:undefined,ledger:[...b.ledger,{week,day,label:`${plazaUnitName(index)} · rent $${paid} received${due?`, $${due} pending`:''}`,amount:paid}].slice(-60),venue:{...b.venue!,units:b.venue!.units.map((v,i)=>i===index?{...v,rentWeek:week}:v),week:{...b.venue!.week,revenue:b.venue!.week.revenue+amount},totalRevenue:b.venue!.totalRevenue+amount},plaza:{...b.plaza!,depth:{...d,rentCollected:d.rentCollected+paid,receivables:due?[...d.receivables,{id:`${index}-${week}`,unit:index,tenant:u.tenantName??plazaUnitName(index),amount:due,dueDay:date,retryDay:date+1,health:tenant.health}]:d.receivables}}};
+ return {...b,cash:b.cash+paid,tenantTrading:{...b.tenantTrading,[index]:{...trade,cash:trade.cash-paid}},books:b.books?{...b.books,revenue:b.books.revenue+amount}:undefined,ledger:[...b.ledger,{week,day,label:`${plazaUnitName(index,u)} · rent $${paid} received${due?`, $${due} pending`:''}`,amount:paid}].slice(-60),venue:{...b.venue!,units:b.venue!.units.map((v,i)=>i===index?{...v,rentWeek:week}:v),week:{...b.venue!.week,revenue:b.venue!.week.revenue+amount},totalRevenue:b.venue!.totalRevenue+amount},plaza:{...b.plaza!,depth:{...d,rentCollected:d.rentCollected+paid,receivables:due?[...d.receivables,{id:`${index}-${week}`,unit:index,tenant:u.tenantName??plazaUnitName(index,u),amount:due,dueDay:date,retryDay:date+1,health:tenant.health}]:d.receivables}}};
 }
 export function payMallUpkeep(b:Business,week:number,day:number,accrue=false):Business{
  const d=b.plaza!.depth!,expense=accrue?mallWeeklyUpkeep(b):0,due=d.serviceDue+expense,paid=Math.min(Math.max(0,b.cash),due);if(!due)return b;
@@ -104,13 +104,13 @@ export function advanceMallDepth(p:Property,b:Business,dt:number,week:number,day
  if(!b.plaza?.depth)return b;let next=b;const date=stockDay(week,day);
  if(b.plaza.depth.lastDay!==date)next=retryMallCollections(next,week,day);
  let d=next.plaza!.depth!;const occupied=next.venue!.units.filter(u=>u.occupied),mix=new Set(occupied.map(u=>u.shopType)).size;
- const zones=d.zones.map((z,f)=>{const traffic=next.venue!.units.slice(f*4,f*4+4).filter(u=>u.occupied).length;return {cleanliness:Math.max(0,z.cleanliness-dt*(.028+traffic*.008)),condition:Math.max(0,z.condition-calendarDelta*.012),safety:Math.max(0,z.safety-calendarDelta*.008)};});
+ const zones=d.zones.map((z,f)=>{const traffic=next.venue!.units.filter((u,i)=>u.occupied&&unitFloor(u,i)===f).length*SHOPS_PER_FLOOR/shopsPerFloor(next);return {cleanliness:Math.max(0,z.cleanliness-dt*(.028+traffic*.008)),condition:Math.max(0,z.condition-calendarDelta*.012),safety:Math.max(0,z.safety-calendarDelta*.008)};});
  const concierge=Math.min(4,(next.hires?.concierge??0)*2);
  const quality=zones.reduce((n,z)=>n+(z.cleanliness+z.condition)/2,0)/zones.length,security=Array.from({length:next.plaza!.openFloors},(_,f)=>mallRoleCoverage(next,'security',f)>0?1:0).reduce((n,v)=>n+v,0)/next.plaza!.openFloors;
  const amenities=MALL_FACILITIES.reduce((n,f)=>n+mallFacilityCoverage(next,f.id)*2,0),target=Math.min(100,quality*.7+10+concierge+security*8+Math.min(8,mix*2)+amenities);
  const satisfaction=d.satisfaction+(target-d.satisfaction)*Math.min(1,dt/100),clock=next.venue!.clock,hour=(8+clock/180*7*24)%24;
- const footfall=d.floorFootfall.map((n,f)=>{const floorUnits=next.venue!.units.slice(f*4,f*4+4).filter(u=>u.occupied),shops=floorUnits.length,floorMixBonus=new Set(floorUnits.map(u=>u.shopType)).size>=3?1.12:1,appeal=1+MALL_FACILITIES.filter(v=>v.floor===f).reduce((v,a)=>v+a.appeal*mallFacilityCoverage(next,a.id),0),evening=f===3&&hour>=18&&hour<24?1.4:hour<7?.15:1;return n+shops*dt*.3*appeal*floorMixBonus*demand*evening;});
- const tenants={...d.tenants};for(const [key,t]of Object.entries(tenants)){const unitIdx=Number(key),u=next.venue!.units[unitIdx];if(!u?.occupied)continue;const floor=Math.floor(unitIdx/4),anchor=MALL_FACILITIES.find(v=>v.floor===floor),anchorBonus=anchor?8*mallFacilityCoverage(next,anchor.id):0,rate=u.rent??shopType(u.shopType).rent,healthTarget=Math.max(5,Math.min(100,satisfaction+anchorBonus+(demand-1)*10+Math.min(10,mix*2)-Math.max(0,rate/shopType(u.shopType).rent-1)*60));tenants[unitIdx]={...t,health:t.health+(healthTarget-t.health)*Math.min(1,calendarDelta/180)};}
+ const footfall=d.floorFootfall.map((n,f)=>{const floorUnits=next.venue!.units.filter((u,i)=>u.occupied&&unitFloor(u,i)===f),shops=floorUnits.length,floorMixBonus=new Set(floorUnits.map(u=>u.shopType)).size>=3?1.12:1,appeal=1+MALL_FACILITIES.filter(v=>v.floor===f).reduce((v,a)=>v+a.appeal*mallFacilityCoverage(next,a.id),0),evening=f===3&&hour>=18&&hour<24?1.4:hour<7?.15:1;return n+shops*dt*.3*appeal*floorMixBonus*demand*evening;});
+ const tenants={...d.tenants};for(const [key,t]of Object.entries(tenants)){const unitIdx=Number(key),u=next.venue!.units[unitIdx];if(!u?.occupied)continue;const floor=unitFloor(u,unitIdx),anchor=MALL_FACILITIES.find(v=>v.floor===floor),anchorBonus=anchor?8*mallFacilityCoverage(next,anchor.id):0,rate=u.rent??shopType(u.shopType).rent,healthTarget=Math.max(5,Math.min(100,satisfaction+anchorBonus+(demand-1)*10+Math.min(10,mix*2)-Math.max(0,rate/shopType(u.shopType).rent-1)*60));tenants[unitIdx]={...t,health:t.health+(healthTarget-t.health)*Math.min(1,calendarDelta/180)};}
  next={...next,plaza:{...next.plaza!,depth:{...d,zones,tenants,satisfaction,lastDay:date,elapsed:d.elapsed+calendarDelta,occupiedSeconds:d.occupiedSeconds+occupied.length*calendarDelta,availableSeconds:d.availableSeconds+next.venue!.units.length*calendarDelta,floorFootfall:footfall,workTimer:d.workTimer+dt}}};
  if(next.plaza!.depth!.workTimer>=12){
   const floors=Array.from({length:next.plaza!.openFloors},(_,i)=>i).sort((a,c)=>next.plaza!.depth!.zones[a].cleanliness-next.plaza!.depth!.zones[c].cleanliness);

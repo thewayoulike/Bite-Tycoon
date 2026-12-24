@@ -10,7 +10,7 @@ import {ModelParts} from '../graphics/modelParts';
 import {getSignTexture,getSurfaceMaterial} from '../graphics/surfaceMaterials';
 import {interiorMaterial} from '../graphics/interiorMaterials';
 import {architecturalUV} from '../graphics/restaurantFinish';
-import {shopType,plazaUnitName,MALL_FLOORS,MALL_FACILITIES,MALL_FLOOR_HEIGHT,PLAZA_FLOORS,type MallFacility} from '../empire/plaza';
+import {shopType,plazaUnitName,unitFloor,unitSlot,MALL_FLOORS,MALL_FACILITIES,MALL_FLOOR_HEIGHT,PLAZA_FLOORS,type MallFacility} from '../empire/plaza';
 import {RealCharacter3D} from './RealCharacter3D';
 import {CHILDREN} from '../people-preview/cast';
 import {SnowSurfaceMaterial} from './SnowSurfaceMaterial';
@@ -124,16 +124,16 @@ function MallFinishes({floor,types,isNight}:{floor:number;types:string[];isNight
  </group>;
 }
 export function ShoppingPlaza3D({b,floor,gameSpeed,interactive,onInteract,isNight}:{b:Business;floor:number;gameSpeed:number;interactive:boolean;onInteract?:(a:VenueInteraction,id?:number)=>void;isNight:boolean}){
- const [labels,setLabels]=useState(false),units=(b.venue?.units??[]).slice(floor*4,floor*4+4),types=units.map(u=>u.shopType??'barber').join(','),facilities=b.plaza?.facilities??[],facilityKey=facilities.join(','),model=useMemo(()=>plazaInteriorGeometry(types.split(','),floor,facilityKey.split(',') as MallFacility[]),[types,floor,facilityKey]);
+ const [labels,setLabels]=useState(false),floorUnits=(b.venue?.units??[]).map((u,index)=>({u,index})).filter(({u,index})=>unitFloor(u,index)===floor&&unitSlot(u,index)<4),units=floorUnits.map(v=>v.u),types=units.map(u=>u.shopType??'barber').join(','),facilities=b.plaza?.facilities??[],facilityKey=facilities.join(','),model=useMemo(()=>plazaInteriorGeometry(types.split(','),floor,facilityKey.split(',') as MallFacility[]),[types,floor,facilityKey]);
  const active=(!isNight||floor===3)&&!!b.venue?.running,amenity=MALL_FACILITIES.find(f=>f.floor===floor),hasAmenity=!!amenity&&facilities.includes(amenity.id),staffedAmenity=!!amenity&&mallFacilityCoverage(b,amenity.id)>0,routes=useMemo(()=>[0,1,2,3].map(plazaShopRoute),[]);
  useEffect(()=>()=>model.dispose(),[model]);
  return <><mesh geometry={model} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.68}/></mesh><MallFinishes floor={floor} types={types.split(',')} isNight={isNight}/><MallGlass floor={floor}/>
   <Sign text={`${floor===0?'G':floor}  |  ${MALL_FLOORS[floor].name}`} position={[0,3.65,-15.5]} width={10} height={.65}/><Sign text="Toilets / baby care" position={[8.5,3,-15.5]} width={4.3}/><Sign text="Service / staff" position={[-8.5,3,-15.5]} width={4.3}/>
-  {units.map((u,slot)=>{const[x,z]=plazaShopPosition(slot),type=shopType(u.shopType),index=floor*4+slot,food=['cafe','restaurant','dessert','bakery'].includes(type.id);return <group key={index}>
+  {units.map((u,slot)=>{const[x,z]=plazaShopPosition(slot),type=shopType(u.shopType),index=floorUnits[slot].index,food=['cafe','restaurant','dessert','bakery'].includes(type.id);return <group key={index}>
    <Sign text={type.name} position={[x,3.35,z-4.35]} width={6.6} color={type.color} height={.6}/>
    {u.occupied&&<><RealCharacter3D role={food?'chef':'cashier'} seed={70+index} position={[x,0,z+3.9]} gameSpeed={gameSpeed} isWorking={active}/>{active&&<><MovingShopper route={routes[slot]} seed={41+index*13} speed={gameSpeed}/>{food&&<SeatedShopper seed={122+index} position={[x+Math.sign(x)*.5+.95,0,z-2.35]} gameSpeed={gameSpeed}/>}</>}</>}
    {interactive&&<mesh position={[x,1.5,z]} onClick={e=>{e.stopPropagation();onInteract?.('prices',index);}}><boxGeometry args={[7,3,8.7]}/><meshBasicMaterial transparent opacity={0} depthWrite={false}/></mesh>}
-   {interactive&&labels&&<Html position={[x,2,z]} center zIndexRange={[6,0]}><button className="venue-hotspot" aria-label={`Manage ${plazaUnitName(index)} · ${type.name}`} onClick={e=>{e.stopPropagation();onInteract?.('prices',index);}}><strong>{plazaUnitName(index)} · {u.ownerCompany?'Enter your business':u.occupied?'Leased':'To let'}</strong><small>{type.name} · ${u.occupied?u.rent:u.rate}/week</small></button></Html>}
+   {interactive&&labels&&<Html position={[x,2,z]} center zIndexRange={[6,0]}><button className="venue-hotspot" aria-label={`Manage ${plazaUnitName(index,u)} · ${type.name}`} onClick={e=>{e.stopPropagation();onInteract?.('prices',index);}}><strong>{plazaUnitName(index,u)} · {u.ownerCompany?'Enter your business':u.occupied?'Leased':'To let'}</strong><small>{type.name} · ${u.occupied?u.rent:u.rate}/week</small></button></Html>}
   </group>;})}
   {floor===0&&<><RealCharacter3D role="manager" seed={92} position={[7,0,15]} gameSpeed={gameSpeed}/><Sign text="Concierge / leasing" position={[7,2.8,14.3]} width={4.6}/></>}
   {mallRoleCoverage(b,'care',floor)>0&&<MovingShopper role="cleaner" route={patrolRoute} seed={39+floor} speed={active?gameSpeed:0}/>}

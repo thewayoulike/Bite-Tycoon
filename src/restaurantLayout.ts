@@ -18,7 +18,15 @@ export function layoutProblem(tables:Pick<Table,'id'|'x'|'y'>[]):string|null{
 }
 
 export function normalizeTableLayout(state:GameState):GameState{
- if(state.tableLayoutVersion===1&&!layoutProblem(state.tables))return state;
+ if(state.tableLayoutVersion===1){
+  if(!layoutProblem(state.tables))return state;
+  // Tables used to be allowed half a unit nearer the walls. Nudge those in; keep the player's layout.
+  const nudged=state.tables.map(t=>{
+   const x=mapPos(t.x),z=mapPos(t.y);
+   return {...t,x:Math.abs(x)>15&&Math.abs(x)<=15.5?storedPos(Math.sign(x)*15):t.x,y:z>18&&z<=18.5?storedPos(18):t.y};
+  });
+  if(!layoutProblem(nudged))return {...state,tables:nudged};
+ }
  return {...state,tableLayoutVersion:1,tables:state.tables.map((t,i)=>({...t,...TABLE_POSITIONS[i]})),
   waiterEntities:state.waiterEntities.map(w=>({...w,x:0,y:-7,walkRoute:[],walkDestination:'',walkStep:1})),
   cleanerEntities:state.cleanerEntities.map((c,i)=>({...c,x:-18+i*1.1,y:-7,walkRoute:[],walkDestination:'',walkStep:1}))};
@@ -104,7 +112,7 @@ function nearestWalkable(point:Point,tables:Table[],ignoreId?:string):Point{
 
 const NEIGHBORS:[number,number,number][]=[
  [.5,0,.5],[-.5,0,.5],[0,.5,.5],[0,-.5,.5],
- [.5,.5,Math.SQRT1_2*.5],[-.5,.5,Math.SQRT1_2*.5],[.5,-.5,Math.SQRT1_2*.5],[-.5,-.5,Math.SQRT1_2*.5]
+ [.5,.5,Math.SQRT1_2],[-.5,.5,Math.SQRT1_2],[.5,-.5,Math.SQRT1_2],[-.5,-.5,Math.SQRT1_2]
 ];
 
 /** 8-way binary-heap A* with corner-cut blocking & string-pull smoothing; called once per destination. */

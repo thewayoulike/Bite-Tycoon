@@ -1,3 +1,4 @@
+import {unitFloor,unitSlot} from '../empire/plaza';
 import {defaultInterior} from '../empire/interiorStyles';
 import type {GameState} from '../hooks/useGameLoop';
 import {PROPERTIES,PUBLIC_GARDEN,propertyById,type ExpansionState} from '../prototype/expansionModel';
@@ -75,7 +76,7 @@ function unityContents(input:UnityWorldInput,focus:string|null,view:UnityView){
     .flatMap(id=>{const recipe=restaurant.recipes.find(r=>r.id===id);return recipe?[dishVisual(recipe)]:[];})}))??[],
   customers:restaurant?.customers.map(c=>({id:c.id,table:c.tableId,state:c.state,party:c.partySize,patience:c.patience,cast:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const member=CAST_BY_ID.get(diningCastId(characterSeed(c.id),seat,c.partySize))!;return {id:member.id,height:member.heightMetres};}),routes:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const table=restaurant.tables.find(t=>t.id===c.tableId);return {points:table?customerSeatPath(table,seat,restaurant.tables):[]};})}))??[],
   staff:[...(restaurant?.waiterEntities.map(w=>({id:w.id,role:'waiter',state:w.state,x:w.x,z:w.y,cast:cast('waiter',w.id)}))??[]),...(restaurant?.cleanerEntities.map(w=>({id:w.id,role:'cleaner',state:w.state,x:w.x,z:w.y,cast:cast('cleaner',w.id)}))??[]),...(restaurant?.chefEntities.map((w,index)=>({id:w.id,role:'chef',state:w.state,x:-5+index*4,z:-12.5,cast:cast('chef',w.id)}))??[])],
-  units:business?.venue?.units.map((u,index)=>({index,type:u.type??u.shopType??'',occupied:u.occupied,dirty:u.dirty,condition:u.condition??100,cleanliness:u.cleanliness??100,tenant:u.tenantName??'',cast:cast('customer',u.seed)}))??[],
+  units:business?.venue?.units.map((u,index)=>({index,floor:business.plaza?unitFloor(u,index):0,slot:business.plaza?unitSlot(u,index):0,type:u.type??u.shopType??'',occupied:u.occupied,dirty:u.dirty,condition:u.condition??100,cleanliness:u.cleanliness??100,tenant:u.tenantName??'',cast:cast('customer',u.seed)}))??[],
   visitors:business?.venue?.visitors.filter(v=>!business.retail||retailProductFloor(v.productId??'')===view.floor).map(v=>({id:String(v.id),state:v.state,unit:v.unit??-1,seed:v.seed,basket:!!v.basket,cast:cast('customer',v.seed)}))??[],
   crew:crew?['service','care','cleaner','maintenance','receiving','electronics','handling'].map(role=>({role,count:Math.ceil(crewPower(crew,role,time.hours,0,view.floor))})):[],
   stock:business?.retail?business.retail.shelves.map(id=>({id,category:retailProduct(id)?.category??'',...retailVisual(retailProduct(id)!),quantity:shelfQuantity(business,id),capacity:shelfCapacity(business,id),floor:retailProductFloor(id)})):[],

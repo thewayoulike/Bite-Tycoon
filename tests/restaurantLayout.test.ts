@@ -14,15 +14,26 @@ test('all 12 table-and-chair sets fit with a clear central aisle; old saves migr
 });
 test('layout editing rejects overlaps, blocked entrances and live service; valid positions survive saves',()=>{
  const s=normalizeTableLayout({...structuredClone(INITIAL_STATE),tables:full()});
- const changed=s.tables.map((t,i)=>i===0?{...t,x:storedPos(-15.5)}:t);
+ const changed=s.tables.map((t,i)=>i===0?{...t,x:storedPos(-14.5)}:t);
  const saved=applyTableLayout(s,changed);
- assert.equal(mapPos(saved.tables[0].x),-15.5);
+ assert.equal(mapPos(saved.tables[0].x),-14.5);
  assert.deepEqual(normalizeTableLayout(JSON.parse(JSON.stringify(saved))).tables,changed);
  assert.equal(applyTableLayout(s,changed.map((t,i)=>i===0?{...t,x:50}:t)),s);
  assert.equal(applyTableLayout(s,changed.map((t,i)=>i===0?{...t,x:changed[1].x,y:changed[1].y}:t)),s);
+ assert.equal(applyTableLayout(s,changed.map((t,i)=>i===0?{...t,x:storedPos(-15.5)}:t)),s,'Too close to the wall');
  const live={...s,phase:'service' as const};assert.equal(applyTableLayout(live,changed),live);
  const missing=changed.slice(1);const position=nextTablePosition(missing)!;
  assert.ok(position);assert.equal(layoutProblem([...missing,{id:'new',...position}]),null);
+});
+test('a saved layout from the wider wall limits is nudged in, not reset',()=>{
+ const s=normalizeTableLayout({...structuredClone(INITIAL_STATE),tables:full()});
+ const old={...s,tables:s.tables.slice(0,2).map((t,i)=>i===0?{...t,x:storedPos(-15.5),y:storedPos(18.5)}:{...t,x:storedPos(6.5),y:storedPos(3)})};
+ assert.ok(layoutProblem(old.tables));
+ const next=normalizeTableLayout(old);
+ assert.equal(layoutProblem(next.tables),null);
+ assert.equal(mapPos(next.tables[0].x),-15);assert.equal(mapPos(next.tables[0].y),18);
+ assert.deepEqual(next.tables[1],old.tables[1],'Other tables stay where the player put them');
+ assert.equal(normalizeTableLayout(next),next);
 });
 test('guests and staff reach every table in a full restaurant without crossing other chairs',()=>{
  const tables=full();
@@ -52,7 +63,7 @@ test('new cleaners spawn clear of furniture and can reach every table',()=>{
 
 test('every guest approaches their own chair without crossing any tabletop or other chair, including on departure',()=>{
  const movedEntranceTables=[[-15,18],[-15,-2.5],[15,-2.5],[15,18]].map(([x,z],i)=>({...full()[i],x:storedPos(x),y:storedPos(z)}));
- for(const tables of [full(),full().map((t,i)=>i===0?{...t,x:storedPos(-15.5)}:t),movedEntranceTables])for(const table of tables)for(let seat=0;seat<4;seat++){
+ for(const tables of [full(),full().map((t,i)=>i===0?{...t,x:storedPos(-14.5)}:t),movedEntranceTables])for(const table of tables)for(let seat=0;seat<4;seat++){
   const route=customerSeatPath(table,seat,tables);
   assert.ok(route.length>2,table.id+' chair '+seat+' reachable');
   assert.deepEqual(route.at(-1),seatPoint(table,seat));

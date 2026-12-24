@@ -152,28 +152,20 @@ MonoBehaviour:
   hazeShader: {fileID: 4800000, guid: 7807a8bd76c742e409aa48fa5a6ab1df, type: 3}
   seaNormals: {fileID: 2800000, guid: f5615c57796c9334b8d6a945ed3c85c1, type: 3}
   viewCamera: {fileID: 1672632993}
-  restaurantExterior: {fileID: 1021609255438063011, guid: 293aa8e956720574c87f93ad956d040d, type: 3}
+  restaurantExterior: {fileID: 0}
   restaurantInterior: {fileID: 6789788916940355437, guid: 320d7bda6b42eb04f99a7adce036e68c, type: 3}
-  marketExterior: {fileID: 4685880651446455324, guid: 99d41c074c1c8de4abe29cb7f4701af1, type: 3}
+  marketExterior: {fileID: 0}
   marketInterior: {fileID: 1999352251547861262, guid: 1866e14a01636474ebc0a2999cd24175, type: 3}
   tablePrefab: {fileID: 9141717000944314706, guid: a386db01f340e21429f9f0166f152e7a, type: 3}
   housePrefab: {fileID: 8778302074717764596, guid: 29738f11db9579c45a87254b5e21f8cc, type: 3}
-  restaurantExteriors:
-  - {fileID: 6154181839075345722, guid: 1e8a8c0c838ac894eb9744e2f21bfd6b, type: 3}
-  - {fileID: 8291791204169426177, guid: 164b476cfc1956c4a80aac4b4ec4c725, type: 3}
-  - {fileID: 917329810576540378, guid: 9018c796d4db69c45bfcc61b476cf6f8, type: 3}
-  - {fileID: 2271428014681379015, guid: a15b974a58fe52b45af072547cf85a71, type: 3}
-  marketExteriors:
-  - {fileID: 1904887595224002820, guid: 26c81a3e693a6844182f4d49a0a29280, type: 3}
-  - {fileID: 829258749965471329, guid: a6bca9822a0b83749a7c16a404cc7875, type: 3}
-  - {fileID: 5699434302282284462, guid: 607842742a816db4ca379fafe4225246, type: 3}
-  - {fileID: 9038587891733604949, guid: f216bb233e7ab5345bebbd78154362a2, type: 3}
+  restaurantExteriors: []
+  marketExteriors: []
   peoplePrefabs:
   - {fileID: 9045764951040722226, guid: 2bd7dde9fc2d7de4bbca6c4f592ba42d, type: 3}
   - {fileID: 3816754267405932057, guid: 0bfd6560950d4fa4db4fbc5d4f419740, type: 3}
   - {fileID: 5877282318574012746, guid: ba91626ed1b7a494abaf2f166120ed02, type: 3}
   - {fileID: 4673034224810612583, guid: 6bd40094742bf2545af53d941ff0f4c0, type: 3}
-  treePrefab: {fileID: 6075713061118813252, guid: 33497363900f3ba49881d1564fcb4ac9, type: 3}
+  treePrefab: {fileID: 2750903758641383746, guid: cb888c367342dfc4f849ee64e977a3ea, type: 3}
   vehiclePrefabs:
   - {fileID: 6911159399971635480, guid: 09883fc0d1ec894438eea80659c688ca, type: 3}
   - {fileID: 6206531944663090055, guid: c9c2d0aa4d263d74b99e303116a70735, type: 3}
@@ -199,8 +191,16 @@ MonoBehaviour:
   - {fileID: 5014806331251779227, guid: de861fbd9afb397419b2fcac1012cfbc, type: 3}
   - {fileID: 4804944230620276824, guid: 05c9463dbe20284428468c4e6b2df61c, type: 3}
   - {fileID: 6048485145239522324, guid: 3b9f7d749b2f78442b3ea703bc97bc25, type: 3}
+  interiorItems: {fileID: 1116952432498452751, guid: e2875ec5db9c21f44944c08acaa74c5d, type: 3}
   sharedCityPrefab: {fileID: 379076908310394391, guid: f05adfabc7b0c4c47bc316b46071c8ee, type: 3}
   sharedCityData: {fileID: 4900000, guid: 1312bac13891f5a49aa53b6e94f1bf5c, type: 3}
+  storefrontLooks:
+  - {fileID: 310078305536239102, guid: 2af95a273308bb347b52c9184d0288ed, type: 3}
+  - {fileID: 3422870646125750105, guid: 2270b016559e639438240e4f5a482e66, type: 3}
+  - {fileID: 1700126599040206873, guid: 2157bf03cbf7ad143bc77b40148bf194, type: 3}
+  - {fileID: 3808066623443514924, guid: 7b26fb716bdf86947b7535e88ae7aebe, type: 3}
+  - {fileID: 6584248674930752058, guid: ceee4ec3250bab842ac0fe8c48f37d12, type: 3}
+  - {fileID: 3926648212576277334, guid: 424bc04425ffee14f9e4e7130a02ff55, type: 3}
   furnishingAssets:
   - {fileID: 4375191806942012347, guid: 1ea32e258d1056e4581ad57dad21e4b1, type: 3}
   - {fileID: -1289318831520168167, guid: 0ff98fe7916d7df4c8b50ae475ae84a2, type: 3}
@@ -213,10 +213,27 @@ MonoBehaviour:
   - {fileID: 2772990327727874698, guid: 1a15c8ba009527047ba1e4170464ec9a, type: 3}
   - {fileID: 5730815917012898582, guid: ec7d8e43024ff8146bb77f87a55ac0df, type: 3}
   - {fileID: 8257867534078901040, guid: 0393f5a7963527547a4cde12fe436ede, type: 3}
+  towerLooks:
+  - {fileID: 4001408295559402730, guid: 99e864f6de1acb643861d8de978a4641, type: 3}
+  - {fileID: 5502876224035096211, guid: 259e4b2bd7c11de41b01578f5541bf2c, type: 3}
+  - {fileID: 1783998562990885027, guid: ae8c8ee738a87e3448cd93eb45f011e8, type: 3}
+  - {fileID: 6746419409581663067, guid: c94a2e3368e43334cad7f590bf53516c, type: 3}
+  - {fileID: 531084800308883572, guid: 41d4b281900c5f74799b832230722d7f, type: 3}
+  - {fileID: 2350675278712247198, guid: 6dd3c0162752b6e49a839c0bfd77aaec, type: 3}
+  tradeSymbols: {fileID: 8268480593055241035, guid: 9efb25a34ba060044bb28009112aecd3, type: 3}
   comparisonTrees:
-  - {fileID: 6075713061118813252, guid: 33497363900f3ba49881d1564fcb4ac9, type: 3}
-  - {fileID: 3797224780374982968, guid: b3f3da68e8794ac4294ae1e94676929c, type: 3}
-  - {fileID: 7210968486052913629, guid: 749efb1f81589694ebbe21b589baa6b8, type: 3}
+  - {fileID: 2750903758641383746, guid: cb888c367342dfc4f849ee64e977a3ea, type: 3}
+  - {fileID: 1430107257538896846, guid: 8ba7177a9d2a34e448d9c3ccd59f18fb, type: 3}
+  - {fileID: 1747045269372226679, guid: a8f73acc6c695fa4d90ed89720a401e6, type: 3}
+  - {fileID: 4195561951169288024, guid: 4dd1e59e8fa458a4cb045eaf671cbd83, type: 3}
+  - {fileID: 5677093719035960687, guid: 2d0a32962d939b040b595b7caf9339f5, type: 3}
+  - {fileID: 4470918482626205718, guid: beae33374be7f15408918fa4460db086, type: 3}
+  - {fileID: 1519578218769492657, guid: 34f7d2bf6f48fc34889fe53961bd14e5, type: 3}
+  - {fileID: 6616262430991528396, guid: 3a72199b1b0234944b2fdb96765730e3, type: 3}
+  - {fileID: 2750903758641383746, guid: cb888c367342dfc4f849ee64e977a3ea, type: 3}
+  - {fileID: 1430107257538896846, guid: 8ba7177a9d2a34e448d9c3ccd59f18fb, type: 3}
+  - {fileID: 1747045269372226679, guid: a8f73acc6c695fa4d90ed89720a401e6, type: 3}
+  - {fileID: 4470918482626205718, guid: beae33374be7f15408918fa4460db086, type: 3}
   comparisonProps:
   - {fileID: 876532556711718639, guid: f57f05593e7b95d4ab62b8b5e91a9635, type: 3}
   - {fileID: 7074680113083511962, guid: 4bb9c4c2226fb63419be87db615b3a7f, type: 3}

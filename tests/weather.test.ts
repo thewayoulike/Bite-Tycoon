@@ -8,11 +8,11 @@ import {propertyById} from '../src/prototype/expansionModel';
 import {OUTER_LOTS,CITY_EDGE,buildOuterCity} from '../src/graphics/outerCity';
 
 const fresh=()=>{const e=unlockTestDistrict(createEmpire(structuredClone(INITIAL_STATE)),INITIAL_STATE);e.district.weatherSeed=48271;return e;};
-test('daily forecast is repeatable, spans all weather, crosses weeks and survives save/load',()=>{
- const e=fresh(),forecast=Array.from({length:140},(_,d)=>weatherForDay(1,d+1,e.district.weatherSeed));
+test('daily forecast is repeatable, spans all weather over a year, crosses weeks and survives save/load',()=>{
+ const e=fresh(),forecast=Array.from({length:112},(_,d)=>weatherForDay(1+Math.floor(d/7),d%7+1,e.district.weatherSeed));
  assert.deepEqual(new Set(forecast.map(w=>w.kind)),new Set(['clear','cloudy','rain','snow','wind']));
  assert.deepEqual(weatherForDay(1,8,48271),weatherForDay(2,1,48271));
- assert.notDeepEqual(forecast,Array.from({length:140},(_,d)=>weatherForDay(1,d+1,999)));
+ assert.notDeepEqual(forecast,Array.from({length:112},(_,d)=>weatherForDay(1+Math.floor(d/7),d%7+1,999)));
  const restored=parseEmpireSave(JSON.stringify(e))!;
  assert.deepEqual(restored,e);assert.deepEqual(weatherForDay(1,5,restored.district.weatherSeed),forecast[4]);
  delete e.district.weatherSeed;const legacy=parseEmpireSave(JSON.stringify(e))!;

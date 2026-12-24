@@ -31,7 +31,7 @@ test('expanded sample has the real property floors and does not mutate the start
   assert.equal(b.apartments.lodging?.openFloors,10);
   assert.equal(b.apartments.venue?.units.length,30);
   assert.equal(b.park.plaza?.openFloors,5);
-  assert.equal(b.park.venue?.units.length,20);
+  assert.equal(b.park.venue?.units.length,80);
   assert.deepEqual(new Set(b.shop.retail?.shelves),new Set(RETAIL_PRODUCTS.map(p=>p.id)));
   assert.ok(sample.restaurants.diner.recipes.some(r=>r.name==='Margherita pizza'&&sample.restaurants.diner.activeMenu.includes(r.id)));
   assert.ok(sample.restaurants.cafe.recipes.some(r=>r.name==='Espresso'));

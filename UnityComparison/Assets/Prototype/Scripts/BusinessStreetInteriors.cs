@@ -17,17 +17,6 @@ public sealed partial class BusinessGameBridge
     readonly Dictionary<string,StreetRoom> streetRooms=new();
     float streetTimer;
     public GameObject[] furnishingAssets=Array.Empty<GameObject>(),foodAssets=Array.Empty<GameObject>();
-    // Stable per address, independent of camera, frame order or session.
-    GameObject ExteriorModel(BusinessProperty p)
-    {
-        var choices=p.kind=="shop"?marketExteriors:restaurantExteriors;
-        var original=p.kind=="shop"?marketExterior:restaurantExterior;
-        if(choices.Length==0||p.id is "diner" or "cafe" or "bistro" or "shop")return original;
-        uint hash=2166136261;foreach(char c in p.id)hash=unchecked((hash^c)*16777619);
-        int variant=p.design=="modern"?Math.Min(3,choices.Length-1):p.design=="classic"?2:(int)(hash%(choices.Length+1));
-        return variant<choices.Length&&choices[variant]?choices[variant]:original;
-    }
-
     bool IsInteriorView()=>frame?.properties?.Any(p=>p.id==frame.focus&&p.owned)==true&&frame.detail!="exterior"&&frame.detail!="street";
     bool StreetApplicable(BusinessProperty p)=>p.offer!="internal"&&p.kind is "restaurant" or "cafe" or "shop" or "hotel" or "apartments" or "plaza";
     BusinessProperty[] VisibleStreetProperties()
@@ -79,13 +68,15 @@ public sealed partial class BusinessGameBridge
                     AddFoodDisplays(room.root.transform);
                 }
             }else{
+                // The lobby fit-out is drawn 19 m wide; fit it inside the tower's ground floor.
+                room.root.transform.localScale=new(.79f,1,.68f);room.root.transform.localPosition=new(0,0,.2f);
                 BuildStreetLobby(room.root.transform,p);
             }
             ComparisonFitout(room.root.transform,p);
             var fill=Group(room.root.transform,"Window interior lighting").gameObject.AddComponent<Light>();
             fill.type=LightType.Point;fill.range=22;fill.intensity=38;fill.color=new(1,.89f,.76f);fill.shadows=LightShadows.None;fill.transform.localPosition=new(0,3,-2);
             foreach(var light in room.root.GetComponentsInChildren<Light>())if(light!=fill)light.intensity=12;
-            StaticBatchingUtility.Combine(room.root);
+            BatchFixed(room.root);
         }
         RefreshStreetInteriors();SyncSharedLots();
     }
@@ -141,14 +132,13 @@ public sealed partial class BusinessGameBridge
     void BuildStreetLobby(Transform root,BusinessProperty p)
     {
         Box(root,"Lobby stone floor",new(0,.42f,0),new(19,.08f,18),paving);
-        PlaceFreeAsset(root,"conciergeDesk",new(0,.46f,3),6.2f,0);
+        Real(root,"reception",new(0,.46f,3),0,new(1.4f,1.05f,1.2f),null,"Reception desk");
         foreach(int side in new[]{-1,1}){
-            var sofa=PlaceFreeAsset(root,"loungeSofa",new(side*5,.46f,-4),2.9f,side*90);
-            if(!sofa)Sofa(root,new(side*5,.44f,-4),side*90);
-            PlaceFreeAsset(root,"tableCoffee",new(side*5,.44f,-1.5f),1.6f,0);
+            Sofa(root,new(side*5,.46f,-1.4f),0);Real(root,"coffeetable",new(side*5,.46f,-2.95f),0,new(1.3f,1,1.1f));Real(root,"coffeetable_dressing",new(side*5,.88f,-2.95f));
+            Real(root,"floorlamp",new(side*7,.46f,-1.2f));
             Plant(root,new(side*8,.44f,-7),1.1f);
         }
-        if(p.kind=="apartments")for(int n=0;n<12;n++)Box(root,"Resident mailbox",new(-6+n%4*.6f,1.1f+n/4*.35f,7),new(.5f,.29f,.15f),metal);
+        if(p.kind=="apartments")Real(root,"mailboxes",new(-5,.8f,7),0,Even(1.1f),null,"Resident mailbox");
         if(p.kind=="plaza"){
             for(int side=-1;side<=1;side+=2)for(int row=0;row<3;row++){
                 Box(root,"Shopfront display plinth",new(side*7,.8f,-2+row*3.5f),new(2, .7f,2),wood);

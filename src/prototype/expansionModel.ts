@@ -82,10 +82,10 @@ function basePropertyById(id:string):Property|undefined{
  if(listing){const template=PROPERTIES.find(p=>p.kind===listing.kind)!;return {...template,id,name:cityBusinessName(listing.kind,listing.plot.id),address:listing.plot.name,position:listing.plot.position};}
  const construction=constructionIdentity(id);
  if(construction){const template=PROPERTIES.find(p=>p.kind===construction.kind)!;return {...template,id,name:`${marketKindName(construction.kind)} · ${construction.plot.name}`,address:construction.plot.name,position:construction.plot.position};}
- const child=/^mall-(cafe|shop)-(\d+)(?:@(built-.+-plaza))?$/.exec(id);if(!child||Number(child[2])>=20)return undefined;
+ const child=/^mall-(cafe|shop)-(\d+)(?:@(built-.+-plaza))?$/.exec(id);if(!child||Number(child[2])>=80)return undefined;
  const parent=propertyById(child[3]??'park');if(!parent||parent.kind!=='plaza')return undefined;
  const food=child[1]==='cafe',index=Number(child[2]),template=PROPERTIES.find(p=>p.id===(food?'cafe':'shop'))!;
- return {...template,id,name:`Galleria ${food?'café':'grocer'} · ${Math.floor(index/4)+1}0${index%4+1}`,buy:food?1200:900,deposit:0,rent:food?260:210,address:'Inside '+parent.name,position:parent.position};
+ return {...template,id,name:`Galleria ${food?'café':'grocer'} · Unit ${index+1}`,buy:food?1200:900,deposit:0,rent:food?260:210,address:'Inside '+parent.name,position:parent.position};
 }
 export const BUSINESS_TEAMS:Record<BusinessKind,[string,string]>={restaurant:['Waiter','Cleaner'],cafe:['Barista','Counter assistant'],hotel:['Receptionist','Housekeeper'],apartments:['Leasing assistant','Maintenance worker'],shop:['Cashier','Stock assistant'],park:['Kiosk attendant','Groundskeeper'],plaza:['Leasing assistant','Building caretaker']};
 const supplyNames:Record<BusinessKind,string[]>={restaurant:['Fresh ingredients','Drinks','Kitchen supplies'],cafe:['Coffee beans','Milk & pastries','Cups & napkins'],hotel:['Fresh linen','Guest toiletries','Cleaning supplies','Fresh towels','Refreshments','Repair supplies'],apartments:['Repair materials','Cleaning supplies','Safety supplies','Light bulbs','Plumbing fittings','Replacement appliances'],shop:['Fresh produce','Packaged goods','Household goods'],park:['Kiosk refreshments','Garden supplies','Cleaning supplies'],plaza:['Cleaning supplies','Repair materials','Safety supplies','Paper goods','Light bulbs','Tray & dining supplies']};

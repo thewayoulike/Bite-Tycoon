@@ -1,0 +1,8 @@
+{
+ "about": "Willow Galleria campus in world metres. Shared by build-mall-campus.py, prepare-comparison-mall.ts, export-road-markings.ts and MallCampusSetup.cs. Rectangles are [x0, z0, x1, z1].",
+ "cuts": [[-9.25, -65.9, 34.2, -15.75], [-34.6, -90.7, 34.6, -65.9], [-34.6, -109.6, 15.4, -90.7]],
+ "hall": [-33.3, -108.9, 10.9, -67.5],
+ "wing": [10.95, -90, 32.8, -61],
+ "lot": {"x0": -7, "x1": 32.2, "z0": -58.4, "z1": -17.2, "walk": 12.6, "walkWidth": 2.4, "bay": 2.5, "depth": 4.8, "perHalf": 7,
+  "rows": [-19.6, -30.2, -35, -45.6, -50.4], "aisles": [[-27.8, -22], [-43.2, -37.4], [-58.4, -52.8]]}
+}

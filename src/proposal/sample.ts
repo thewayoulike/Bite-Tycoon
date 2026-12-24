@@ -5,7 +5,7 @@ import {createEmpire, unlockTestDistrict, districtView, startEmpireWeek, advance
 import type {EmpireState} from '../empire/empire';
 import {PROPERTIES, businessSupplies} from '../prototype/expansionModel';
 import {newLodgingUnit, roomsPerFloor, roomTypes} from '../empire/lodging';
-import {newPlazaUnit, MALL_FACILITIES} from '../empire/plaza';
+import {fillPlazaFloors, shopsPerFloor, MALL_FACILITIES} from '../empire/plaza';
 import {RETAIL_PRODUCTS, retailProductFloor} from '../empire/retail';
 import {newStore,coldProduct} from '../empire/supermarket';
 import {RECIPES, INGREDIENTS} from '../data/recipes';
@@ -67,7 +67,7 @@ export function createProposalSample(level:number,restaurantTypes:RestaurantAssi
     }
     if(b.plaza){
       b.plaza.openFloors=MALL_OPEN_FLOORS[n];b.plaza.autoLease=true;
-      b.venue.units=Array.from({length:b.plaza.openFloors*4},(_,i)=>newPlazaUnit(i));
+      b.venue.units=fillPlazaFloors([],b.plaza.openFloors,shopsPerFloor(b));
       b.plaza.facilities=MALL_FACILITIES.filter(f=>f.floor<b.plaza!.openFloors).map(f=>f.id);
     }
     if(b.retail){

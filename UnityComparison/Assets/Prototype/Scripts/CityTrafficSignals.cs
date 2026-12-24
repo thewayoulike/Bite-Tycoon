@@ -46,16 +46,17 @@ public sealed partial class BusinessGameBridge
         }
         // Actual centre streets: every crossing here has asphalt on both axes.
         foreach(float x in new[]{-37.5f,12.5f,62.5f})foreach(float z in new[]{-62.5f,-12.5f,37.5f,62.5f}){
+            if(x==12.5f&&z==-62.5f)continue; // This crossing is now the mall car park.
             var signal=new JunctionSignal{center=new(x,0,z),root=Group(sharedCity,"Traffic lights "+x+", "+z)};
             signal.root.localPosition=signal.center;
             for(int n=0;n<4;n++){
-                bool northEnd=x==12.5f&&z==-62.5f,southEnd=x==12.5f&&z==-12.5f;
-                if(northEnd&&n==3||southEnd&&n==2)continue;
+                bool southEnd=x==12.5f&&z==-12.5f;
+                if(southEnd&&n==2)continue;
                 bool eastWest=n<2;float direction=n%2==0?1:-1;
                 // Posts sit on the corners, outside the 6.5m carriageway.
                 var pole=Group(signal.root,"Junction signal head");
                 pole.localPosition=eastWest?new(-direction*4.15f,0,-direction*4.15f):new(direction*4.15f,0,-direction*4.15f);
-                if(eastWest&&(northEnd||southEnd)){var corner=pole.localPosition;corner.z=northEnd?-4.15f:4.15f;pole.localPosition=corner;}
+                if(eastWest&&southEnd){var corner=pole.localPosition;corner.z=4.15f;pole.localPosition=corner;}
                 pole.localRotation=Quaternion.LookRotation(eastWest?new(-direction,0,0):new(0,0,-direction));
                 Box(pole,"Signal pole",new(0,1.7f,0),new(.11f,3.4f,.11f),metal);
                 Box(pole,"Signal housing",new(0,3.1f,.04f),new(.46f,1.15f,.22f),ColorMat("172326"));

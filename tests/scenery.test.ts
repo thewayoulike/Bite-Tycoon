@@ -41,6 +41,8 @@ test('served food uses recognizable dish families and compact shared plate model
     validMesh(food, 6500);
     const box = food.boundingBox!;
     assert.ok(box.min.y >= 0 && box.max.y < .5, 'meal sits on the table');
-    assert.ok(box.max.x - box.min.x < .65, 'dish fits on a place setting');
+    // Same sizes as the models: six .48-scale settings on a .75 ring, and .45-scale food on a .23 tray.
+    assert.ok((box.max.z - box.min.z) * .48 < .75, 'neighbouring place settings do not overlap');
+    assert.ok(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * .45 < .23, 'plate and cutlery fit on a tray');
   }
 });

@@ -16,7 +16,7 @@ public static class CityMarketTrafficChecks
  public static string Run(){
   Assert.IsTrue(EditorApplication.isPlaying);
   var b=UnityEngine.Object.FindFirstObjectByType<BusinessGameBridge>();
-  Assert.AreEqual(12,Field<IList>(b,"junctionSignals").Count);
+  Assert.AreEqual(11,Field<IList>(b,"junctionSignals").Count);
   for(float t=0;t<56;t+=.25f)Assert.IsFalse(BusinessGameBridge.TrafficAspect(t,true)==2&&BusinessGameBridge.TrafficAspect(t,false)==2,"Cross traffic cannot share green.");
   Assert.AreEqual(0f,BusinessGameBridge.SignalTravelLimit(new(-6.5f,0,-1.05f),Vector3.right,Vector3.zero,.45f,18));
   Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-6.5f,0,-1.05f),Vector3.right,Vector3.zero,.45f,4));
@@ -37,7 +37,7 @@ public static class CityMarketTrafficChecks
   f.night=true;b.ApplyFrame(JsonUtility.ToJson(f));typeof(BusinessGameBridge).GetMethod("UpdateBusinessSigns",Flags).Invoke(b,new object[]{true});
   Assert.IsTrue(Field<Dictionary<Material,Color>>(b,"illuminatedSigns").Keys.All(m=>m.GetColor("_EmissionColor").maxColorComponent>0));
   f.night=false;b.ApplyFrame(JsonUtility.ToJson(f));
-  return "PASS: 12 controlled junctions; exclusive green, red stop, clearance and adjacent-lane checks; city petrol forecourt; stable acquired exterior; named shops and illuminated night boards.";
+  return "PASS: 11 controlled junctions; exclusive green, red stop, clearance and adjacent-lane checks; city petrol forecourt; stable acquired exterior; named shops and illuminated night boards.";
  }
  public static string RecordTraffic(){
   bridge=UnityEngine.Object.FindFirstObjectByType<BusinessGameBridge>();until=EditorApplication.timeSinceStartup+42;nextSample=0;last=null;stopped.Clear();resumed.Clear();

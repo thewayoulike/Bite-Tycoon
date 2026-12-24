@@ -3,12 +3,6 @@ using UnityEngine;
 
 public sealed partial class BusinessGameBridge
 {
-    void RetailUpperStoreys(Transform root,BusinessProperty p,Transform model)
-    {
-        if(p.floors<2)return;
-        var b=LocalModelBounds(model);
-        RetailStoreys(root,p,1,new Vector3(b.center.x,5.55f,b.center.z),b.size.x-.2f,18.4f);
-    }
     void RetailExistingStoreys(Transform root,BusinessProperty p)
     {
         var existing=sharedCity?sharedCity.Find("Parcel:"+p.siteId):null;

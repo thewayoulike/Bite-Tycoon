@@ -70,7 +70,7 @@ Unity Editor and browser development share this project. A separate Windows exec
 - Each style uses different chair and table shapes: chrome/vinyl diner sets, round café tables with bentwood chairs, glass-and-brass bistro tables with upholstered armchairs, and timber trestle sets with woven seats. Food stays on the correct tabletop when styles change.
 - Supermarkets manage shelves, fresh/chilled goods, checkouts, purchasing, maintenance and an unlockable electronics/appliance floor.
 - Hotels and apartments manage room/home types, rates, bookings or leases, housekeeping, maintenance and facilities. Career earns floor expansion; Sandbox exposes floors for testing.
-- Willow Galleria occupies four city plots, with five floors supporting up to twenty shop units, tenant recruitment, rents, visitor facilities and tenant-specific interiors.
+- Willow Galleria has a nine-plot campus (glass hall with an east wing, forecourt and 70-bay car park), with five floors of sixteen shops each (eleven round the atrium, five in the east wing), moving escalators and a lift hall, tenant recruitment, rents, visitor facilities and tenant-specific interiors.
 - Property listings distinguish vacant premises, operating businesses and buildable land. Actions and opening costs depend on the listing. Additional named shops and landmarks provide scenery until their management systems are implemented.
 - Businesses share a calendar and keep separate accounts. Financial reports distinguish revenue, costs, loans, capital and depreciation. Departure records explain customer cancellations and walkouts with prevention advice.
 - Weeks can last **3, 5 or 10 minutes at 1× speed**, selected between trading weeks. Longer weeks allow more service activity at the same movement pace. The 2× and 5× controls speed up both service and the calendar.
@@ -96,7 +96,7 @@ The retired **UnityPrototype** project, its old builds and the audited standalon
 
 Follow the [interior layout instructions](docs/INTERIOR_LAYOUT.md) for furniture, room styles, indoor movement and cutaway views. Check actual model scale, orientation, circulation and seating, then inspect the browser result.
 
-City regeneration uses `npm run unity:city`. The four-plot mall also relies on `ComparisonMallSite.Apply()` and `tools/prepare-comparison-mall.ts`; preserve its road cut, relocated scenery and perimeter routes. Run the editor city, traffic, room and mall checks that match the change.
+City regeneration uses `npm run unity:city`. The mall campus also relies on `tools/mall-campus.json`, `tools/build-mall-building.py` and `tools/build-mall-campus.py` (Blender), `tools/prepare-comparison-mall.ts`, `ComparisonMallSite.Apply()` and `MallCampusSetup.Apply()`; preserve its road cuts, relocated scenery and perimeter routes. Run the editor city, traffic, room and mall checks that match the change.
 
 Available web checks:
 

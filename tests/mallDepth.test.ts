@@ -4,7 +4,7 @@ import {INITIAL_STATE,advanceGame} from '../src/hooks/useGameLoop';
 import {createEmpire,unlockTestDistrict,startEmpireWeek,advanceEmpire,parseEmpireSave} from '../src/empire/empire';
 import {propertyById,hireBusinessStaff} from '../src/prototype/expansionModel';
 import type {Business,ExpansionState} from '../src/prototype/expansionModel';
-import {ensurePlaza,advancePlaza,managePlaza,startPlazaWeek,newPlazaUnit,mallWeeklyUpkeep,mallAppeal} from '../src/empire/plaza';
+import {ensurePlaza,advancePlaza,managePlaza,startPlazaWeek,fillPlazaFloors,GALLERIA_SHOPS_PER_FLOOR,mallWeeklyUpkeep,mallAppeal} from '../src/empire/plaza';
 import {ensureMallDepth,mallFloorChecks,manageMallDepth,mallReceivable,retryMallCollections,mallFacilityCoverage,mallRoleCoverage,serviceMallZone,mallZoneBlocker,closeMallWeek} from '../src/empire/mallDepth';
 import {orderBusinessStock} from '../src/inventory/businessStockroom';
 import {venueFinancials} from '../src/empire/venueFinance';
@@ -15,7 +15,7 @@ const fresh=()=>unlockTestDistrict(createEmpire(structuredClone(INITIAL_STATE)),
 const put=(s:ExpansionState,b:Business)=>({...s,businesses:{...s.businesses,park:b}});
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<.001,`${a} != ${b}`);
 function balanced(s:ExpansionState){const b=s.businesses.park,f=venueFinancials(p,b,s);near(f.assets,f.liabilities+f.equity);near(f.closingCash,b.cash);}
-function equipped(floors=2){let s=fresh().district,b=s.businesses.park;b=ensureMallDepth({...b,plaza:{...b.plaza!,openFloors:floors},venue:{...b.venue!,units:Array.from({length:floors*4},(_,i)=>newPlazaUnit(i))}});s=put(s,b);for(const id of ['stock-3','stock-4','stock-5'])s=orderBusinessStock(s,'park',id,10,'emergency');return s;}
+function equipped(floors=2){let s=fresh().district,b=s.businesses.park;b=ensureMallDepth({...b,plaza:{...b.plaza!,openFloors:floors},venue:{...b.venue!,units:fillPlazaFloors([],floors,GALLERIA_SHOPS_PER_FLOOR)}});s=put(s,b);for(const id of ['stock-3','stock-4','stock-5'])s=orderBusinessStock(s,'park',id,10,'emergency');return s;}
 
 test('mall migration preserves open floors, tenants, cash and included facility contracts without invented history or stock',()=>{
  const s=equipped(3),b=s.businesses.park,old={...b,plaza:{...b.plaza!,depth:undefined,facilities:['play' as const]}};const migrated=ensurePlaza(p,old);
@@ -24,13 +24,13 @@ test('mall migration preserves open floors, tenants, cash and included facility 
 });
 
 test('mall floors require service readiness, completed occupancy/profit history and protected operating cash',()=>{
- let s=fresh().district,b=s.businesses.park;b={...b,plaza:{...b.plaza!,leasesSigned:4}};s=put(s,b);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}).businesses.park,b);
+ let s=fresh().district,b=s.businesses.park;b={...b,cash:b.cash+20000,books:{...b.books!,capital:b.books!.capital+20000},plaza:{...b.plaza!,leasesSigned:4}};s=put(s,b);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}).businesses.park,b);
  const history=[1,2].map(week=>({week,occupancy:80,profit:100,satisfaction:85,footfall:[100],complete:true}));
  s={...s,week:3};s=put(s,{...b,plaza:{...b.plaza!,depth:{...b.plaza!.depth!,history}}});assert.ok(mallFloorChecks(p,s.businesses.park,s).every(c=>c.met));
  const poor=put(s,{...s.businesses.park,cash:6500});assert.equal(managePlaza(poor,'park',{type:'floor',floor:2}).businesses.park,poor.businesses.park);
  const partial=put(s,{...s.businesses.park,plaza:{...s.businesses.park.plaza!,depth:{...s.businesses.park.plaza!.depth!,history:history.map(h=>({...h,complete:false}))}}});assert.equal(managePlaza(partial,'park',{type:'floor',floor:2}).businesses.park,partial.businesses.park);
  s=managePlaza(s,'park',{type:'floor',floor:2});assert.equal(s.businesses.park.plaza!.openFloors,2);assert.equal(s.businesses.park.plaza!.depth!.zones.length,2);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}),s);
- b=s.businesses.park;s=put(s,{...b,plaza:{...b.plaza!,leasesSigned:8},venue:{...b.venue!,units:b.venue!.units.map((u,i)=>({...u,occupied:i<6}))}});assert.ok(mallFloorChecks(p,s.businesses.park,s).every(c=>c.met));
+ b=s.businesses.park;s=put(s,{...b,plaza:{...b.plaza!,leasesSigned:8},venue:{...b.venue!,units:b.venue!.units.map((u,i)=>({...u,occupied:i<24}))}});assert.ok(mallFloorChecks(p,s.businesses.park,s).every(c=>c.met));
  s=managePlaza(s,'park',{type:'floor',floor:3});b=s.businesses.park;s=put(s,{...b,plaza:{...b.plaza!,leasesSigned:12}});assert.ok(mallFloorChecks(p,s.businesses.park,s).some(c=>!c.met&&c.label.includes('coverage')));
  s=hireBusinessStaff(s,'park','security');s=hireBusinessStaff(s,'park','cleaner');s=put(s,{...s.businesses.park,plaza:{...s.businesses.park.plaza!,depth:{...s.businesses.park.plaza!.depth!,satisfaction:80}}});assert.ok(mallFloorChecks(p,s.businesses.park,s).some(c=>!c.met&&c.label.includes('Cash')));
  balanced(s);

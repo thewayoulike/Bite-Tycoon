@@ -45,14 +45,16 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Foliage: 0
     - _Glow: 0
     - _GrassSurface: 0
     - _Metallic: 0
+    - _PavingJoints: 1
     - _RoadMarkings: 0
     - _RoadSurface: 0
     - _Smoothness: 0.2
-    - _TextureMix: 0.3
+    - _TextureMix: 0.12
     m_Colors:
-    - _BaseColor: {r: 0.76, g: 0.75, b: 0.69, a: 1}
+    - _BaseColor: {r: 0.74, g: 0.72, b: 0.66, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

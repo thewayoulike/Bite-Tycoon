@@ -8,13 +8,15 @@ import {businessSupplies,businessWages,propertyById} from '../prototype/expansio
 import type {VenueUnit} from './venueSimulation';
 
 export const PLAZA_FLOORS=5,SHOPS_PER_FLOOR=4;
+/** Willow Galleria has eleven shops round its atrium and five in the east wing on every floor. */
+export const GALLERIA_SHOPS_PER_FLOOR=16;
 export const MALL_FLOOR_HEIGHT=4.8;
 export const MALL_FLOORS=[
- {name:'Grand shopping hall',description:'A glazed entrance, concierge, coffee shop, everyday shopping and a planted atrium.',shops:['barber','bakery','fashion','pharmacy']},
- {name:'Family & play',description:'Toy and book shops, family shopping, a play zone and parent seating.',shops:['toys','books','fashion','grocer']},
- {name:'Food court',description:'Cafés, restaurants and dessert counters around a shared dining hall.',shops:['cafe','restaurant','bakery','dessert']},
- {name:'Lifestyle & leisure',description:'Electronics, sports, homeware and beauty shops, with a cinema lounge.',shops:['electronics','sports','home','beauty']},
- {name:'Sky dining & garden',description:'Top-floor dining, a glass-roofed garden and a terrace overlooking the town.',shops:['restaurant','cafe','florist','books']},
+ {name:'Grand shopping hall',description:'A glazed entrance, concierge, coffee shop, everyday shopping and a planted atrium.',shops:['barber','bakery','fashion','pharmacy','florist','cafe','beauty','electronics','grocer','books','home','sports','restaurant','dessert','toys','fashion']},
+ {name:'Family & play',description:'Toy and book shops, family shopping, a play zone and parent seating.',shops:['toys','books','fashion','grocer','dessert','sports','bakery','electronics','cafe','home','pharmacy','barber','toys','books','florist','restaurant']},
+ {name:'Food court',description:'Cafés, restaurants and dessert counters around a shared dining hall.',shops:['cafe','restaurant','bakery','dessert','grocer','restaurant','cafe','restaurant','dessert','bakery','restaurant','florist','cafe','grocer','restaurant','dessert']},
+ {name:'Lifestyle & leisure',description:'Electronics, sports, homeware and beauty shops, with a cinema lounge.',shops:['electronics','sports','home','beauty','fashion','books','toys','barber','fashion','cafe','sports','electronics','home','beauty','pharmacy','fashion']},
+ {name:'Sky dining & garden',description:'Top-floor dining, a glass-roofed garden and a terrace overlooking the town.',shops:['restaurant','cafe','florist','books','dessert','restaurant','bakery','home','restaurant','cafe','beauty','toys','fashion','dessert','cafe','restaurant']},
 ] as const;
 export const MALL_FACILITIES=[
  {id:'play',name:'Little Willow play zone',floor:1,cost:1800,weekly:45,appeal:.16,description:'Soft play, a slide, activity tables and seating for parents. Requires a play attendant and cleaning coverage.'},
@@ -42,19 +44,42 @@ export const SHOP_TYPES=[
 ] as const;
 export type ShopType=typeof SHOP_TYPES[number]['id'];
 export type PlazaApplicant={id:number;unit:number;name:string;rate:number;expiresAt:number;term?:MallTerm};
-export type PlazaState={depth?:MallDepth;version:2;openFloors:number;autoLease:boolean;leasesSigned:number;applications:PlazaApplicant[];nextApplicant:number;enquiryTimer:number;footfall:number;facilities:MallFacility[];operatingWeek:number};
+export type PlazaState={shopsPerFloor?:number;depth?:MallDepth;version:2;openFloors:number;autoLease:boolean;leasesSigned:number;applications:PlazaApplicant[];nextApplicant:number;enquiryTimer:number;footfall:number;facilities:MallFacility[];operatingWeek:number};
 export const shopType=(id?:string)=>SHOP_TYPES.find(t=>t.id===id)??SHOP_TYPES[0];
-export const plazaUnitName=(index:number)=>`Shop ${Math.floor(index/SHOPS_PER_FLOOR)+1}0${index%SHOPS_PER_FLOOR+1}`;
-export function newPlazaUnit(index:number):VenueUnit{const type=shopType(MALL_FLOORS[Math.floor(index/SHOPS_PER_FLOOR)]?.shops[index%SHOPS_PER_FLOOR]);return {occupied:false,dirty:false,remaining:0,seed:index*19+7,rentWeek:0,shopType:type.id,rate:type.rent,condition:100,cleanliness:100};}
+// A shop keeps its number for life: leases, rent and owner-run companies refer to it.
+// Shops added by the enlarged Galleria therefore say which floor they stand on.
+export const unitFloor=(u:Pick<VenueUnit,'floor'>|undefined,index:number)=>u?.floor??Math.floor(index/SHOPS_PER_FLOOR);
+export const unitSlot=(u:Pick<VenueUnit,'slot'>|undefined,index:number)=>u?.slot??index%SHOPS_PER_FLOOR;
+export const shopsPerFloor=(b:Pick<Business,'plaza'>)=>b.plaza?.shopsPerFloor??SHOPS_PER_FLOOR;
+export const plazaUnitName=(index:number,u?:Pick<VenueUnit,'floor'|'slot'>)=>`Shop ${unitFloor(u,index)+1}${String(unitSlot(u,index)+1).padStart(2,'0')}`;
+export function newPlazaUnit(index:number,floor?:number,slot?:number):VenueUnit{const type=shopType(MALL_FLOORS[floor??Math.floor(index/SHOPS_PER_FLOOR)]?.shops[slot??index%SHOPS_PER_FLOOR]);return {...(floor===undefined?{}:{floor,slot}),occupied:false,dirty:false,remaining:0,seed:index*19+7,rentWeek:0,shopType:type.id,rate:type.rent,condition:100,cleanliness:100};}
+/** Fills every open floor; existing shops, numbers, tenants and rents are never touched. */
+export function fillPlazaFloors(units:VenueUnit[],floors:number,perFloor:number):VenueUnit[]{
+ if(units.length>=floors*perFloor)return units;
+ const next=[...units],taken=new Set(units.map((u,i)=>`${unitFloor(u,i)}:${unitSlot(u,i)}`));
+ for(let floor=0;floor<floors;floor++)for(let slot=0;slot<perFloor;slot++)if(!taken.has(`${floor}:${slot}`)){
+  const index=next.length,plain=Math.floor(index/SHOPS_PER_FLOOR)===floor&&index%SHOPS_PER_FLOOR===slot;
+  next.push(plain?newPlazaUnit(index):newPlazaUnit(index,floor,slot));
+ }
+ return next;
+}
+function enlargeGalleria(p:Property,b:Business):Business{
+ if(p.id!=='park'||!b.plaza||!b.venue)return b;
+ const units=fillPlazaFloors(b.venue.units,b.plaza.openFloors,GALLERIA_SHOPS_PER_FLOOR);
+ if(units===b.venue.units&&b.plaza.shopsPerFloor===GALLERIA_SHOPS_PER_FLOOR)return b;
+ return {...b,plaza:{...b.plaza,shopsPerFloor:GALLERIA_SHOPS_PER_FLOOR},venue:{...b.venue,units}};
+}
 /** The old park account keeps its ID, cash, debt, payroll and historical books. */
 export function ensurePlaza(p:Property,b:Business):Business{
  if(p.kind!=='plaza'||!b.venue)return b;
- if(b.plaza)return ensureMallDepth(b.plaza.version===2?b:{...b,plaza:{...b.plaza,version:2,facilities:[],operatingWeek:0}});
- return ensureMallDepth({...b,plaza:{version:2,openFloors:1,autoLease:false,leasesSigned:0,applications:[],nextApplicant:1,enquiryTimer:3,footfall:0,facilities:[],operatingWeek:0},venue:{...b.venue,visitors:[],units:Array.from({length:SHOPS_PER_FLOOR},(_,i)=>newPlazaUnit(i))}});
+ if(b.plaza)return ensureMallDepth(enlargeGalleria(p,b.plaza.version===2?b:{...b,plaza:{...b.plaza,version:2,facilities:[],operatingWeek:0}}));
+ return ensureMallDepth(enlargeGalleria(p,{...b,plaza:{version:2,openFloors:1,autoLease:false,leasesSigned:0,applications:[],nextApplicant:1,enquiryTimer:3,footfall:0,facilities:[],operatingWeek:0},venue:{...b.venue,visitors:[],units:Array.from({length:SHOPS_PER_FLOOR},(_,i)=>newPlazaUnit(i))}}));
 }
 export const mallWeeklyUpkeep=(b:Business)=>(b.plaza?.openFloors??1)*18+MALL_FACILITIES.filter(f=>b.plaza?.facilities.includes(f.id)).reduce((n,f)=>n+f.weekly*(b.plaza?.depth?.paused.includes(f.id)?.25:1),0);
 export const mallAppeal=(b:Business)=>1+MALL_FACILITIES.filter(f=>b.plaza?.facilities.includes(f.id)).reduce((n,f)=>n+f.appeal*mallFacilityCoverage(b,f.id),0);
-export const plazaFloorCost=(b:Business)=>4000+2500*(b.plaza?.openFloors??1);
+/** A larger floor plan costs more to build, but less per shop: sixteen shops cost twice the price of four. */
+export const mallFloorPrice=(openFloors:number,perFloor:number)=>Math.round((4000+2500*openFloors)*Math.sqrt(perFloor/SHOPS_PER_FLOOR));
+export const plazaFloorCost=(b:Business)=>mallFloorPrice(b.plaza?.openFloors??1,shopsPerFloor(b));
 export const plazaFloorMilestone=(b:Business)=>SHOPS_PER_FLOOR*(b.plaza?.openFloors??1);
 const now=(b:Business,week:number)=>(week-1)*180+(b.venue?.clock??0);
 function income(b:Business,week:number,day:number,label:string,amount:number):Business{
@@ -102,7 +127,7 @@ function care(p:Property,b:Business,index:number,week:number,day:number,repair=f
  if(plazaCareBlocker(p,b,index,repair))return b;
  const supplied=consumeBusinessSupplies(p,b,{[repair?'stock-1':'stock-0']:2});if(!supplied)return b;
  let next={...supplied,venue:{...b.venue!,units:b.venue!.units.map((u,i)=>i!==index?u:repair?{...u,condition:100}:{...u,dirty:false,cleanliness:100})}};
- if(repair)next=spend(next,week,day,`${plazaUnitName(index)} repaired`,15,'maintenance') as typeof next;
+ if(repair)next=spend(next,week,day,`${plazaUnitName(index,b.venue!.units[index])} repaired`,15,'maintenance') as typeof next;
  return next;
 }
 export type PlazaAction={type:'rate';unit:number;rate:number}|{type:'fitout';unit:number;shop:ShopType}|{type:'accept'|'decline';id:number}|{type:'clean'|'repair';unit:number}|{type:'floor';floor:number}|{type:'facility';facility:MallFacility}|{type:'auto';enabled:boolean};
@@ -123,7 +148,7 @@ export function managePlaza(state:ExpansionState,id:string,action:PlazaAction):E
   if(b.venue.running)return refuse('Open additional floors between weeks.');
   const unmet=mallFloorChecks(p,b,state).find(c=>!c.met);if(unmet)return refuse(unmet.label+' · '+unmet.value);
   const cost=plazaFloorCost(b);if(b.cash<cost)return refuse(`This floor needs $${cost} from the plaza account.`);
-  const count=b.venue.units.length;b=spend({...b,plaza:{...b.plaza,openFloors:b.plaza.openFloors+1,depth:{...b.plaza.depth!,zones:[...b.plaza.depth!.zones,{cleanliness:100,condition:100,safety:100}],floorFootfall:[...b.plaza.depth!.floorFootfall,0]}},venue:{...b.venue,units:[...b.venue.units,...Array.from({length:SHOPS_PER_FLOOR},(_,i)=>newPlazaUnit(count+i))]}},state.week,state.day,'Shopping floor construction & fit-out',cost,'upgrades');note='Four new shop units are ready to lease on the next floor.';
+  const added=shopsPerFloor(b);b=spend({...b,plaza:{...b.plaza,openFloors:b.plaza.openFloors+1,depth:{...b.plaza.depth!,zones:[...b.plaza.depth!.zones,{cleanliness:100,condition:100,safety:100}],floorFootfall:[...b.plaza.depth!.floorFootfall,0]}},venue:{...b.venue,units:fillPlazaFloors(b.venue.units,b.plaza.openFloors+1,added)}},state.week,state.day,'Shopping floor construction & fit-out',cost,'upgrades');note=`${added} new shop units are ready to lease on the next floor.`;
  }else if(action.type==='accept'||action.type==='decline'){
   const app=b.plaza.applications.find(a=>a.id===action.id);if(!app)return state;
   if(action.type==='accept'){const blocker=plazaLeaseBlocker(b,app,state.week);if(blocker)return refuse(blocker);b=signLease(b,app,state.week,state.day);note=`${app.name} signed a ${app.term??8}-week lease. First week rent received.`;}
@@ -137,7 +162,7 @@ export function managePlaza(state:ExpansionState,id:string,action:PlazaAction):E
    const type=SHOP_TYPES.find(t=>t.id===action.shop);if(!type||type.id===u.shopType)return state;
    if(u.occupied)return refuse('Wait for the tenant’s lease to end before changing shop type.');
    if(b.cash<type.fitout)return refuse(`The fit-out needs $${type.fitout}.`);
-   b=spend({...b,plaza:{...b.plaza,applications:b.plaza.applications.filter(a=>a.unit!==action.unit)},venue:{...b.venue,units:b.venue.units.map((v,i)=>i===action.unit?{...v,shopType:type.id,rate:type.rent,condition:100,cleanliness:100,dirty:false}:v)}},state.week,state.day,`${plazaUnitName(action.unit)} · ${type.name} fit-out`,type.fitout,'upgrades');note='Shop layout and asking rent updated.';
+   b=spend({...b,plaza:{...b.plaza,applications:b.plaza.applications.filter(a=>a.unit!==action.unit)},venue:{...b.venue,units:b.venue.units.map((v,i)=>i===action.unit?{...v,shopType:type.id,rate:type.rent,condition:100,cleanliness:100,dirty:false}:v)}},state.week,state.day,`${plazaUnitName(action.unit,u)} · ${type.name} fit-out`,type.fitout,'upgrades');note='Shop layout and asking rent updated.';
   }else {const repair=action.type==='repair',blocker=plazaCareBlocker(p,b,action.unit,repair);if(blocker)return refuse(blocker);b=care(p,b,action.unit,state.week,state.day,repair);note=repair?'Shop repaired using plaza supplies.':'Shop cleaned using plaza supplies.';}
  }
  return {...state,businesses:{...state.businesses,[id]:b},notice:note};
@@ -153,13 +178,16 @@ export function advancePlaza(p:Property,old:Business,delta:number,week:number,da
   const serial=b.plaza!.nextApplicant,slot=vacant[serial%Math.max(1,vacant.length)];
   const applications=[...b.plaza!.applications];
   if(slot){const type=shopType(slot.u.shopType),rate=slot.u.rate??type.rent,demand=Math.exp(-2.3*Math.max(0,rate/type.rent-1));if((serial*37%100)/100<demand)applications.push({id:serial,unit:slot.i,name:`${['Oak & Co.','Bright Corner','The Local','Maple Lane','Parkview','Cedar House'][serial%6]} ${type.name}`,rate,term:b.plaza!.depth?.term??8,expiresAt:now(b,week)+65});}
-  b={...b,plaza:{...b.plaza!,nextApplicant:serial+1,enquiryTimer:14/((1+(b.hires?.service??0)*.25)*mallAppeal(b)),applications}};
+  b={...b,plaza:{...b.plaza!,nextApplicant:serial+1,enquiryTimer:14*SHOPS_PER_FLOOR/shopsPerFloor(b)/((1+(b.hires?.service??0)*.25)*mallAppeal(b)),applications}};
  }
  const crew=ensureCrew(p,b),hour=(8+clock*7*24/180)%24,service=crewPower(crew,'service',hour,1),carePower=crewPower(crew,'care',hour,1);
- if(b.plaza!.autoLease&&service>0&&b.venue!.serviceTimer>=8/service){const app=b.plaza!.applications.find(a=>!plazaLeaseBlocker(b,a,week));if(app)b=signLease(b,app,week,day);b={...b,venue:{...b.venue!,serviceTimer:0}};}
+ if(b.plaza!.autoLease&&service>0&&b.venue!.serviceTimer>=8*SHOPS_PER_FLOOR/shopsPerFloor(b)/service){const app=b.plaza!.applications.find(a=>!plazaLeaseBlocker(b,a,week));if(app)b=signLease(b,app,week,day);b={...b,venue:{...b.venue!,serviceTimer:0}};}
  if(carePower>0&&b.venue!.careTimer>=16/carePower){
-  const dirty=b.venue!.units.findIndex((u,i)=>(u.dirty||(u.cleanliness??100)<75)&&crewPower(crew,'care',hour,1,Math.floor(i/4))>0);if(dirty>=0)b=care(p,b,dirty,week,day);
-  const broken=b.venue!.units.findIndex((u,i)=>(u.condition??100)<65&&crewPower(crew,'maintenance',hour,0,Math.floor(i/4))>0);if(broken>=0)b=care(p,b,broken,week,day,true);
+  // A bigger floor plan gets proportionally more shops serviced on each round.
+  for(let round=shopsPerFloor(b)/SHOPS_PER_FLOOR;round>0;round--){
+  const dirty=b.venue!.units.findIndex((u,i)=>(u.dirty||(u.cleanliness??100)<75)&&crewPower(crew,'care',hour,1,unitFloor(u,i))>0);if(dirty>=0)b=care(p,b,dirty,week,day);
+  const broken=b.venue!.units.findIndex((u,i)=>(u.condition??100)<65&&crewPower(crew,'maintenance',hour,0,unitFloor(u,i))>0);if(broken>=0)b=care(p,b,broken,week,day,true);
+  if(dirty<0&&broken<0)break;}
   b={...b,venue:{...b.venue!,careTimer:0}};
  }
  for(const app of old.plaza.applications.filter(a=>a.expiresAt<=(week-1)*180+clock))b={...b,customerDepartures:addDeparture(b.customerDepartures,{week,day,subject:app.name,reason:'Lease application expired before it was accepted',count:1})};

@@ -84,18 +84,22 @@ public sealed partial class BusinessGameBridge
    var area=Group(root,facility);area.localPosition=new(-7+(n%3)*7,.44f,-4+(n/3)*8);n++;
    Label(area,facility.ToUpperInvariant(),new(0,2.8f,2.8f),.3f);
    if(facility=="laundry")for(int i=-1;i<=1;i++){
-    Box(area,"Washing machine",new(i*1.4f,.65f,1),new(1.2f,1.3f,1.1f),plaster);Sphere(area,"Washer door",new(i*1.4f,.7f,.43f),new(.8f,.8f,.05f),glass);
+    Real(area,"tech_washing_machine",new(i*.95f,0,1.6f),0,Even(1.3f),null,"Washing machine");Real(area,i==0?"product_detergent":"product_bath_towel",new(i*.95f,1.12f,1.6f),0,Even(1.3f));if(i!=0)Real(area,"basket",new(i*1.1f,0,.2f),i*20,Even(1.2f));
    }else if(facility=="restaurant"){
-    var table=Instantiate(tablePrefab,area);table.transform.localScale=Vector3.one*.8f;
-    Box(area,"Breakfast buffet",new(0,.8f,2.3f),new(4,1.6f,1),wood);
+    foreach(int side in new[]{-1,1}){Real(area,"table_square",new(side*1.35f,0,-.6f));foreach(int seat in new[]{-1,1}){Real(area,"chair_wood",new(side*1.35f,0,-.6f+seat*.7f),seat>0?0:180,null,"8A5A4A");Real(area,seat>0?"dish_croissant":"dish_pancakes",new(side*1.35f,.75f,-.6f+seat*.2f),seat>0?180:0,Even(.9f));}}
+    Real(area,"buffet",new(0,0,2.2f),0,Even(1.15f),"6B4A3A","Breakfast buffet");
    }else if(facility=="gym")for(int i=-1;i<=1;i++){
-    Box(area,"Exercise treadmill",new(i*1.6f,.2f,0),new(1.2f,.3f,2.4f),metal);Box(area,"Exercise console",new(i*1.6f,1.3f,1),new(1.2f,.3f,.4f),metal);
-   }else{Sofa(area,new(0,0,1),0);PlaceFreeAsset(area,"tableCoffee",new(0,0,-.5f),1.5f,0);Plant(area,new(2.5f,0,1),1);}
+    Real(area,i==1?"bike":"treadmill",new(i*1.35f,0,.9f),180,Even(1.1f),null,"Exercise treadmill");Real(area,i==0?"yogamats":i<0?"dumbbells":"basket",new(i*1.6f,0,-1.6f),180,Even(1.1f));
+   }else{Real(area,"rug1",new(0,.02f,0),0,new(1.6f,1,2));Sofa(area,new(0,0,1),0);Real(area,"coffeetable",new(0,.02f,-.5f));Real(area,"coffeetable_dressing",new(0,.44f,-.5f));foreach(int side in new[]{-1,1})Real(area,"armchair",new(side*1.7f,0,-.6f),side*90,null,"B5734F");Plant(area,new(2.5f,0,1.3f),1);}
   }
  }
  void LowerStoreys(Transform root,BusinessProperty p,float height){
-  if(height<=0)return;
-  var lower=Group(root,"Lower storeys beneath selected floor");lower.localPosition=new(0,-height,0);if(GalleriaSite(p))lower.localScale=GalleriaPlanScale;
+  if(height<=0||GalleriaSite(p))return; // The Galleria keeps its real storeys below.
+  var lower=Group(root,"Lower storeys beneath selected floor");lower.localPosition=new(0,-height,0);
+  if(p.kind is "hotel" or "apartments"){
+   // The real storeys below, so going inside never changes the building.
+   var scale=root.lossyScale;lower.localScale=new(1/scale.x,1/scale.y,1/scale.z);Tower(lower,p,Mathf.RoundToInt(height/StoreyHeight(p))-1,false);return;
+  }
   float width=p.kind=="plaza"?24:22,depth=p.kind=="plaza"?28.8f:20,storey=StoreyHeight(p);
   for(int floor=0;floor<Mathf.RoundToInt(height/storey);floor++){
    float y=floor*storey;

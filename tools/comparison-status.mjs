@@ -39,7 +39,7 @@ for(const [from,to] of [['city-package-homes','homes'],['city-package-commercial
 }
 await writeFile(path.join(destination,'status.json'),JSON.stringify({
  stage:'ready',version:version.id,
- message:`CITY buildings retain their architecture when acquired. Willow Galleria now occupies a four-plot city block, with broad shopping wings, a glass atrium and roads routed around its perimeter. Shops have colourful neon nameboards at night. The city also includes a petrol station and 12 controlled traffic-light junctions. Seven selected packs and nine additional packs are active; the other two remain imported. The first browser download is about ${Math.round(version.bytes/1024/1024)} MB. Business rules, staffing, stock and progression use the same game logic.`,
+ message:`CITY buildings retain their architecture when acquired. Willow Galleria now has a nine-plot campus: a larger glass mall with an east wing, a forecourt and a 70-bay car park, with roads routed around it. Shops have colourful neon nameboards at night. The city also includes a petrol station and 11 controlled traffic-light junctions. Seven selected packs and nine additional packs are active; the other two remain imported. The first browser download is about ${Math.round(version.bytes/1024/1024)} MB. Business rules, staffing, stock and progression use the same game logic.`,
  packs,additional,
 },null,2));
 console.log('Comparison status and updated in-game screenshots published.');

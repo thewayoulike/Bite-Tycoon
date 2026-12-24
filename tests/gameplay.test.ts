@@ -151,13 +151,13 @@ test('a walkout before the meal is served puts the ingredients back', () => {
   }
 });
 
-test('a VIP premium is a quarter of the menu price', () => {
+test('a VIP premium is 45% of the menu price', () => {
   const state = fresh();
   const waiting = customer({ state: 'waiting_order', isVIP: true, partySize: 1 });
   state.customers = [waiting];
   const ordered = takeCustomerOrder(state, waiting.id);
   const menu = ordered.orders.reduce((n, o) => n + o.price, 0);
-  const premium = ordered.orders.reduce((n, o) => n + Math.round(o.price * 25) / 100, 0);
+  const premium = ordered.orders.reduce((n, o) => n + Math.round(o.price * 45) / 100, 0);
   assert.ok(menu > 0);
   assert.equal(ordered.customers[0].vipBonus, premium);
   assert.ok(premium < menu);

@@ -69,13 +69,27 @@ public static class ItemVisualChecks
         Capture(b.viewCamera,atlas.transform.position+new Vector3(1.5f,2.8f,-2.2f),atlas.transform.position+new Vector3(1.5f,0,.9f),"product-atlas.png");
         Object.DestroyImmediate(atlas);
         var shop=new GameObject("Supermarket exterior audit");shop.transform.position=new(2000,0,2000);
-        var model=Object.Instantiate(b.marketExterior,shop.transform);
         var p2=new BusinessProperty{id="shop",kind="shop",floors=2,exteriorFloors=1};
-        Call(b,"RetailUpperStoreys",shop.transform,p2,model.transform);
-        Require(shop.transform.Find("Supermarket upper storeys/Retail floor 2"),"Missing second storey");
+        Call(b,"Storefront",shop.transform,p2);
+        Require(shop.transform.Find("Tower upper"),"Missing second storey");
         Require(Bounds(shop.transform).size.y>9,"Supermarket still one storey");
         Capture(b.viewCamera,shop.transform.position+new Vector3(25,20,-32),shop.transform.position+new Vector3(0,4,0),"supermarket-two-storeys.png");
         Object.DestroyImmediate(shop);
+        // Rooms are fitted to these shells, so every shell must keep its exact footprint.
+        foreach(var front in b.storefrontLooks){
+            var shell=Object.Instantiate(front);var size=Bounds(shell.transform).size;bool grocer=front.name.Contains("Market");Object.DestroyImmediate(shell);
+            Require(Mathf.Abs(size.x-(grocer?22.6f:17.8f))<.03f&&Mathf.Abs(size.z-(grocer?20.19f:20.29f))<.03f,"Storefront footprint: "+front.name+" "+size);
+        }
+        // One row holding every style the game can choose, including those only new businesses get.
+        var row=new GameObject("Storefront row");row.transform.position=new(2000,0,2000);int place=0;
+        foreach(var (kind,design,id) in new[]{("restaurant","","diner"),("restaurant","heritage","a"),("restaurant","garden","b"),("restaurant","modern","c"),("shop","modern","d"),("shop","heritage","e")}){
+            var plot=new GameObject(id);plot.transform.SetParent(row.transform,false);plot.transform.localPosition=new(place++%3*27,0,(place-1)/3*42);
+            Call(b,"Storefront",plot.transform,new BusinessProperty{id=id,kind=kind,design=design,accent="#8c3b34",floors=1});
+        }
+        Capture(b.viewCamera,row.transform.position+new Vector3(27,20,-46),row.transform.position+new Vector3(27,2,0),"storefronts-front.png");
+        Capture(b.viewCamera,row.transform.position+new Vector3(27,26,88),row.transform.position+new Vector3(27,2,42),"storefronts-back.png");
+        Object.DestroyImmediate(row);
+        Require(b.storefrontLooks.Length==6,"All six storefronts must be prepared");
         File.WriteAllText(Output+"native-checks.txt",$"PASS: {catalog.meals.Length} menu identities, {catalog.stock.Length} retail identities, food/packaging scale, two-storey supermarket, pavement-height queries and disabled surfaces. Three native renders saved.");
     }
     static void GroundChecks()
