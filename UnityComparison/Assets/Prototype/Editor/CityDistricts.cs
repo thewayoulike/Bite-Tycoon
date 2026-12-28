@@ -43,13 +43,15 @@ public static class CityDistricts
  [Serializable] sealed class PropPlan{public PropPlace[] items;}
  [Serializable] sealed class PropPlace{public string model,tint;public float x,y,z,yaw,scale;}
  // One shared vehicle or piece of furniture from tools/build-props.py, with its own paint and three detail levels.
+ static readonly HashSet<string> Driven=new(){"CarSedan","CarHatch","CarVan","Lorry","Tanker","FireEngine","Bus","BaggageTug","BaggageTrolley","Pushback","BeltLoader","AircraftStairs"};
  static Transform Prop(string model,string tint,float turn){
+  bool drives=Driven.Contains(model);
   var source=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"Prop"+model+".glb");if(!source)throw new InvalidOperationException("Prop missing: "+model+". Run tools/build-props.py.");
   var root=new GameObject("Scenery "+model).transform;var body=Object.Instantiate(source).transform;var levels=new List<Renderer>[]{new(),new(),new()};
   foreach(var r in body.GetComponentsInChildren<MeshRenderer>()){
    string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];int level=r.name[r.name.IndexOf("LOD")+3]-'0';
    var piece=new GameObject("Scenery "+model+" "+level+" "+key);piece.transform.SetParent(root,false);piece.transform.localRotation=Quaternion.Euler(0,turn,0)*r.transform.rotation;
-   piece.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.AddComponent<MeshRenderer>();draw.sharedMaterial=key=="tint"?CityLookSetup.Painted(tint,"tint"):Skin(key);
+   piece.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.AddComponent<MeshRenderer>();draw.sharedMaterial=key=="tint"?CityLookSetup.Painted(tint,drives?"vehicle-paint":"tint"):Skin(drives&&(key is "gloss" or "soft")?"vehicle-"+key:key);
    draw.shadowCastingMode=level==2||key is "lit" or "glass"?ShadowCastingMode.Off:ShadowCastingMode.On;levels[level].Add(draw);
   }
   Object.DestroyImmediate(body.gameObject);if(levels.Any(l=>l.Count==0))throw new InvalidOperationException("Prop detail level missing: "+model);
@@ -194,9 +196,17 @@ public static class CityDistricts
    r.shadowCastingMode=ShadowCastingMode.Off;
    if(!r.name.EndsWith(" solid"))continue;
    // The camera reads this surface so it never sinks into a hillside. Clicks pass through it.
-   land=true;r.name=BusinessGameBridge.MountainLand;r.gameObject.layer=2;r.gameObject.AddComponent<MeshCollider>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;
+   land=true;r.name=BusinessGameBridge.MountainLand;r.sharedMaterial=WildLand();r.gameObject.layer=2;r.gameObject.AddComponent<MeshCollider>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;
   }
   if(!land)throw new InvalidOperationException("Mountain land missing.");Forest(root);report.Add("mountains "+Extent(model).size);
+ }
+ // The open land has its own material so the layered ground noise covers it and nothing else.
+ internal static Material WildLand(){
+  string path="Assets/ComparisonPrepared/Districts/City-wildland.mat";var solid=Skin("solid");var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+  if(!m){m=new Material(solid);AssetDatabase.CreateAsset(m,path);}else m.CopyPropertiesFromMaterial(solid);
+  m.name="City-wildland";m.SetFloat("_WildGround",1);
+  var turf=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-ground.mat");foreach(var map in new[]{"_GrassMap","_GrassNormal"}){if(!turf.GetTexture(map))throw new InvalidOperationException("Turf photo missing: "+map);m.SetTexture(map,turf.GetTexture(map));}
+  EditorUtility.SetDirty(m);return m;
  }
  [Serializable] sealed class ForestPlan{public string[] kinds;public float[] far,trees;}
  static void Forest(Transform root){

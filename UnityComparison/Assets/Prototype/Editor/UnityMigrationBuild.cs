@@ -59,6 +59,7 @@ public static class UnityMigrationBuild
         var mobile = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
         mobile.renderScale = 1; mobile.msaaSampleCount = 2; mobile.shadowDistance = 90; mobile.mainLightShadowmapResolution = 2048; var mobileSettings = new SerializedObject(mobile); mobileSettings.FindProperty("m_SoftShadowsSupported").boolValue = true; mobileSettings.FindProperty("m_UpscalingFilter").intValue = 1; mobileSettings.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(mobile);
+        OcclusionSetup.Apply();
         CityDistricts.Horizon();
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), "Assets/Scenes/BusinessSimulatorWeb.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/BusinessSimulatorWeb.unity", true) };
@@ -99,6 +100,7 @@ public static class UnityMigrationBuild
         try
         {
             CityLightingSetup.Configure();
+            SurfaceRelief.Apply();
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.dataCaching = true;

@@ -27,6 +27,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 41c781d48386c9243892576c1441440a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BrickNormal:
+        m_Texture: {fileID: 2800000, guid: b7e49638e7864d842aa1156098bb3cb5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _GrassMap:
         m_Texture: {fileID: 2800000, guid: d37d8d4e3f5627b44ad4a1e9c8edd2ee, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -43,15 +47,32 @@ Material:
         m_Texture: {fileID: 2800000, guid: 3bb3d8b07d371eb40a0cb6c7b33f0837, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RockCracks:
+        m_Texture: {fileID: 2800000, guid: ac7cce39b27740b468a7d68beb2e2a35, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VehicleFinish:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WallCracks:
+        m_Texture: {fileID: 2800000, guid: d763bbc7843cd774f95f62da0a0a2ef8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Foliage: 0
     - _Glow: 0
     - _GrassSurface: 0
     - _Metallic: 0
+    - _PavingJoints: 0
     - _RoadMarkings: 0
     - _RoadSurface: 1
     - _Smoothness: 0.2
     - _TextureMix: 0.3
+    - _Vehicle: 0
+    - _WallRelief: 1
+    - _WildGround: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

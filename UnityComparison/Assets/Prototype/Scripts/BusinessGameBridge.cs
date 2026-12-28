@@ -95,7 +95,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             }
         }
         foreach (string id in properties.Keys.Where(id => !alive.Contains(id)).ToArray()) { Destroy(properties[id]); properties.Remove(id); propertyKeys.Remove(id); }
-        QualitySettings.shadows = frame.fast ? ShadowQuality.Disable : ShadowQuality.All;
+        QualitySettings.shadows = frame.fast ? ShadowQuality.Disable : ShadowQuality.All; CityOcclusion.On = !frame.fast;
         var focused=frame.properties.FirstOrDefault(p=>p.id==frame.focus);
         string desiredView = frame.focus + ":" + frame.floor + ":" + frame.detail + ":" + frame.area + ":" + frame.selected + ":" + frame.revision + ":" + frame.cutaway+":"+focused?.wall+":"+focused?.accent;
         if (desiredView != viewKey) { viewKey = desiredView; ChangeView(); }
@@ -103,6 +103,8 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         RefreshStreetInteriors();
         SyncSharedLots();
     }
+    // For comparing pictures and speed with only the ambient shade switched: the page sends "0" or "1".
+    public void AmbientShade(string on) { CityOcclusion.On = on == "1"; }
     void ChangeView()
     {
         overviewRequested=false;

@@ -1,7 +1,7 @@
 {
   "stage": "ready",
-  "version": "86ca9ddd31f49ae6",
-  "message": "CITY buildings retain their architecture when acquired. Willow Galleria now has a nine-plot campus: a larger glass mall with an east wing, a forecourt and a 70-bay car park, with roads routed around it. Shops have colourful neon nameboards at night. The city also includes a petrol station and 11 controlled traffic-light junctions. Seven selected packs and nine additional packs are active; the other two remain imported. The first browser download is about 125 MB. Business rules, staffing, stock and progression use the same game logic.",
+  "version": "58dec279115ff314",
+  "message": "CITY buildings retain their architecture when acquired. Willow Galleria now has a nine-plot campus: a larger glass mall with an east wing, a forecourt and a 70-bay car park, with roads routed around it. Shops have colourful neon nameboards at night. The city also includes a petrol station and 11 controlled traffic-light junctions. Seven selected packs and nine additional packs are active; the other two remain imported. The first browser download is about 127 MB. Business rules, staffing, stock and progression use the same game logic.",
   "packs": [
     {
       "id": 229716,

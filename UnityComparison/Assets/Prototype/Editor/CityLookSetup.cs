@@ -40,6 +40,8 @@ public static class CityLookSetup
   // Planting on buildings must not be mistaken for lawn by the terrain shader.
   m.SetFloat("_Foliage",name=="leaf"?1:0);m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
   if(name=="masonry"){var brick=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-masonry.mat");m.SetTexture("_BaseMap",brick.GetTexture("_BaseMap"));m.SetFloat("_TextureMix",.34f);}
+  // Vehicles read their shine from a roughness and metalness map instead of one value.
+  m.SetFloat("_Vehicle",name=="vehicle-paint"?1:name=="vehicle-gloss"?2:name=="vehicle-soft"?3:0);if(name.StartsWith("vehicle-"))m.SetTexture("_VehicleFinish",SurfaceRelief.Map("VehicleFinish.png"));
   EditorUtility.SetDirty(m);materials[name]=m;return m;
  }
  internal static Material Painted(string hex,string finish="paint"){
