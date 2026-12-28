@@ -24,7 +24,7 @@ test('mall migration preserves open floors, tenants, cash and included facility 
 });
 
 test('mall floors require service readiness, completed occupancy/profit history and protected operating cash',()=>{
- let s=fresh().district,b=s.businesses.park;b={...b,cash:b.cash+20000,books:{...b.books!,capital:b.books!.capital+20000},plaza:{...b.plaza!,leasesSigned:4}};s=put(s,b);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}).businesses.park,b);
+ let s=fresh().district,b=s.businesses.park;b={...b,cash:b.cash+200000,books:{...b.books!,capital:b.books!.capital+200000},plaza:{...b.plaza!,leasesSigned:4}};s=put(s,b);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}).businesses.park,b);
  const history=[1,2].map(week=>({week,occupancy:80,profit:100,satisfaction:85,footfall:[100],complete:true}));
  s={...s,week:3};s=put(s,{...b,plaza:{...b.plaza!,depth:{...b.plaza!.depth!,history}}});assert.ok(mallFloorChecks(p,s.businesses.park,s).every(c=>c.met));
  const poor=put(s,{...s.businesses.park,cash:6500});assert.equal(managePlaza(poor,'park',{type:'floor',floor:2}).businesses.park,poor.businesses.park);
@@ -52,15 +52,15 @@ test('overdue tenant rent is a receivable, daily collection never counts the inc
 });
 
 test('mall upkeep accrues as debt without negative cash and retries after funds arrive',()=>{
- let s=fresh().district,b=s.businesses.park;b={...b,cash:0,books:{...b.books!,capital:b.books!.capital-b.cash}};b=startPlazaWeek(b,1);near(b.cash,0);near(b.plaza!.depth!.serviceDue,18);near(b.books!.maintenance,18);balanced(put(s,b));
- assert.ok(protectedObligations(p,b,s).total>=18);b={...b,cash:20,books:{...b.books!,capital:b.books!.capital+20}};b=retryMallCollections(b,1,2);near(b.cash,2);near(b.plaza!.depth!.serviceDue,0);near(b.books!.maintenance,18);balanced(put(s,b));
+ let s=fresh().district,b=s.businesses.park;b={...b,cash:0,books:{...b.books!,capital:b.books!.capital-b.cash}};b=startPlazaWeek(b,1);near(b.cash,0);near(b.plaza!.depth!.serviceDue,640);near(b.books!.maintenance,640);balanced(put(s,b));
+ assert.ok(protectedObligations(p,b,s).total>=640);b={...b,cash:642,books:{...b.books!,capital:b.books!.capital+642}};b=retryMallCollections(b,1,2);near(b.cash,2);near(b.plaza!.depth!.serviceDue,0);near(b.books!.maintenance,640);balanced(put(s,b));
 });
 
 test('play and leisure facilities need actual staff and supplies; assignments and pausing alter coverage without duplicate costs',()=>{
  let s=equipped(2);s=managePlaza(s,'park',{type:'facility',facility:'play'});let b=s.businesses.park;assert.equal(mallFacilityCoverage(b,'play'),0);near(mallAppeal(b),1);
  s=hireBusinessStaff(s,'park','attendant');b=s.businesses.park;near(mallFacilityCoverage(b,'play'),1);near(mallAppeal(b),1.16);
  s=manageMallDepth(s,'park',{type:'assign',role:'attendant',floor:0});assert.equal(mallRoleCoverage(s.businesses.park,'attendant',1),0);assert.equal(mallFacilityCoverage(s.businesses.park,'play'),0);
- s=manageMallDepth(s,'park',{type:'assign',role:'attendant',floor:1});s=manageMallDepth(s,'park',{type:'pause',facility:'play',paused:true});assert.equal(mallFacilityCoverage(s.businesses.park,'play'),0);near(mallWeeklyUpkeep(s.businesses.park),36+45*.25);
+ s=manageMallDepth(s,'park',{type:'assign',role:'attendant',floor:1});s=manageMallDepth(s,'park',{type:'pause',facility:'play',paused:true});assert.equal(mallFacilityCoverage(s.businesses.park,'play'),0);near(mallWeeklyUpkeep(s.businesses.park),2*640+45*.25);
  assert.equal(hireBusinessStaff(fresh().district,'park','operator').businesses.park.hires,undefined);balanced(s);
 });
 
@@ -74,6 +74,7 @@ test('shared-zone jobs consume paper, parts and safety stock at actual cost; mis
 test('real completed mall weeks record weighted occupancy and exact profit for readiness; partial history cannot unlock a floor',()=>{
  let e=fresh();e.district=managePlaza(e.district,'park',{type:'auto',enabled:true});
  for(let week=1;week<=2;week++){e=startEmpireWeek(e);for(let i=0;i<500&&e.district.week===week;i++)e=advanceEmpire(e,1,advanceGame);const b=e.district.businesses.park,report=e.district.closedWeek!.reports.find(r=>r.id==='park')!,h=b.plaza!.depth!.history.at(-1)!;assert.equal(h.week,week);assert.ok(h.complete);near(h.profit,report.profit);assert.ok(h.occupancy>=75);assert.equal(closeMallWeek(b,report),b);balanced(e.district);}
+ const saved=e.district.businesses.park;e.district=put(e.district,{...saved,cash:saved.cash+90000,books:{...saved.books!,capital:saved.books!.capital+90000}});
  assert.ok(mallFloorChecks(p,e.district.businesses.park,e.district).every(c=>c.met));e.district=managePlaza(e.district,'park',{type:'floor',floor:2});assert.equal(e.district.businesses.park.plaza!.openFloors,2);
  const parsed=parseEmpireSave(JSON.stringify(e))!;assert.deepEqual(parsed.district.businesses.park.plaza,e.district.businesses.park.plaza);
 });

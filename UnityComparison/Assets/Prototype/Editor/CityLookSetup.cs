@@ -16,8 +16,9 @@ public static class CityLookSetup
  const string Kit="Assets/Prototype/Art/CityLook",Out=Kit+"/Prepared",City="Assets/ComparisonPrepared";
  static readonly string[] Commercial={"CommercialBrick","CommercialGlass","CommercialMansard","CommercialFlats","CommercialMarket","CommercialDeco","CommercialRow","CommercialFlatsSage","CommercialLoft","CommercialBank","CommercialOffice","CommercialBuff","CommercialTerrace","CommercialMansardRose","CommercialRowCool","CommercialHotel","CommercialHotelRose","CommercialStore","CommercialStoreGrey","CommercialShowroom","CommercialArcade","CommercialStoreSage","CommercialShowroomTeal","CommercialArcadeCream","CommercialArcadeBlue","CommercialOfficeLow","CommercialOfficeBrick"};
  // Buildings look like what the game sells there. Only real apartment sites look residential.
- static readonly string[] Shops={"CommercialStore","CommercialRow","CommercialShowroom","CommercialMarket","CommercialStoreSage","CommercialRowCool","CommercialShowroomTeal","CommercialStoreGrey","CommercialBank"},
-  Dining={"CommercialArcade","CommercialRow","CommercialArcadeCream","CommercialMarket","CommercialArcadeBlue","CommercialRowCool"},
+ static readonly string[] Shops={"CommercialStore","CommercialRow","CommercialShowroom","CommercialMarket","CommercialStoreSage","CommercialRowCool","CommercialShowroomTeal","CommercialStoreGrey","CommercialArcade","CommercialBank","CommercialArcadeCream","CommercialArcadeBlue"},
+  // Restaurants and cafes are one floor, like the ones the player builds; the roof terrace shows once it is unlocked.
+  Dining={"StorefrontDiner","StorefrontCafe","StorefrontBistro","StorefrontModern"},Awnings={"8E3B26","1F5E55","2F4F7A","B0522B","5B3A78","2F6B43"},
   Offices={"CommercialOfficeLow","CommercialGlass","CommercialOfficeBrick","CommercialBank"},
   Hotels={"CommercialHotel","CommercialHotelRose"},
   Flats={"CommercialFlats","CommercialMansard","CommercialBrick","CommercialFlatsSage","CommercialMansardRose","CommercialBuff"};
@@ -35,11 +36,16 @@ public static class CityLookSetup
   if(materials.TryGetValue(name,out var found)&&found)return found;
   string path=Out+"/City-"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
   if(!m){m=new Material(Shader.Find("Business Simulator/Shared City"));AssetDatabase.CreateAsset(m,path);}
-  m.name="City-"+name;m.SetFloat("_Smoothness",name=="glass"?.86f:name=="leaf"?.04f:.16f);m.SetFloat("_Metallic",name=="glass"?.6f:0);m.SetFloat("_Glow",name=="lit"?1:0);
+  m.name="City-"+name;m.SetFloat("_Smoothness",name=="glass"?.86f:name=="leaf"?.04f:name is "gloss" or "tint"?.72f:name=="soft"?.24f:.16f);m.SetFloat("_Metallic",name=="glass"?.6f:name is "gloss" or "tint"?.3f:0);m.SetFloat("_Glow",name=="lit"?1:0);
   // Planting on buildings must not be mistaken for lawn by the terrain shader.
   m.SetFloat("_Foliage",name=="leaf"?1:0);m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
   if(name=="masonry"){var brick=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-masonry.mat");m.SetTexture("_BaseMap",brick.GetTexture("_BaseMap"));m.SetFloat("_TextureMix",.34f);}
   EditorUtility.SetDirty(m);materials[name]=m;return m;
+ }
+ internal static Material Painted(string hex,string finish="paint"){
+  string path=Out+"/City-"+finish+"-"+hex+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+  if(!m){m=new Material(Surface(finish));AssetDatabase.CreateAsset(m,path);}
+  m.CopyPropertiesFromMaterial(Surface(finish));m.name="City-"+finish+"-"+hex;ColorUtility.TryParseHtmlString("#"+hex,out var colour);m.SetColor("_BaseColor",colour);EditorUtility.SetDirty(m);return m;
  }
  static GameObject Prepare(string name){
   var source=AssetDatabase.LoadAssetAtPath<GameObject>(Kit+"/"+name+".glb");if(!source)throw new InvalidOperationException("Run tools/build-city-look.py first: "+name);
@@ -113,9 +119,11 @@ public static class CityLookSetup
   bridge.storefrontLooks=Storefronts.Select(Prepare).ToArray();
   // The first plain shells are no longer drawn; dropping them keeps them out of the download.
   bridge.restaurantExterior=bridge.marketExterior=null;bridge.restaurantExteriors=bridge.marketExteriors=Array.Empty<GameObject>();
-  foreach(var front in bridge.storefrontLooks)foreach(string part in front.name.Contains("Market")?new[]{"base","upper","roof"}:new[]{"base"})if(!front.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(front.name+" has no "+part);
+  foreach(var front in bridge.storefrontLooks)foreach(string part in front.name.Contains("Market")?new[]{"base","upper","roof"}:new[]{"base","closed","terrace"})if(!front.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(front.name+" has no "+part);
   foreach(var tower in bridge.towerLooks)foreach(string part in new[]{"base","a","b","c","roof"})if(!tower.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(tower.name+" has no "+part);
   bridge.interiorItems=PrepareInteriorItems();
+  bridge.comparisonPlane=CityDistricts.Airliner("AirlinerTeal");bridge.secondPlane=CityDistricts.Airliner("AirlinerCoral");
+  bridge.vehiclePrefabs=CityDistricts.Traffic();bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);
   string path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
   try{
    var occupancy=city.GetComponent<CityOccupancy>();var prints=occupancy.buildings.ToList();int homeCount=0,shopCount=0;
@@ -139,21 +147,28 @@ public static class CityLookSetup
     prints.RemoveAll(f=>f.owner==group.name);
     int column=Mathf.RoundToInt(site.x/25),line=Mathf.RoundToInt(site.z/25);if(!kinds.TryGetValue(site.id,out string use))throw new InvalidOperationException("No use recorded for "+site.id+". Run tools/export-commercial-kinds.ts.");
     // Low buildings around the town centre keep the player's own businesses in view.
-    if(site.x> -60&&site.x<115&&site.z> -60&&site.z<135)use="shop";
-    var list=use=="hotel"?Hotels:use=="apartments"?Flats:use=="office"?Offices:use is "restaurant" or "cafe"?Dining:Shops;string family=list==Hotels?"hotels":list==Flats?"apartments":list==Offices?"offices":list==Dining?"restaurants and cafes":"shops";used.TryGetValue(family,out int turnNumber);used[family]=turnNumber+1;int pick=Array.IndexOf(Commercial,list[turnNumber%list.Length]);
+    if(use is not ("restaurant" or "cafe")&&site.x> -60&&site.x<115&&site.z> -60&&site.z<135)use="shop";
+    var list=use=="hotel"?Hotels:use=="apartments"?Flats:use=="office"?Offices:use is "restaurant" or "cafe"?Dining:Shops;string family=list==Hotels?"hotels":list==Flats?"apartments":list==Offices?"offices":list==Dining?"restaurants and cafes":"shops";used.TryGetValue(family,out int turnNumber);used[family]=turnNumber+1;bool dining=list==Dining;
+    var choice=dining?bridge.storefrontLooks.First(s=>s.name==list[use=="cafe"?1:turnNumber%list.Length]):shops[Array.IndexOf(Commercial,list[turnNumber%list.Length])];
     bool south=((column+line*2)%4+4)%4==0;var turn=Quaternion.Euler(0,south?0:180,0);
-    var shop=Object.Instantiate(shops[pick],group);shop.name="City look / "+shops[pick].name;var b=BoundsOf(shop);
-    shop.transform.localScale=Vector3.one*Mathf.Min(1,Mathf.Min(15.4f/b.size.x,15.2f/b.size.z));shop.transform.localRotation=turn;shop.transform.localPosition=new(site.x,.14f,site.z);
+    var shop=Object.Instantiate(choice,group);shop.name="City look / "+choice.name;
+    if(dining)foreach(var r in shop.GetComponentsInChildren<MeshRenderer>()){
+     if(r.name.EndsWith("-terrace"))r.enabled=false;
+     if(r.sharedMaterial.name=="City-paint")r.sharedMaterial=Painted(Awnings[turnNumber%Awnings.Length]);
+    }
+    var b=BoundsOf(shop);
+    shop.transform.localScale=Vector3.one*(dining?Mathf.Min(15.8f/b.size.x,16.6f/b.size.z):Mathf.Min(1,Mathf.Min(15.4f/b.size.x,15.2f/b.size.z)));shop.transform.localRotation=turn;shop.transform.localPosition=new(site.x,.14f,site.z);
     b=BoundsOf(shop);shop.transform.localPosition+=new Vector3(site.x-b.center.x,0,site.z-b.center.z);
     prints.Add(new CityFootprint{owner=group.name,bounds=BoundsOf(shop)});
     var street=Object.Instantiate(streets[shopCount%streets.Length],group);street.name="City look / street furniture";street.transform.localPosition=new(site.x,.12f,site.z);street.transform.localRotation=turn;shopCount++;
    }
    if(homeCount!=data.houses.Length||shopCount<60)throw new InvalidOperationException($"Unexpected city contents: {homeCount} homes, {shopCount} shops.");
-   Roads(city.transform);
+   Roads(city.transform);CityDistricts.Apply(city.transform,data,prints);
    occupancy.buildings=prints.ToArray();int removed=Walks(data,prints);
    PrefabUtility.SaveAsPrefabAsset(city,path);File.WriteAllText(City+"/city.json",JsonUtility.ToJson(data));AssetDatabase.Refresh();
    bridge.sharedCityPrefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);bridge.sharedCityData=AssetDatabase.LoadAssetAtPath<TextAsset>(City+"/city.json");
-   EditorUtility.SetDirty(bridge);EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());AssetDatabase.SaveAssets();
+   bridge.viewCamera.farClipPlane=CityDistricts.ViewDistance;CityDistricts.Horizon();
+   EditorUtility.SetDirty(bridge);EditorUtility.SetDirty(bridge.viewCamera);EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());AssetDatabase.SaveAssets();
    string report=$"CITY_LOOK_APPLIED {homeCount} homes, {shopCount} commercial buildings ({string.Join(", ",used.Select(u=>u.Value+" "+u.Key))}), {prints.Count} footprints, {data.pedestrians.Length} pavement walks ({removed} removed)";
    File.WriteAllText("../artifacts/city-look/placement.txt",report);return report;
   }finally{PrefabUtility.UnloadPrefabContents(city);}
@@ -205,6 +220,10 @@ public static class CityLookSetup
    var image=new Texture2D(1600,900,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1600,900),0,0);image.Apply();File.WriteAllBytes("../artifacts/city-look/unity-"+file+".png",image.EncodeToPNG());
    camera.targetTexture=null;RenderTexture.active=null;Object.DestroyImmediate(image);
   }
+  Shot("wilds-factories",new(190,150,60),new(40,0,-260));Shot("wilds-homes",new(-60,90,120),new(-330,10,-40));Shot("wilds-lake",new(-60,70,-260),new(-150,8,-450));Shot("wilds-tunnel",new(330,34,-340),new(270,8,-480));Shot("wilds-far",new(350,280,390),new(90,2,35));
+  Shot("industrial",new(238,78,-60),new(165,3,-165));Shot("factory",new(128,16,-88),new(100,6,-130));Shot("airport",new(575,90,95),new(440,3,-50));Shot("apron",new(405,18,8),new(450,4,-50));
+  Shot("station",new(322,34,146),new(282,3,88));Shot("civic",new(6,42,150),new(-25,3,95));Shot("town",new(20,46,112),new(10,2,45));Shot("petrol",new(66,9,54),new(76,2,78));
+  Shot("yard",new(110,5,-83),new(98,2,-98));Shot("cars",new(143,4,-88),new(150,1,-97));Shot("gate",new(428,5,-32),new(440,1.5f,-43));Shot("seats",new(476,3.4f,-46),new(470,1.2f,-54));Shot("bridge",new(170,34,215),new(278,8,370));Shot("bridge-far",new(330,30,230),new(278,10,600));Shot("jungle",new(-255,7,-30),new(-330,6,-36));Shot("jungle-high",new(-190,40,-30),new(-330,8,-40));
   Shot("commercial",new(204,62,144),new(146,2,48));Shot("homes",new(-92,48,92),new(-142,2,20));Shot("street",new(162.5f,5,170),new(150,5,120));
   // The mall name signs are added at runtime.
   Shot("trees",new(-12.5f,9,-116),new(8,2,-150));Shot("flowers",new(-5.4f,1.7f,-56.9f),new(-4.4f,.75f,-59));Shot("mall",new(48,62,34),new(2,2,-58));Shot("mall-lot",new(-4,9,-14),new(20,4,-58));Shot("mall-rear",new(66,55,-150),new(0,2,-70));

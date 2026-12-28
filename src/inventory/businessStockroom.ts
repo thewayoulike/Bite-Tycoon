@@ -3,7 +3,7 @@ import {expandedStorage} from '../career/storage';
 import {productUnlocked,storageCapacity,envelopeRemaining,markEnvelopeSpent,reconcileStoreStock,storeLevel,basketQuantity} from '../empire/supermarket';
 import {advanceHotelLaundry} from '../empire/hotelLaundry';
 import {Business,Property,ExpansionState,businessSupplies,propertyById} from '../prototype/expansionModel';
-import {RETAIL_PRODUCTS,retailProductFloor,retailPrice,retailStockLevel,retailDailyDemand,retailStockTarget} from '../empire/retail';
+import {RETAIL_PRODUCTS,retailProductFloor,retailPrice,retailStockLevel,retailDailyDemand,retailStockTarget,recommendedRetailBudget} from '../empire/retail';
 import {retailStorage} from '../empire/retailRange';
 import {protectedObligations} from '../empire/cashProtection';
 import {weatherForDay,weatherDemand} from '../empire/weather';
@@ -78,8 +78,15 @@ export function setBusinessReorder(s:ExpansionState,id:string,itemId:string,rule
  let room=b.stockroom!;if(rule)room=changeRule(room,def,rule);else{const rules={...room.rules};delete rules[itemId];room={...room,rules};}
  return {...s,businesses:{...s.businesses,[id]:{...b,stockroom:room}}};
 }
+/** With the automatic budget, buying follows the products on the shelves; bills and the cash buffer stay protected. */
+function autoBudget(b:Business):Business{
+ if(!b.retail?.store||!b.manager?.auto)return b;
+ const budget=Math.max(b.manager.budget,recommendedRetailBudget(b)),old=b.retail.store.budgets;
+ if(budget===b.manager.budget&&old?.grocery===budget&&old.electronics===budget)return b;
+ return {...b,manager:{...b.manager,budget},retail:{...b.retail,store:{...b.retail.store,budgets:{grocery:budget,electronics:budget}}}};
+}
 export function manageBusinessStockroom(s:ExpansionState,id:string,force=false):ExpansionState{
- const p=propertyById(id)!,b=s.businesses[id];if(!b?.stockroom||!b.manager?.enabled||crewPower(ensureCrew(p,b),'manager',(8+(b.venue?.clock??0)*7*24/180)%24,1)<=0)return s;
+ const p=propertyById(id)!,b=s.businesses[id]&&autoBudget(s.businesses[id]);if(!b?.stockroom||!b.manager?.enabled||crewPower(ensureCrew(p,b),'manager',(8+(b.venue?.clock??0)*7*24/180)%24,1)<=0)return s;
  const day=stockDay(s.week,s.day);if(!force&&b.stockroom.lastManagerDay===day)return s;
  let next={...s,businesses:{...s.businesses,[id]:{...b,stockroom:{...b.stockroom,lastManagerDay:day}}}};
  const views=businessStockViews(p,b,s).filter(v=>!v.definition.locked&&(!b.retail||b.retail.shelves.includes(v.definition.id))&&v.available+v.onOrder<v.rule.minimum);

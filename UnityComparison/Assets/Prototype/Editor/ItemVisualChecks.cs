@@ -77,17 +77,28 @@ public static class ItemVisualChecks
         Object.DestroyImmediate(shop);
         // Rooms are fitted to these shells, so every shell must keep its exact footprint.
         foreach(var front in b.storefrontLooks){
-            var shell=Object.Instantiate(front);var size=Bounds(shell.transform).size;bool grocer=front.name.Contains("Market");Object.DestroyImmediate(shell);
+            var shell=Object.Instantiate(front);bool dining=!front.name.Contains("Market");
+            if(dining)foreach(var r in shell.GetComponentsInChildren<MeshRenderer>())if(r.name.EndsWith("-terrace"))r.enabled=false;
+            var size=Bounds(shell.transform).size;bool grocer=front.name.Contains("Market");Object.DestroyImmediate(shell);
             Require(Mathf.Abs(size.x-(grocer?22.6f:17.8f))<.03f&&Mathf.Abs(size.z-(grocer?20.19f:20.29f))<.03f,"Storefront footprint: "+front.name+" "+size);
         }
+        // Restaurants stay one floor; the roof opens only when it is unlocked.
+        foreach(string design in new[]{"","heritage","garden","modern"})foreach(bool open in new[]{false,true}){
+            var plot=new GameObject("One floor check");plot.transform.position=new(2000,0,2000);
+            Call(b,"Storefront",plot.transform,new BusinessProperty{id="diner"+design,kind="restaurant",design=design,floors=3,terrace=open});
+            Require(!plot.transform.Find("Tower upper")&&plot.transform.Find("Tower terrace")==open&&plot.transform.Find("Tower closed")!=open,"Restaurant roof rule: "+design+" "+open);
+            Object.DestroyImmediate(plot);
+        }
+        for(float t=0;t<400;t+=.5f){float move=BusinessGameBridge.PassengerTrainPosition(t+.5f)-BusinessGameBridge.PassengerTrainPosition(t);Require(move<4.6f&&(move>-.001f||move<-1300),"The passenger train must never jump or reverse: "+t);}
         // One row holding every style the game can choose, including those only new businesses get.
         var row=new GameObject("Storefront row");row.transform.position=new(2000,0,2000);int place=0;
-        foreach(var (kind,design,id) in new[]{("restaurant","","diner"),("restaurant","heritage","a"),("restaurant","garden","b"),("restaurant","modern","c"),("shop","modern","d"),("shop","heritage","e")}){
+        foreach(var (kind,design,id) in new[]{("restaurant","","diner"),("restaurant","heritage","a"),("restaurant","garden","b"),("restaurant","modern","c"),("shop","modern","d"),("shop","heritage","e"),("restaurant","","diner"),("restaurant","heritage","a"),("restaurant","garden","b"),("restaurant","modern","c")}){
             var plot=new GameObject(id);plot.transform.SetParent(row.transform,false);plot.transform.localPosition=new(place++%3*27,0,(place-1)/3*42);
-            Call(b,"Storefront",plot.transform,new BusinessProperty{id=id,kind=kind,design=design,accent="#8c3b34",floors=1});
+            Call(b,"Storefront",plot.transform,new BusinessProperty{id=id,kind=kind,design=design,accent="#8c3b34",floors=1,terrace=place>6});
         }
         Capture(b.viewCamera,row.transform.position+new Vector3(27,20,-46),row.transform.position+new Vector3(27,2,0),"storefronts-front.png");
         Capture(b.viewCamera,row.transform.position+new Vector3(27,26,88),row.transform.position+new Vector3(27,2,42),"storefronts-back.png");
+        Capture(b.viewCamera,row.transform.position+new Vector3(27,24,40),row.transform.position+new Vector3(27,2,84),"storefronts-terrace.png");
         Object.DestroyImmediate(row);
         Require(b.storefrontLooks.Length==6,"All six storefronts must be prepared");
         File.WriteAllText(Output+"native-checks.txt",$"PASS: {catalog.meals.Length} menu identities, {catalog.stock.Length} retail identities, food/packaging scale, two-storey supermarket, pavement-height queries and disabled surfaces. Three native renders saved.");

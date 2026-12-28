@@ -58,5 +58,5 @@ export function repairStation(r:GameState,station:Station):GameState{
 export function buildTerrace(r:GameState):GameState{
  const d=restaurantDepth(r),bills=weeklyWages(r.staff)+crewPremium(r.crew)+r.pendingPayroll.reduce((n,p)=>n+p.amount,0)+(r.cashProtection?.total??0)+(r.manager.reserve??0),cost=1800;
  if(r.phase!=='planning'||(r.restaurantLevel??1)<5||d.terrace||r.money-cost<bills)return r;
- return {...r,money:r.money-cost,advanced:{...d,terrace:true,notice:'Planted waiting terrace opened. Guest patience +20%; upkeep $15/week.'},stats:{...r.stats,upgradeCosts:r.stats.upgradeCosts+cost,totalExpenses:r.stats.totalExpenses+cost}};
+ return {...r,money:r.money-cost,advanced:{...d,terrace:true,notice:'Rooftop terrace opened. Guest patience +20%; upkeep $15/week.'},stats:{...r.stats,upgradeCosts:r.stats.upgradeCosts+cost,totalExpenses:r.stats.totalExpenses+cost}};
 }

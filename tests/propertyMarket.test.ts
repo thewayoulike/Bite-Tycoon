@@ -16,10 +16,10 @@ const fresh=()=>createFastTrackEmpire(structuredClone(INITIAL_STATE));
 const open=(e:ReturnType<typeof fresh>,id:string,tenure:'owned'|'leased'='owned',type?:any)=>applyDistrictUpdate(e,s=>acquire(s,id,tenure,Object.keys(s.businesses)[0],type),INITIAL_STATE);
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<.02,`${a} != ${b}`);
 
-test('new career has $250,000 and no free restaurant; build packages leave a 34–36% buffer',()=>{
+test('new career has $250,000 and no free restaurant; build packages leave a 44–48% buffer',()=>{
  const e=fresh();assert.equal(e.district.market!.ownerCash,250000);assert.equal(Object.keys(e.restaurants).length,0);assert.equal(Object.keys(e.district.businesses).length,0);
  assert.equal(startEmpireWeek(e),e);assert.equal(advanceEmpire(e,200,advanceGame),e);
- for(const [id,balance] of [['built-commercial-restaurant',90000],['built-commercial-shop',85000]] as const){
+ for(const [id,balance] of [['built-commercial-restaurant',120000],['built-commercial-shop',110000]] as const){
   const x=open(fresh(),id,'owned',id.endsWith('restaurant')?'italian':undefined),b=x.district.businesses[id];assert.equal(b.cash,balance);assert.equal(x.district.market!.ownerCash,0);assert.equal(x.district.market!.parcels.commercial,id);assert.equal(x.district.loans.length,0);assert.equal(x.activeRestaurantId,id);
   if(b.retail){assert.equal(b.retail.store!.level,1);assert.ok(inventoryValue(propertyById(id)!,b)>0);assert.ok(b.retail.shelves.every(k=>b.retail!.stock[k]>0));}
   else{const r=x.restaurants[id];assert.equal(r.restaurantLevel,1);assert.ok(r.tables.length>=2);assert.ok(r.staff.waiters>0&&r.staff.chefs>0);for(const recipe of r.recipes.filter(v=>r.activeMenu.includes(v.id)))for(const ingredient of Object.keys(recipe.ingredients))assert.ok(r.inventory[ingredient]>0);}
@@ -64,7 +64,7 @@ test('only food and supermarkets lease; leasing and construction cannot bypass l
 });
 
 test('a supermarket can run alone, close a week, pay next-week wages, and reload without a diner',()=>{
- let e=open(fresh(),'shop');assert.equal(e.district.businesses.shop.cash,105000);assert.equal(Object.keys(e.restaurants).length,0);
+ let e=open(fresh(),'shop');assert.equal(e.district.businesses.shop.cash,130000);assert.equal(Object.keys(e.restaurants).length,0);
  e=startEmpireWeek(e);e=advanceEmpire(e,30,advanceGame);assert.equal(e.district.day,2);assert.ok(e.clock!.time>0);assert.ok(e.district.businesses.shop.venue!.running);
  assert.ok(parseEmpireSave(JSON.stringify(e)));
  for(let n=0;n<310&&e.district.week===1;n++)e=advanceEmpire(e,.5,advanceGame);
@@ -75,17 +75,17 @@ test('a supermarket can run alone, close a week, pay next-week wages, and reload
 
 test('monthly lease accrues expense weekly, debits every four weeks, reserves rent, and retries arrears',()=>{
  const e=open(fresh(),'diner','leased','fastfood'),p=propertyById('diner')!;let b=e.district.businesses.diner;
- assert.equal(leaseReserve(p,b,e.district),720);assert.ok(paymentCalendar(e).some(v=>v.label.includes('Monthly')&&v.date.includes('Week 4')));
+ assert.equal(leaseReserve(p,b,e.district),480);assert.ok(paymentCalendar(e).some(v=>v.label.includes('Monthly')&&v.date.includes('Week 4')));
  const initial=b.cash;
- for(let week=1;week<=3;week++){b=payWeeklyLease(p,b,{week,day:7});assert.equal(b.cash,initial);assert.equal(totalRentLiability(b),week*180);assert.equal(payWeeklyLease(p,b,{week,day:7}),b);}
- b=payWeeklyLease(p,b,{week:4,day:7});assert.equal(b.cash,initial-720);assert.equal(totalRentLiability(b),0);assert.equal(b.leaseTerms!.nextPaymentWeek,8);
- b={...b,cash:100};for(let week=5;week<=8;week++)b=payWeeklyLease(p,b,{week,day:7});assert.equal(b.cash,0);assert.equal(b.leaseDue,620);
- b=retryLease(p,{...b,cash:700},{week:9,day:1});assert.equal(b.cash,80);assert.equal(b.leaseDue,0);assert.equal(e.district.loans.length,0);
+ for(let week=1;week<=3;week++){b=payWeeklyLease(p,b,{week,day:7});assert.equal(b.cash,initial);assert.equal(totalRentLiability(b),week*120);assert.equal(payWeeklyLease(p,b,{week,day:7}),b);}
+ b=payWeeklyLease(p,b,{week:4,day:7});assert.equal(b.cash,initial-480);assert.equal(totalRentLiability(b),0);assert.equal(b.leaseTerms!.nextPaymentWeek,8);
+ b={...b,cash:100};for(let week=5;week<=8;week++)b=payWeeklyLease(p,b,{week,day:7});assert.equal(b.cash,0);assert.equal(b.leaseDue,380);
+ b=retryLease(p,{...b,cash:700},{week:9,day:1});assert.equal(b.cash,320);assert.equal(b.leaseDue,0);assert.equal(e.district.loans.length,0);
 });
 
 test('opening purchase accounts reconcile; second property is funded by a separate repayable loan',()=>{
  let e=open(fresh(),'shop');let b=e.district.businesses.shop,p=propertyById('shop')!,f=venueFinancials(p,b,e.district);near(f.assets,250000);near(f.assets,f.liabilities+f.equity);assert.equal(f.profit,0);assert.equal(f.book.revenue,0);
- e=open(e,'cafe','leased','cafe');assert.equal(e.district.businesses.shop.cash,88000);assert.equal(e.restaurants.cafe.money,5000);assert.equal(e.district.market!.level,1);assert.equal(e.district.loans.length,1);assert.equal(e.district.loans[0].principal,17000);
+ e=open(e,'cafe','leased','cafe');assert.equal(e.district.businesses.shop.cash,115000);assert.equal(e.restaurants.cafe.money,5000);assert.equal(e.district.market!.level,1);assert.equal(e.district.loans.length,1);assert.equal(e.district.loans[0].principal,15000);
  f=venueFinancials(p,e.district.businesses.shop,e.district);near(f.assets,f.liabilities+f.equity);assert.equal(f.profit,0);assert.ok(parseEmpireSave(JSON.stringify(e)));
 });
 

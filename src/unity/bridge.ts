@@ -24,7 +24,7 @@ const cast=(role:GameCharacterRole,seed:string|number,id?:string)=>{const member
 let lastStructureKey='';
 let currentLayoutVersion=1;
 let cachedPropertiesKey='';
-let cachedProperties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number}[]=[];
+let cachedProperties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number;terrace?:boolean}[]=[];
 
 function structureSignature(district:ExpansionState,restaurants:Record<string,GameState>,focus:string|null){
  const bizKeys=Object.keys(district.businesses).sort().map(id=>{
@@ -40,15 +40,15 @@ export function unityFrame(input:UnityWorldInput,view:UnityView){
  const {district,restaurants,focus}=input;
  const sig=structureSignature(district,restaurants,focus);
  if(sig!==lastStructureKey){lastStructureKey=sig;currentLayoutVersion++;}
- const propSig=`${sig}:${Object.keys(district.businesses).map(id=>`${district.businesses[id]?.stock??100}:${restaurants[id]?.frameColor??''}:${restaurants[id]?.wallColor??''}`).join(',')}`;
+ const propSig=`${sig}:${Object.keys(district.businesses).map(id=>`${district.businesses[id]?.stock??100}:${restaurants[id]?.frameColor??''}:${restaurants[id]?.wallColor??''}:${restaurants[id]?.advanced?.terrace?1:0}`).join(',')}`;
  if(propSig!==cachedPropertiesKey){
   const ids=new Set([...PROPERTIES.map(p=>p.id),...Object.keys(district.businesses)]);
-  const properties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number}[]=[...ids].flatMap(id=>{
+  const properties:{id:string;name:string;kind:string;x:number;z:number;owned:boolean;tenure?:'owned'|'leased';offer:string;floors:number;exteriorFloors?:number;preserveExterior?:boolean;siteId?:string;cityCategory?:string;accent:string;wall?:string;existing?:boolean;design:string;stock:number;terrace?:boolean}[]=[...ids].flatMap(id=>{
    const business=district.businesses[id],p=propertyById(id,business);if(!p)return [];
    const listing=listedPropertyIdentity(id),offer=corePropertyOffer(p,district.market?.listingSeed,district.week);
    const floors=business?.lodging?.openFloors??business?.plaza?.openFloors??(business?.retail?.electronicsUnlocked?2:1);
    const exteriorFloors=listing?commercialArchitecture(listing.plot.id).floors:id==='park'?5:id==='hotel'?4:id==='apartments'?5:p.kind==='shop'?1:floors;
-   return [{id,name:business?p.name:district.market?offer.name:p.name,kind:p.kind,x:p.position[0],z:p.position[2],owned:!!business,tenure:business?.tenure,offer:business?.mallCompany?'internal':business?'owned':district.market?offer.mode:'purchase',floors,exteriorFloors,preserveExterior:!!listing,siteId:listing?.plot.id,existing:!!listing,accent:restaurants[id]?.frameColor??p.accent,wall:restaurants[id]?.wallColor,design:p.design??'',stock:business?.retail?retailStockLevel(business.retail):business?.stock??100}];
+   return [{id,name:business?p.name:district.market?offer.name:p.name,kind:p.kind,x:p.position[0],z:p.position[2],owned:!!business,tenure:business?.tenure,offer:business?.mallCompany?'internal':business?'owned':district.market?offer.mode:'purchase',floors,exteriorFloors,preserveExterior:!!listing,siteId:listing?.plot.id,existing:!!listing,accent:restaurants[id]?.frameColor??p.accent,wall:restaurants[id]?.wallColor,terrace:!!restaurants[id]?.advanced?.terrace,design:p.design??'',stock:business?.retail?retailStockLevel(business.retail):business?.stock??100}];
   });
   for(const plot of district.market?LAND_PLOTS:[]){
    if(district.market?.parcels[plot.id])continue;

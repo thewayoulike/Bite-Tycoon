@@ -61,14 +61,14 @@ export const showPropertyLabel=(modern:boolean,owned:boolean,near:boolean,select
 export function earnedPlayerLevel(restaurants:Record<string,GameState>,businesses:Record<string,Business>,previous=1){
   return Math.max(previous,1,...Object.values(restaurants).map(r=>r.restaurantLevel??1),...Object.values(businesses).map(b=>b.retail?.store?.level??b.lodging?.openFloors??b.plaza?.openFloors??1));
 }
-const PURCHASE:Record<string,number>={diner:100_000,cafe:60_000,bistro:85_000,shop:145_000,hotel:28_000,apartments:36_000,park:48_000};
-const LEASE:Record<string,number>={diner:18_000,cafe:12_000,bistro:20_000,shop:24_000};
-const CONSTRUCTION:Partial<Record<BusinessKind,number>>={restaurant:160_000,shop:165_000,hotel:38_000,apartments:46_000,plaza:64_000};
+const PURCHASE:Record<string,number>={diner:100_000,cafe:60_000,bistro:85_000,shop:120_000,hotel:80_000,apartments:50_000,park:240_000};
+const LEASE:Record<string,number>={diner:18_000,cafe:10_000,bistro:20_000,shop:24_000};
+const CONSTRUCTION:Partial<Record<BusinessKind,number>>={restaurant:130_000,shop:140_000,hotel:100_000,apartments:65_000,plaza:280_000};
 export function acquisitionQuote(p:Property,method:AcquisitionRecord['method'],modern=true){
   const construction=constructionIdentity(p.id),listing=listedPropertyIdentity(p.id),variation=listing?addressHash(p.id)%5:0;
-  const cost=method==='construction'?((CONSTRUCTION[p.kind]??0)+(['hotel','apartments','plaza'].includes(p.kind)?Math.max(0,(construction?.plot.land??0)-15_000):0)):modern?listing?(method==='lease'?(p.kind==='shop'?24_000:18_000):p.kind==='hotel'?58_000:p.kind==='apartments'?68_000:p.kind==='shop'?95_000:70_000)+variation*(method==='lease'?1500:5000):(method==='lease'?LEASE[p.id]:PURCHASE[p.id])??0:method==='lease'?p.deposit:p.buy;
+  const cost=method==='construction'?((CONSTRUCTION[p.kind]??0)+(['hotel','apartments','plaza'].includes(p.kind)?Math.max(0,(construction?.plot.land??0)-15_000):0)):modern?listing?(method==='lease'?(p.kind==='shop'?24_000:18_000):p.kind==='hotel'?80_000:p.kind==='apartments'?50_000:p.kind==='shop'?95_000:70_000)+variation*(method==='lease'?1500:5000):(method==='lease'?LEASE[p.id]:PURCHASE[p.id])??0:method==='lease'?p.deposit:p.buy;
   const land=method==='construction'?(construction?.plot.land??0):modern&&method==='purchase'?Math.round(cost*.25):0;
-  const weeklyRent=method==='lease'?(listing?(p.kind==='shop'?155:180)+variation*15:p.id==='diner'?180:p.rent):0;
+  const weeklyRent=method==='lease'?(listing?(p.kind==='shop'?155:120)+variation*15:p.kind==='shop'?p.rent:p.kind==='cafe'?85:120):0;
   const leaseEntry=method==='lease'?Math.round(cost*.2):0;
   return {cost,land,building:Math.max(0,cost-land),leaseEntry,fitOut:method==='lease'?cost-leaseEntry:0,weeklyRent,monthlyRent:weeklyRent*4,level:propertyLevel(p.kind),workingCash:modern?(['hotel','apartments','plaza'].includes(p.kind)?12_000:5_000):300};
 }

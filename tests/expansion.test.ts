@@ -72,11 +72,11 @@ test('sales and rent settle separately and delayed wages debit each employer onc
   assert.equal(next.businesses.diner.cash,before.diner);
   assert.equal(next.businesses.cafe.cash,before.cafe);
   next=nextDay(next);
-  assert.equal(next.businesses.diner.cash,before.diner-59+52.5);
-  assert.equal(next.businesses.cafe.cash,before.cafe-75-52.5);
+  assert.equal(next.businesses.diner.cash,before.diner-59+26.25);
+  assert.equal(next.businesses.cafe.cash,before.cafe-75-26.25);
   assert.equal(next.payroll.length,0);
   assert.deepEqual(nextDay(next).businesses,next.businesses);
-  assert.equal(next.loans[0].outstanding,active.loans[0].outstanding-52.5);
+  assert.equal(next.loans[0].outstanding,active.loans[0].outstanding-26.25);
   assert.equal(next.loans[0].repayment?.due,0);
 });
 

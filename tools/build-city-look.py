@@ -341,10 +341,7 @@ def market(name="CommercialMarket"):
     k = Kit(name, 25); w, d, h = 15.4, 14.6, 5.6; s = body(k, 0, 0, w, d, 0, h, "#bb7a5a"); shopfront(s["F"], 4.5, "#2f3f3d", "#2f5a50", "#e9dcc0", 5)
     for key in "LRB":
         for i in range(4): window(s[key], (i - 1.5) * 3.4, 2.9, 2.2, 2.4, "#efe6d2", True, 2)
-    for i in range(3):
-        z0 = -d / 2 + i * d / 3; z1 = z0 + d / 3; a = w / 2 + .15
-        k.hull([[(-a, h, z0), (a, h, z0), (a, h + 2.6, z0 + .5), (-a, h + 2.6, z0 + .5)], [(-a, h + 2.6, z0 + .5), (a, h + 2.6, z0 + .5), (a, h, z1), (-a, h, z1)], [(-a, h, z0), (-a, h + 2.6, z0 + .5), (-a, h, z1)], [(a, h, z0), (a, h + 2.6, z0 + .5), (a, h, z1)]], "#6f7f80")
-        for j in range(6): k.poly([(-a + .3 + j * 2.55, h + .4, z0 + .04), (-a + 2.6 + j * 2.55, h + .4, z0 + .04), (-a + 2.6 + j * 2.55, h + 2.3, z0 + .4), (-a + .3 + j * 2.55, h + 2.3, z0 + .4)], "#7d98a1", "glass", (0, h, z0 + 3))
+    roof(k, 0, 0, w, d, h, "#bb7a5a", "#c9c2b0", .75, True)
     s["F"].box(0, h + .1, .1, w + .3, .4, .3, "#efe6d2")
     return k
 
@@ -503,9 +500,14 @@ def street():
     for i in range(6): shrub(k, ((i - 2.5) * .35, .62, .07 * (-1) ** i), .25, None, 2, ["pink", "white", "yellow", "violet", "red", "white"][i])
     yield k
     k = Kit("StreetBench")
-    for i in range(3): k.box((0, .46, -.18 + i * .17), (1.7, .05, .13), "#a47a50", bottom=True)
-    for i in range(2): k.box((0, .7 + i * .18, .26), (1.7, .13, .05), "#a47a50")
-    for x in (-.65, .65): k.box((x, .22, 0), (.07, .44, .45), dark); k.box((x, .65, .29), (.07, .5, .05), dark)
+    # Narrow timber slats on curved iron ends with arm rests.
+    for i in range(5): k.box((0, .46 - (i == 0) * .012, -.22 + i * .1), (1.7, .03, .08), "#a47a50", bottom=True)
+    for i in range(4): k.hull([[(e * .85, .56 + i * .11 + a, .235 + i * .025 + a * .22 + b) for a, b in ((0, 0), (.08, 0), (.08, .028), (0, .028))] for e in (-1, 1)] + [[(e * .85, .56 + i * .11 + a, .235 + i * .025 + a * .22 + b) for e, a in ((-1, 0), (1, 0), (1, .08), (-1, .08))] for b in (0, .028)] + [[(e * .85, .56 + i * .11 + a, .235 + i * .025 + a * .22 + b) for e, b in ((-1, 0), (1, 0), (1, .028), (-1, .028))] for a in (0, .08)], "#a47a50")
+    def bar(x, pts, w=.022):
+        for (z0, y0), (z1, y1) in zip(pts, pts[1:]):
+            l = math.hypot(z1 - z0, y1 - y0) or 1; nz, ny = -(y1 - y0) / l * w, (z1 - z0) / l * w; q = [(y0 + ny, z0 + nz), (y1 + ny, z1 + nz), (y1 - ny, z1 - nz), (y0 - ny, z0 - nz)]
+            k.hull([[(x + e * w, a, b) for a, b in q] for e in (-1, 1)] + [[(x - w, *q[i]), (x + w, *q[i]), (x + w, *q[(i + 1) % 4]), (x - w, *q[(i + 1) % 4])] for i in range(4)], dark)
+    for x in (-.68, .68): bar(x, ((-.27, 0), (-.24, .2), (-.25, .43), (.2, .43), (.26, .6), (.36, 1.0))); bar(x, ((.2, .43), (.22, .2), (.32, 0))); bar(x, ((-.25, .43), (-.26, .62), (-.18, .67), (.27, .66)))
     yield k
     k = Kit("StreetShelter"); k.box((0, 2.55, 0), (3.6, .12, 1.5), "#e6e3da", bottom=True)
     for x in (-1.7, 1.7): k.box((x, 1.25, .6), (.09, 2.5, .09), dark); k.box((x, 1.25, -.4), (.09, 2.5, .09), dark)

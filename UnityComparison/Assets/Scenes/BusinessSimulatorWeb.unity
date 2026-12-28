@@ -18,8 +18,8 @@ RenderSettings:
   m_FogColor: {r: 0.68, g: 0.77, b: 0.8, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 270
-  m_LinearFogEnd: 850
+  m_LinearFogStart: 380
+  m_LinearFogEnd: 2100
   m_AmbientSkyColor: {r: 0.68, g: 0.78, b: 0.88, a: 1}
   m_AmbientEquatorColor: {r: 0.59, g: 0.61, b: 0.6, a: 1}
   m_AmbientGroundColor: {r: 0.35, g: 0.34, b: 0.3, a: 1}
@@ -167,10 +167,17 @@ MonoBehaviour:
   - {fileID: 4673034224810612583, guid: 6bd40094742bf2545af53d941ff0f4c0, type: 3}
   treePrefab: {fileID: 2750903758641383746, guid: cb888c367342dfc4f849ee64e977a3ea, type: 3}
   vehiclePrefabs:
-  - {fileID: 6911159399971635480, guid: 09883fc0d1ec894438eea80659c688ca, type: 3}
-  - {fileID: 6206531944663090055, guid: c9c2d0aa4d263d74b99e303116a70735, type: 3}
-  - {fileID: 579822072042836475, guid: bcd3be808b5adef44ad2ec3e794c88e4, type: 3}
-  - {fileID: 6823459318590784385, guid: 8970ea340f58cf34aa98464068e81b2b, type: 3}
+  - {fileID: 1698136700920436729, guid: 54a5886e9e3146b4b9804afa7b211478, type: 3}
+  - {fileID: 2872701055944013306, guid: 6533be00ca3a6974ebf53494e1cb6faa, type: 3}
+  - {fileID: 1738165688756127990, guid: e3adf08cf69eee64995cddef3e333c22, type: 3}
+  - {fileID: 1988016226320281206, guid: 92415bcc0791c7546bf40abde4f454d7, type: 3}
+  - {fileID: 3934686118316829069, guid: 15ad44dea63bf1b4c987aaa20294f616, type: 3}
+  - {fileID: 4878991307307175760, guid: ed3fd3c25d8581e459d8fd919c265cc6, type: 3}
+  - {fileID: 7699031089677333996, guid: 5d8049bd0bd98994d94b9600aec8c17e, type: 3}
+  - {fileID: 337570238376208506, guid: c08ac9876fcf7aa46ad81b313ddb8c41, type: 3}
+  - {fileID: 4800672847393053009, guid: 6b78416c986a54349bd95ab59c6e940a, type: 3}
+  - {fileID: 8348100573805205502, guid: b096148337cef704e9999911672f65bd, type: 3}
+  - {fileID: 3842405811773059248, guid: 210b213ef8185334d959e4b324113326, type: 3}
   plaster: {fileID: 2100000, guid: 6081c955a4c8859488913444feda1e14, type: 2}
   brick: {fileID: 2100000, guid: 0ecbba8f12f75c444939eb993ccd61db, type: 2}
   wood: {fileID: 2100000, guid: 5c2cbb0479e8b6c4ba01ed5a9d88c18e, type: 2}
@@ -248,8 +255,9 @@ MonoBehaviour:
   - {fileID: 4787639537105511760, guid: 0ce88fc3af1a3374ba8515290f2e8a1a, type: 3}
   - {fileID: 5673201110446431906, guid: aa9e4f81a1696fb4484e54fe250168c6, type: 3}
   - {fileID: 2875878065242913229, guid: 2f6ca4575dffecb49a1a8bc3dd494418, type: 3}
-  comparisonPlane: {fileID: 437415583080696995, guid: a0c1cdd1db76815478a3a70751fb00a4, type: 3}
-  comparisonTruck: {fileID: 4251272132662987826, guid: c493b5f7c08226b4eb8523d927c5ef54, type: 3}
+  comparisonPlane: {fileID: 1952738990972616973, guid: b94edfbd033e96e46852755e9b54c6d1, type: 3}
+  secondPlane: {fileID: 3483264379645521739, guid: e21811152e345c14db559ac30602d4a4, type: 3}
+  comparisonTruck: {fileID: 1969651490443947831, guid: d3542788d35157f4d915d82b3158bdbf, type: 3}
 --- !u!4 &212621009
 Transform:
   m_ObjectHideFlags: 0
@@ -538,7 +546,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.15
-  far clip plane: 1100
+  far clip plane: 2600
   field of view: 43
   orthographic: 0
   orthographic size: 5

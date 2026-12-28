@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameWorld3D } from './components/GameWorld3D';
-import { useDialogFocus } from './ui/dialogFocus';
+import {ManagementWindow,managementMenu,screenIcon,type ManagementScreen} from './components/ManagementWindow';
 import {RestaurantManagerStatus} from './components/RestaurantManagerStatus';
 import {BusinessInventory} from './empire/BusinessInventory';
 import {BusinessPurchasing} from './empire/BusinessPurchasing';
@@ -43,40 +43,23 @@ import {isOpeningRestaurant,restaurantPantryIds} from './restaurantTypes';
 import {restaurantLevel,restaurantMenuLimit} from './restaurantProgression';
 import {businessFinance} from './empire/empire';
 import {districtAlerts} from './empire/districtAlerts';
-import {weeklyProfitLoss} from './empire/weeklyFinance';
 import {WorldPropertyPanel,WorldWeekReport} from './empire/WorldPropertyPanel';
 import type {ManagementTab,RestaurantSection} from './prototype/BusinessManagement';
 import './graphics/gameLook.css';
 import './graphics/forestHud.css';
 import './graphics/managementConsole.css';
+import './graphics/planningWindows.css';
 
 const ResearchLabModal = lazy(() => import('./components/ResearchLabModal').then(m => ({ default: m.ResearchLabModal })));
 const InventoryModal = lazy(() => import('./components/InventoryModal').then(m => ({ default: m.InventoryModal })));
 const RecipesModal = lazy(() => import('./components/RecipesModal').then(m => ({ default: m.RecipesModal })));
-const StatsModal = lazy(() => import('./components/StatsModal').then(m => ({ default: m.StatsModal })));
+const FinancialReport = lazy(() => import('./empire/FinancialReport').then(m => ({ default: m.FinancialReport })));
 const AnalysisModal = lazy(() => import('./components/AnalysisModal').then(m => ({ default: m.AnalysisModal })));
 const UpgradesModal = lazy(() => import('./components/UpgradesModal').then(m => ({ default: m.UpgradesModal })));
 
-function ManagementDialog({ onClose, labelledBy, children }: { onClose: () => void; labelledBy: string; children: React.ReactNode }) {
-  const focus = useDialogFocus<HTMLDivElement>(onClose);
-  return (
-    <motion.div
-      ref={focus.ref}
-      onKeyDown={focus.onKeyDown}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={labelledBy}
-      tabIndex={-1}
-      initial={{ scale: 0.94, y: 16 }}
-      animate={{ scale: 1, y: 0 }}
-      exit={{ scale: 0.94, y: 16 }}
-      className="mc-panel management-console w-full max-w-5xl max-h-[90vh] flex flex-col font-mono shadow-2xl border-4 border-[#373737] outline-none"
-      onClick={e => e.stopPropagation()}
-    >
-      {children}
-    </motion.div>
-  );
-}
+/** Saved links and the proposal page use these older ids for two of the shared screens. */
+const MENU_ID:Partial<Record<ManagementScreen,string>>={prices:'recipes',financials:'stats'};
+const TAB_SCREEN:Record<string,ManagementScreen>={recipes:'prices',stats:'financials'};
 
 const originalWarn = console.warn;
 console.warn = (...args) => {
@@ -94,7 +77,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
   const [firstMarketHidden,setFirstMarketHidden]=useState(false);
   const firstAcquisition=!!district.market&&!Object.keys(district.businesses).length;
   const [deskPane,setDeskPane]=useState<'guide'|'storage'>('guide');
-  const [activeTab, setActiveTab] = useState<'restaurant' | 'upgrades' | 'recipes' | 'inventory' | 'stats' | 'analysis' | 'lab'>('restaurant');
+  const [activeTab, setActiveTab] = useState<'restaurant' | 'operations' | 'staff' | 'upgrades' | 'recipes' | 'inventory' | 'stats' | 'analysis' | 'lab'>('restaurant');
   const [focusedProperty,setFocusedProperty]=useState<string|null>(prototype||!Object.keys(district.businesses).length?null:empire.activeRestaurantId);
   const [selectedProperty,setSelectedProperty]=useState<string|null>(null);
   const [propertyTab,setPropertyTab]=useState<ManagementTab>('run');
@@ -114,12 +97,12 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
     const header=headerRef.current;
     const observer=new ResizeObserver(()=>{
       setHudBottom(header.getBoundingClientRect().bottom-(header.closest('.game-ui')?.getBoundingClientRect().top??0)+12);
-      if(dockRef.current)setDockHeight(dockRef.current.getBoundingClientRect().height);
+      setDockHeight(dockRef.current?.getBoundingClientRect().height??0);
     });
     observer.observe(header);
     if(dockRef.current)observer.observe(dockRef.current);
     return ()=>observer.disconnect();
-  },[gamePhase,firstAcquisition]);
+  },[gamePhase,firstAcquisition,!!focusedProperty]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -184,11 +167,10 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
       setFocusedProperty(shownId);
       if(id==='inventory'){enterBuilding(shownId,'inventory');return;}
       setActiveTab('restaurant');
-      setInsideVenue(shownId);setSelectedProperty(shownId);setPropertyTab(id==='upgrades'?'staff':id==='bookings'?'bookings':id==='inventory'?'inventory':id==='stats'?'reports':id==='recipes'?'prices':id==='layouts'?'upgrades':id==='loans'?'finance':'run');
+      setInsideVenue(shownId);setSelectedProperty(shownId);setPropertyTab(id==='bookings'||id==='staff'||id==='upgrades'?id:id==='stats'?'reports':id==='recipes'?'prices':'run');
       return;
     }
     setFocusedProperty(empire.activeRestaurantId);setSelectedProperty(null);
-    if(id==='layouts'){setActiveTab('restaurant');return;}
     setActiveTab(activeTab===id?'restaurant':id as typeof activeTab);
   };
 
@@ -203,7 +185,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
     if(empire.restaurants[id]){
       actions.enterRestaurant(id);setSelectedProperty(screen==='loans'?id:null);
       setPropertyTab('finance');setInsideVenue(null);
-      setActiveTab(inside||screen==='loans'||screen==='layouts'?'restaurant':screen as RestaurantSection);
+      setActiveTab(inside||screen==='loans'?'restaurant':(screen==='upgrades'?'staff':screen==='layouts'?'upgrades':screen) as RestaurantSection);
     }else{
       setInsideVenue(id);setActiveTab(screen==='inventory'?'inventory':'restaurant');
       setSelectedProperty(inside||screen==='inventory'?null:id);
@@ -289,7 +271,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
               <button
                 onClick={() => navigate('inventory')}
                 className="hud-stock-alert"
-                title="Critical low stock in active recipes! Click to open Pantry."
+                title="Critical low stock in active recipes! Click to open Inventory."
               >
                 <AlertTriangle size={14} aria-hidden="true" />
                 <span>Low stock ·</span>
@@ -378,34 +360,18 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
           </div>
         </header>
 
-        {/* Bottom Hotbar Navigation Dock */}
-        <div className="game-dock p-2 flex justify-center pointer-events-auto pb-4">
+        {/* One business's menu: only while that business is open, never over the neighborhood map. */}
+        {focusedProperty&&<div className="game-dock p-2 flex justify-center pointer-events-auto pb-4">
           <nav
             ref={dockRef}
             aria-label="Business management"
             className="game-dock-panel"
           >
-            {(nonFood?[
-              {id:'district',label:'Neighborhood',icon:<Building2 size={18}/>,badge:null},
-              {id:'restaurant',label:'Operations',icon:<Building2 size={18}/>,badge:null},
-              {id:'recipes',label:shownProperty.kind==='shop'?'Products & Prices':shownProperty.kind==='hotel'?'Rooms & Rates':shownProperty.kind==='apartments'?'Homes & Rents':shownProperty.kind==='plaza'?'Shops & Rents':'Offers & Prices',icon:<BookOpen size={18}/>,badge:null},
-              ...(['hotel','apartments','plaza'].includes(shownProperty.kind)?[{id:'bookings',label:shownProperty.kind==='hotel'?'Bookings':shownProperty.kind==='plaza'?'Tenants & Leases':'Applications & Leases',icon:<BookOpen size={18}/>,badge:null}]:[]),
-              {id:'upgrades',label:'Staff',icon:<Users size={18}/>,badge:null},
-              {id:'inventory',label:'Inventory',icon:<Package size={18}/>,badge:null},
-              {id:'layouts',label:'Upgrades',icon:<ArrowUpCircle size={18}/>,badge:null},
-              {id:'stats',label:'Financials',icon:<DollarSign size={18}/>,badge:null},
-              {id:'loans',label:'Loans',icon:<DollarSign size={18}/>,badge:null},
-            ]:[
-              { id: 'district', label: 'Neighborhood', icon: <Building2 size={18} />, badge: null },
-              { id: 'upgrades', label: 'Staff & Shop', icon: <ArrowUpCircle size={18} />, badge: null },
-              { id: 'recipes', label: 'Menu & Prices', icon: <BookOpen size={18} />, badge: null },
-              { id: 'lab', label: 'Research Lab', icon: <Beaker size={18} />, badge: state.money >= 2500 ? '⭐' : null },
-              { id: 'inventory', label: 'Pantry', icon: <Package size={18} />, badge: lowStockCount > 0 ? `${lowStockCount}!` : null },
-              { id: 'stats', label: 'Financials', icon: <Users size={18} />, badge: null },
-              { id: 'analysis', label: 'Sales Mix', icon: <TrendingUp size={18} />, badge: null },
-              { id: 'loans', label: 'Loans', icon: <DollarSign size={18} />, badge: null }
-            ]).map((tab) => {
-              const panelNavId={run:'restaurant',prices:'recipes',bookings:'bookings',staff:'upgrades',inventory:'inventory',upgrades:'layouts',reports:'stats',finance:'loans'}[propertyTab];
+            {[{id:'district',label:'Neighborhood',icon:<Building2 size={18}/>,badge:null as string|null},...managementMenu(shownProperty).map(item=>({
+              id:MENU_ID[item.screen]??item.screen,label:item.label,icon:screenIcon(item.screen),
+              badge:nonFood?null:item.screen==='inventory'&&lowStockCount>0?`${lowStockCount}!`:item.screen==='lab'&&state.money>=2500?'⭐':null,
+            }))].map((tab) => {
+              const panelNavId={run:'operations',prices:'recipes',bookings:'bookings',staff:'staff',inventory:'inventory',upgrades:'upgrades',reports:'stats',finance:'loans'}[propertyTab];
               const isActive = tab.id==='district'?!focusedProperty:selectedProperty===shownId?tab.id===panelNavId:activeTab === tab.id;
               return (
                 <button
@@ -430,13 +396,13 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
               );
             })}
           </nav>
-        </div>
+        </div>}
       </div>
 
       {focusedRestaurant&&!selectedProperty&&<details className="shift-dashboard absolute z-20 rounded-xl bg-[#faf7ef]/95 border border-stone-300 px-4 py-2 shadow-sm">
         <summary><strong>{shiftLabel(state)}</strong><span>Week {state.week} · {payroll?`Wages owed: $${payroll.amount.toFixed(0)}`:'Goals & shift details'}</span></summary>
         <div className="shift-details"><p>{state.phase === 'planning' ? `${settings(empire).weekMinutes} minutes of service per week at 1×` : `Week ${state.week} · Day ${dayOfWeek}`}</p>
-        <button className="text-left text-sm mt-1 text-emerald-800 font-semibold" onClick={() => setActiveTab('upgrades')}>{milestone.text} · {milestone.current}/{milestone.target}</button>
+        <button className="text-left text-sm mt-1 text-emerald-800 font-semibold" onClick={() => setActiveTab(/waiter|cleaner|manager/i.test(milestone.text)?'staff':'upgrades')}>{milestone.text} · {milestone.current}/{milestone.target}</button>
         {payroll && <p className="text-xs text-stone-600 mt-1">Wages owed: ${payroll.amount.toFixed(2)} · paid after Day 3, Week {payroll.dueWeek}</p>}
         <p className="text-xs text-stone-500 mt-1">{Object.keys(empire.district.businesses).length} business{Object.keys(empire.district.businesses).length===1?'':'es'} · cash stays with {businessName} · {gameOptions?.persist===false?'sample session · not saved':watching?'another tab is playing this save':saveError?'saving unavailable':saveKept?'previous save kept · this session is stored separately':'autosaved'}</p>
         </div>
@@ -510,56 +476,8 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
       {/* Main Feature Modals Overlay */}
       <AnimatePresence>
         {activeTab !== 'restaurant' && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 pointer-events-auto"
-            onClick={() => setActiveTab('restaurant')}
-          >
-            <ManagementDialog
-              labelledBy="management-console-title"
-              onClose={() => setActiveTab('restaurant')}
-            >
-              {/* Window Title Bar */}
-              <div className="mc-panel-header p-3 sm:p-4 flex justify-between items-center shrink-0 border-b-4 border-[#8b8b8b]">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 mc-slot flex items-center justify-center bg-[#475569] text-yellow-300">
-                    {activeTab === 'upgrades' ? <ArrowUpCircle size={20} /> :
-                     activeTab === 'recipes' ? <BookOpen size={20} /> :
-                     activeTab === 'lab' ? <Beaker size={20} /> :
-                     activeTab === 'stats' ? <Users size={20} /> :
-                     activeTab === 'analysis' ? <TrendingUp size={20} /> :
-                     <Package size={20} />}
-                  </div>
-                  <div>
-                    <h2 id="management-console-title" className="text-base sm:text-xl font-black uppercase tracking-wider text-[#2b2b2b] drop-shadow-sm leading-none">
-                      {activeTab === 'upgrades' ? 'Staff, Equipment & Operations' :
-                       activeTab === 'recipes' ? 'Menu & Prices' :
-                       activeTab === 'lab' ? 'Culinary Research & Development' :
-                       activeTab === 'stats' ? 'Financial Reports' :
-                       activeTab === 'analysis' ? 'Sales Mix & Performance Analytics' :
-                       nonFood?'Inventory':'Pantry'}
-                    </h2>
-                    <span className="text-[9px] font-bold text-[#555555] uppercase">
-                      Business Simulator Management Console
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setActiveTab('restaurant')}
-                  className="w-8 h-8 sm:w-9 sm:h-9 mc-button-red flex items-center justify-center font-black text-sm shadow active:scale-95"
-                  title="Close Window"
-                  aria-label="Close Window"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Modal Body Container */}
+          <ManagementWindow key="management" p={shownProperty} b={district.businesses[nonFood?shownId:empire.activeRestaurantId]} screen={TAB_SCREEN[activeTab]??activeTab as ManagementScreen} cash={nonFood?district.businesses[shownId].cash:state.money} onClose={() => setActiveTab('restaurant')}>
               <CashForecastContext.Provider value={{cash:state.money,protectedCash:protectedObligations(propertyById(empire.activeRestaurantId)!,district.businesses[empire.activeRestaurantId],district,state).total+state.manager.reserve,stock:Object.entries(purchasingTargets).reduce((n,[id,t])=>n+Math.max(0,t.target-(state.inventory[id]??0))*(INGREDIENTS[id]?.cost??0),0),weeklyWages:forecastWages(state.staff)}}>
-              <div className="management-console-body p-3 sm:p-4 overflow-y-auto custom-scrollbar flex-1">
                 <Suspense fallback={<div className="p-6 text-center text-xs font-bold opacity-70">Loading panel…</div>}>
                 {activeTab === 'lab' && (
                   <ResearchLabModal
@@ -622,12 +540,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                 )}
 
                 {activeTab === 'stats' && (
-                  <StatsModal
-                    state={state}
-                    account={businessFinance(empire,empire.activeRestaurantId)}
-                    weeklyReport={weeklyProfitLoss(propertyById(empire.activeRestaurantId)!,district.businesses[empire.activeRestaurantId],district,state)}
-                    closedReport={district.closedWeek?.reports.find(report=>report.id===empire.activeRestaurantId)}
-                  />
+                  <FinancialReport p={propertyById(empire.activeRestaurantId,district.businesses[empire.activeRestaurantId])!} b={district.businesses[empire.activeRestaurantId]} state={district} restaurant={{state,account:businessFinance(empire,empire.activeRestaurantId)}}/>
                 )}
 
                 {activeTab === 'analysis' && (
@@ -638,12 +551,29 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                   />
                 )}
 
+                {activeTab === 'operations' && (
+                  <div className="operations">
+                    <div className="report-tiles">{([['Guests inside',state.customers.length],['Orders in the kitchen',state.orders.length],['Tables in use',`${occupiedTables} / ${state.tables.length}`],['Dishes on the menu',activeRecipes(state).length]] as [string,string|number][]).map(([label,value])=><article className="mc-inner-panel" key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
+                    <section className="mc-inner-panel restaurant-progress"><h3>{shiftLabel(state)}</h3><p>{milestone.text}{milestone.target>1?` · ${milestone.current} / ${milestone.target}`:''}</p><p>{state.staff.waiters?`${state.staff.waiters} waiter${state.staff.waiters===1?'':'s'}, ${state.staff.chefs} cook${state.staff.chefs===1?'':'s'} and ${state.staff.cleaners} cleaner${state.staff.cleaners===1?'':'s'} run the floor.`:'You take the orders and serve the food until you hire a waiter.'} {lowStockCount?`${lowStockCount} ingredient${lowStockCount===1?' is':'s are'} running low.`:'Every dish on the menu has ingredients.'}</p><div className="lodging-actions"><button className="mc-button" onClick={()=>setActiveTab('staff')}>Manage staff</button><button className="mc-button" onClick={()=>setActiveTab('inventory')}>Check stock</button><button className="mc-button" onClick={()=>setActiveTab('recipes')}>Edit the menu</button></div></section>
+                    {!prototype&&!state.restaurantType&&<RestaurantProgression key={empire.activeRestaurantId} id={empire.activeRestaurantId} state={state} onChoose={actions.chooseRestaurantType} onUpgrade={actions.upgradeRestaurant}/>}
+                    {!prototype&&<RestaurantServiceControls state={state} onChange={actions.changeServicePlan} onBook={actions.bookBistroTable} onCancel={actions.cancelBistroBooking}/>}
+                  </div>
+                )}
+                {activeTab === 'staff' && (
+                  <UpgradesModal section="staff"
+                    state={state}
+                    onBuyUpgrade={actions.buyUpgrade}
+                    onBuyLevelUpgrade={actions.buyLevelUpgrade}
+                    onHireManager={actions.hireManager}
+                    onUnlockApp={actions.unlockApp}
+                    onUpdateManager={actions.updateManager}
+                  />
+                )}
                 {activeTab === 'upgrades' && (
                   <>
                   {empire.testingUnlocked&&!nonFood&&<InteriorSetup kind={shownProperty.kind} method="sandbox" type={state.restaurantType} value={district.businesses[empire.activeRestaurantId]?.interiorStyle} onChange={style=>actions.updateEmpire(e=>changeSandboxInterior(e,empire.activeRestaurantId,style))}/>}
                   {!prototype&&<RestaurantProgression key={empire.activeRestaurantId} id={empire.activeRestaurantId} state={state} onChoose={actions.chooseRestaurantType} onUpgrade={actions.upgradeRestaurant}/>}
-                  {!prototype&&<RestaurantServiceControls state={state} onChange={actions.changeServicePlan} onBook={actions.bookBistroTable} onCancel={actions.cancelBistroBooking}/>}
-                  <UpgradesModal
+                  <UpgradesModal section="upgrades"
                     state={state}
                     onBuyUpgrade={actions.buyUpgrade}
                     onBuyLevelUpgrade={actions.buyLevelUpgrade}
@@ -654,10 +584,8 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                   </>
                 )}
                 </Suspense>
-              </div>
               </CashForecastContext.Provider>
-            </ManagementDialog>
-          </motion.div>
+          </ManagementWindow>
         )}
       </AnimatePresence>
 

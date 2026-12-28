@@ -1,8 +1,7 @@
-import {useState,type ReactNode} from 'react';
 import type {WeeklyProfitLoss as WeeklyReport} from './weeklyFinance';
 import '../preview/console.css';
 import './weeklyFinance.css';
-import {PayrollStatus,type PayrollSummary} from '../components/PayrollStatus';
+
 export const reportMoney=(value:number)=>(Math.abs(value)<.005?0:value).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 
 export function WeeklyProfitLoss({report:r,closed=false}:{report:WeeklyReport;closed?:boolean}){
@@ -28,15 +27,4 @@ export function WeeklyProfitLoss({report:r,closed=false}:{report:WeeklyReport;cl
   </article>
   <p className="pc-footnote">Only Week {r.week} activity. Stock is expensed when consumed; purchases, property upgrades, testing funds and business loans are excluded from profit. Wages count when earned, so paying last week’s wages does not charge them twice.{r.rentDue>0?` Rent of ${reportMoney(r.rentDue)} is due at week end and will appear when charged.`:''}</p>
  </section>;
-}
-
-export function FinancialPeriodView({report,closedReport,children,payroll}:{report?:WeeklyReport;closedReport?:WeeklyReport;children:ReactNode;payroll?:PayrollSummary}){
- const[period,setPeriod]=useState<'week'|'last'|'all'>('week');
- if(!report)return <>{payroll&&<PayrollStatus {...payroll}/ >}{children}</>;
- const selectedPeriod=period==='last'&&!closedReport?'week':period;
- return <div className="financial-period-view">{payroll&&<PayrollStatus {...payroll}/>}<div className="pc-subtabs financial-period-tabs" role="tablist" aria-label="Financial reporting period">
-  <button role="tab" className={selectedPeriod==='week'?'mc-button-selected':'mc-button'} aria-selected={selectedPeriod==='week'} onClick={()=>setPeriod('week')}>This week · {report.week}</button>
-  {closedReport&&<button role="tab" className={selectedPeriod==='last'?'mc-button-selected':'mc-button'} aria-selected={selectedPeriod==='last'} onClick={()=>setPeriod('last')}>Last week · {closedReport.week}</button>}
-  <button role="tab" className={selectedPeriod==='all'?'mc-button-selected':'mc-button'} aria-selected={selectedPeriod==='all'} onClick={()=>setPeriod('all')}>All time · full statements</button>
- </div>{selectedPeriod==='last'&&closedReport?<WeeklyProfitLoss report={closedReport} closed/>:selectedPeriod==='week'?<WeeklyProfitLoss report={report}/>:children}</div>;
 }

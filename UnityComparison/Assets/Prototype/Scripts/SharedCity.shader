@@ -20,6 +20,7 @@ Shader "Business Simulator/Shared City" {
    #pragma vertex vert
    #pragma fragment frag
    #pragma multi_compile_fog
+   #pragma multi_compile_instancing
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
    #pragma multi_compile_fragment _ _SHADOWS_SOFT
    #include "CityLighting.hlsl"
@@ -35,9 +36,15 @@ Shader "Business Simulator/Shared City" {
    float4 _BaseColor; float4 _BaseMap_ST; float _Smoothness,_Metallic,_Glow,_TextureMix,_GrassSurface,_RoadSurface,_RoadMarkings,_PavingJoints,_Foliage;
    CBUFFER_END
    float _CitySnow,_CityNight;
-   struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 color:COLOR; float2 uv:TEXCOORD0; };
+   struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 color:COLOR; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
    struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half4 color:COLOR; float2 uv:TEXCOORD2; half fog:TEXCOORD3; };
-   Varyings vert(Attributes v){Varyings o;o.positionWS=TransformObjectToWorld(v.positionOS.xyz);o.positionCS=TransformWorldToHClip(o.positionWS);o.normalWS=TransformObjectToWorldNormal(v.normalOS);o.color=v.color;o.uv=TRANSFORM_TEX(v.uv,_BaseMap);o.fog=ComputeFogFactor(o.positionCS.z);return o;}
+   Varyings vert(Attributes v){Varyings o;UNITY_SETUP_INSTANCE_ID(v);o.positionWS=TransformObjectToWorld(v.positionOS.xyz);o.positionCS=TransformWorldToHClip(o.positionWS);o.normalWS=TransformObjectToWorldNormal(v.normalOS);o.color=v.color;o.uv=TRANSFORM_TEX(v.uv,_BaseMap);o.fog=ComputeFogFactor(o.positionCS.z);
+#ifdef INSTANCING_ON
+    // Forest: neighbours of one species differ a little in tone.
+    float3 root=TransformObjectToWorld(float3(0,0,0));float tone=frac(sin(dot(floor(root.xz*2),float2(12.7,78.2)))*437.5);
+    o.color.rgb*=lerp(half3(.72,.82,.74),half3(1.04,1.02,.92),tone);
+#endif
+    return o;}
    half4 frag(Varyings i):SV_Target {
     OpenMallHall(i.positionWS);
     half3 n=normalize(i.normalWS),view=GetWorldSpaceNormalizeViewDir(i.positionWS);

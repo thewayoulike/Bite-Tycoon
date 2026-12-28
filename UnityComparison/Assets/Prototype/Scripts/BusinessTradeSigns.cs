@@ -12,6 +12,7 @@ public sealed partial class BusinessGameBridge
     static readonly (string style,float y,float z,float roof,float back)[] ShopFaces={
         ("CommercialStore",5.05f,-7.42f,13.1f,-5.6f),("CommercialShowroom",4.3f,-5.85f,9.1f,-4.4f),("CommercialArcade",5.25f,-7.4f,10.3f,-4f),
         ("CommercialRowCool",4.35f,-6.95f,11.2f,-5.4f),("CommercialRow",4.35f,-6.95f,14.2f,-5.4f),("CommercialMarket",5.2f,-7.75f,7.6f,-6.2f),
+        ("StorefrontDiner",4.6f,-8.42f,7.2f,-7.6f),("StorefrontCafe",4.62f,-8.4f,6.8f,-7.5f),("StorefrontBistro",4.5f,-8.4f,9.3f,1),("StorefrontModern",5.4f,-9.8f,5.9f,-7.6f),("TownGrocer",5.6f,-7.8f,6.4f,-6),
         ("CommercialBank",4.9f,-7.35f,13.6f,-5.4f),("CommercialOffice",5.1f,-7.95f,15.6f,-4.6f),("CommercialGlass",5.1f,-7.95f,32.1f,-4.6f),
         // Lodging only needs its nameboard; it has no rooftop trade board.
         ("CommercialHotel",4.95f,-8.2f,0,0),("CommercialFlats",3.5f,-6.1f,0,0),("CommercialMansard",4.6f,-7.1f,0,0),("CommercialBrick",4.4f,-7.2f,0,0),("CommercialBuff",4.4f,-7.2f,0,0)};
@@ -31,8 +32,8 @@ public sealed partial class BusinessGameBridge
     Transform ShopModel(BusinessProperty p)
     {
         if(!p.preserveExterior||!sharedCity)return null;
-        var parcel=sharedCity.Find("Parcel:"+p.siteId);
-        return parcel?parcel.Cast<Transform>().FirstOrDefault(t=>t.name.StartsWith("City look / Commercial")):null;
+        var parcel=sharedCity.Find("Parcel:"+p.siteId)??(p.siteId?.StartsWith("site-")==true?sharedCity.Find("Lot:"+p.siteId.Substring(5)):null);
+        return parcel?parcel.Cast<Transform>().FirstOrDefault(t=>t.name.StartsWith("City look / Commercial")||t.name.StartsWith("City look / Storefront")||t.name.StartsWith("City look / Town")):null;
     }
     static (float y,float z,float roof,float back)? ShopFace(Transform shop)
     {
@@ -55,7 +56,7 @@ public sealed partial class BusinessGameBridge
         if(face==null&&own==null&&p.kind!="cityshop")return;
         var sign=Group(root,"Rooftop trade sign");
         if(own is {} spot)sign.position=spot;
-        else if(face is {} f){sign.position=shop.TransformPoint(new(0,f.roof,f.back));sign.rotation=shop.rotation;}
+        else if(face is {} f){if(p.terrace&&shop.name.EndsWith("Bistro")){f.roof=6.2f;f.back=-7.4f;}sign.position=shop.TransformPoint(new(0,f.roof,f.back));sign.rotation=shop.rotation;}
         else sign.position=new(building.center.x,building.max.y+.1f,building.center.z-building.extents.z*.45f);
         sign.localScale=Vector3.one*1.3f;
         float width=Mathf.Clamp(look.word.Length*.86f+1.2f,5.4f,10.4f);

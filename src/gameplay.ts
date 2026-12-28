@@ -73,13 +73,13 @@ export function shiftLabel(state: Pick<GameState, 'phase' | 'time' | 'isRestaura
 export function nextMilestone(state: GameState) {
   if (state.testingUnlocked) return { text: 'Testing mode · all staff and recipes available', current: 1, target: 1 };
   const served = state.stats.customersServed;
-  if (!state.staff.waiters) return { text: served < 6 ? 'Serve 6 guests to unlock a waiter' : 'First waiter unlocked — visit Staff & Shop', current: Math.min(served, 6), target: 6 };
-  if (!state.staff.cleaners) return { text: served < 16 ? 'Serve 16 guests to unlock a cleaner' : 'Cleaner unlocked — visit Staff & Shop', current: Math.min(served, 16), target: 16 };
+  if (!state.staff.waiters) return { text: served < 6 ? 'Serve 6 guests to unlock a waiter' : 'First waiter unlocked — visit Staff', current: Math.min(served, 6), target: 6 };
+  if (!state.staff.cleaners) return { text: served < 16 ? 'Serve 16 guests to unlock a cleaner' : 'Cleaner unlocked — visit Staff', current: Math.min(served, 16), target: 16 };
   if (served < 40) return { text: 'Serve 40 guests to unlock purchasing help', current: served, target: 40 };
-  if ((state.restaurantLevel ?? 1) < 2) return { text: served < 60 ? 'Serve 60 guests for Restaurant Level 2 (+menu slots)' : 'Level 2 ready — upgrade in Staff & Shop', current: Math.min(served, 60), target: 60 };
+  if ((state.restaurantLevel ?? 1) < 2) return { text: served < 60 ? 'Serve 60 guests for Restaurant Level 2 (+menu slots)' : 'Level 2 ready — open Upgrades', current: Math.min(served, 60), target: 60 };
   if (state.tables.length < 6) return { text: 'Expand dining room to 6 tables', current: state.tables.length, target: 6 };
   if ((state.performance?.profitableStreak ?? 0) < 1) return { text: 'Finish a profitable shift with walkouts under 10%', current: state.weekStats.served, target: Math.max(20, state.weekStats.served + state.weekStats.lost) };
-  if ((state.restaurantLevel ?? 1) < 3) return { text: served < 180 ? 'Serve 180 guests for Level 3 (unlocks Hotels)' : 'Level 3 ready — upgrade in Staff & Shop', current: Math.min(served, 180), target: 180 };
+  if ((state.restaurantLevel ?? 1) < 3) return { text: served < 180 ? 'Serve 180 guests for Level 3 (unlocks Hotels)' : 'Level 3 ready — open Upgrades', current: Math.min(served, 180), target: 180 };
   return { text: 'Expand into new businesses via Property Market', current: state.weekStats.served, target: Math.max(25, state.weekStats.served + state.weekStats.lost) };
 }
 

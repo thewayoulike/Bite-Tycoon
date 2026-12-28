@@ -1,0 +1,263 @@
+{
+ "works": [
+  {
+   "name": "FactoryMotors",
+   "title": "NORTHGATE MOTORS",
+   "makes": "CARS & VANS",
+   "x": 112.5,
+   "z": -225,
+   "width": 43.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 131.3,
+     "top": 17.42,
+     "z": -257,
+     "radius": 0.8
+    }
+   ]
+  },
+  {
+   "name": "FactorySteel",
+   "title": "EASTPORT STEEL",
+   "makes": "BEAMS & GIRDERS",
+   "x": 212.5,
+   "z": -225,
+   "width": 43.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 227.5,
+     "top": 17.2,
+     "z": -249,
+     "radius": 1.1
+    },
+    {
+     "x": 193.1,
+     "top": 26.42,
+     "z": -256.8,
+     "radius": 1
+    },
+    {
+     "x": 197.1,
+     "top": 22.42,
+     "z": -256.8,
+     "radius": 1
+    }
+   ]
+  },
+  {
+   "name": "FactoryFoods",
+   "title": "HARVEST FOODS",
+   "makes": "SOUPS, BEANS & VEGETABLES",
+   "x": 112.5,
+   "z": -150,
+   "width": 43.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 131.7,
+     "top": 19.42,
+     "z": -182.2,
+     "radius": 0.8
+    }
+   ]
+  },
+  {
+   "name": "FactoryPower",
+   "title": "NORTHGATE POWER STATION",
+   "makes": "ELECTRICITY FOR THE CITY",
+   "x": 212.5,
+   "z": -150,
+   "width": 43.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 201.5,
+     "top": 24.5,
+     "z": -174.8,
+     "radius": 2.6
+    },
+    {
+     "x": 218.5,
+     "top": 24.5,
+     "z": -174.8,
+     "radius": 2.6
+    },
+    {
+     "x": 229.5,
+     "top": 34.42,
+     "z": -174,
+     "radius": 1.5
+    }
+   ]
+  },
+  {
+   "name": "FactoryFurniture",
+   "title": "WILLOW FURNITURE",
+   "makes": "CHAIRS & TABLES",
+   "x": 75,
+   "z": -225,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryTextile",
+   "title": "THREAD & CO",
+   "makes": "CLOTH & CLOTHING",
+   "x": 75,
+   "z": -150,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 68.4,
+     "top": 25.42,
+     "z": -180,
+     "radius": 1.05
+    }
+   ]
+  },
+  {
+   "name": "FactoryGlass",
+   "title": "OAK GLASSWORKS",
+   "makes": "BOTTLES & WINDOWS",
+   "x": 150,
+   "z": -225,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 143.6,
+     "top": 20.42,
+     "z": -256,
+     "radius": 0.85
+    },
+    {
+     "x": 147.2,
+     "top": 20.42,
+     "z": -256,
+     "radius": 0.85
+    }
+   ]
+  },
+  {
+   "name": "FactoryDairy",
+   "title": "GREENFIELD DAIRY",
+   "makes": "MILK & CHEESE",
+   "x": 150,
+   "z": -150,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryRecycling",
+   "title": "CITY RECYCLING",
+   "makes": "PAPER, GLASS & METAL",
+   "x": 175,
+   "z": -225,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryElectronics",
+   "title": "CIRCUIT HOUSE",
+   "makes": "PHONES & TVS",
+   "x": 175,
+   "z": -150,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryParcels",
+   "title": "RAPID PARCELS",
+   "makes": "SORTING & DELIVERY",
+   "x": 250,
+   "z": -225,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryBrewery",
+   "title": "SEABRIGHT BREWERY",
+   "makes": "BEER & CIDER",
+   "x": 250,
+   "z": -150,
+   "width": 18.4,
+   "depth": 68.4,
+   "chimneys": [
+    {
+     "x": 257.4,
+     "top": 18.42,
+     "z": -175.4,
+     "radius": 0.7
+    }
+   ]
+  },
+  {
+   "name": "FactoryBakery",
+   "title": "MORNING CRUST",
+   "makes": "BREAD & CAKES",
+   "x": 112.5,
+   "z": -100,
+   "width": 43.4,
+   "depth": 18.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryFrozen",
+   "title": "COLDWATER",
+   "makes": "ICE CREAM & FROZEN FOOD",
+   "x": 212.5,
+   "z": -100,
+   "width": 43.4,
+   "depth": 18.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryPrint",
+   "title": "LANTERN PRINT",
+   "makes": "BOOKS & PAPERS",
+   "x": 75,
+   "z": -100,
+   "width": 18.4,
+   "depth": 18.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactorySoap",
+   "title": "FRESH FOLD",
+   "makes": "SOAP & CLEANING",
+   "x": 150,
+   "z": -100,
+   "width": 18.4,
+   "depth": 18.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryToys",
+   "title": "TIN ROBOT TOYS",
+   "makes": "TOYS & GAMES",
+   "x": 175,
+   "z": -100,
+   "width": 18.4,
+   "depth": 18.4,
+   "chimneys": []
+  },
+  {
+   "name": "FactoryPaint",
+   "title": "ROSEWOOD PAINT",
+   "makes": "PAINT & INKS",
+   "x": 250,
+   "z": -100,
+   "width": 18.4,
+   "depth": 18.4,
+   "chimneys": []
+  }
+ ]
+}

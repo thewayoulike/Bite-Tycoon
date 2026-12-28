@@ -1,0 +1,56 @@
+/* The planning desk and property market use the same dark window as every building's screens. */
+.game-ui :is(.desk-overlay,.property-market-backdrop) { background: #000000a6; backdrop-filter: blur(4px); color: var(--hud-text); }
+.game-ui :is(.desk-dialog,.property-market) {
+  background: #12241f; color: var(--hud-text); border: 1px solid var(--hud-line); border-top: 2px solid var(--hud-gold); border-radius: 14px;
+  box-shadow: 0 24px 80px #0008; color-scheme: dark; outline: none; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+.game-ui :is(.desk-dialog,.property-market) header { align-items: center; background: var(--hud-surface); border-bottom: 1px solid var(--hud-line); padding: 15px 20px; }
+.game-ui .desk-dialog header h2, .game-ui .property-market header h1 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; text-transform: uppercase; letter-spacing: .03em; color: var(--hud-text); text-shadow: none; }
+.game-ui :is(.desk-dialog,.property-market) header :is(small,p) { color: var(--hud-muted); font-weight: 400; }
+.game-ui .desk-dialog :is(.desk-toolbar,nav) { background: #1b332c; }
+.game-ui .desk-dialog nav { border-bottom: 1px solid var(--hud-line); }
+.game-ui .desk-toolbar>strong { color: #8cd5af; font-variant-numeric: tabular-nums; }
+.game-ui .market-body nav { background: var(--hud-surface); border-color: var(--hud-line); }
+.game-ui :is(.desk-dialog,.property-market) :is(h2,h3,h4) { color: var(--hud-text); text-shadow: none; }
+.game-ui .desk-dialog h3, .game-ui .property-market h2 { font-size: 18px; font-weight: 700; }
+.game-ui :is(.desk-dialog,.property-market) :is(p,small), .game-ui .market-notice { color: var(--hud-muted); }
+.game-ui :is(.desk-dialog,.property-market) :is(p,small) :is(strong,b) { color: var(--hud-text); }
+
+.game-ui :is(.desk-cards article,.desk-goals li,.desk-help,.market-next,.market-package,.market-at-glance>div,.desk-dialog .mc-inner-panel) {
+  background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 9px; box-shadow: none;
+}
+.game-ui :is(.desk-goals li,.desk-help,.market-next) { border-left: 3px solid #6fae8b; }
+.game-ui .desk-goals [aria-current=step] { background: var(--hud-hover); border-left-color: var(--hud-gold); }
+.game-ui .desk-employee-action { border-color: var(--hud-line); }
+.game-ui .desk-warning { color: #ffaaa0; }
+.game-ui .market-at-glance strong { color: #8cd5af; }
+.game-ui .market-offer-type { color: #97c7ec; }
+.game-ui .market-quote { border-block: 1px solid var(--hud-line); font-variant-numeric: tabular-nums; }
+.game-ui .market-all-sites summary { border-color: var(--hud-line); }
+.game-ui .market-design-preview { border: 1px solid var(--hud-line); }
+.game-ui .market-design-preview>span { background: #172c27e8; color: var(--hud-text); }
+.game-ui .desk-table :is(th,td) { border-color: var(--hud-line); font-variant-numeric: tabular-nums; }
+.game-ui .desk-table th { background: var(--hud-raised); color: var(--hud-text); }
+.game-ui .desk-world { border-color: var(--hud-line); }
+
+.game-ui :is(.desk-dialog,.property-market) button {
+  background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px; box-shadow: none; text-shadow: none; font-weight: 600; transition: background .15s, border-color .15s;
+}
+.game-ui :is(.desk-dialog,.property-market) :is(article,li,.desk-help,.market-next,.market-package) button { background: var(--hud-hover); }
+.game-ui :is(.desk-dialog,.property-market) button:hover:not(:disabled) { background: #355546; border-color: #789784; }
+.game-ui :is(.desk-dialog,.property-market) :is(button.mc-button-selected,button[aria-pressed=true]) { background: #334c3e; color: #f5d497; border: 1px solid var(--hud-gold); }
+.game-ui :is(.desk-dialog,.property-market) button.mc-button-green { background: #d9b16e; border-color: #d9b16e; color: #19271e; }
+.game-ui :is(.desk-dialog,.property-market) button.mc-button-green:hover:not(:disabled) { background: #edcb92; }
+.game-ui :is(.desk-dialog,.property-market) header button { display: grid; place-items: center; width: 38px; height: 38px; min-height: 0; padding: 0; font-size: 20px; line-height: 1; background: transparent; color: var(--hud-muted); }
+.game-ui .desk-dialog .storage-grid button.storage-aisle { background: #46391f; color: #f0c987; }
+.game-ui :is(.desk-dialog,.property-market) :is(select,input:not([type=checkbox])) { background: #10211c; color: var(--hud-text); border: 1px solid #577364; border-radius: 6px; }
+.game-ui :is(.desk-dialog,.property-market) :is(button,select,input,summary):focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 2px; }
+.game-ui :is(.desk-dialog main,.market-body,.market-body nav,.market-body article) { scrollbar-width: thin; scrollbar-color: #52715e #12241f; }
+.game-ui .mc-panel.property-market .market-body article { background: #12241f; color: var(--hud-text); border: 0; }
+.game-ui .property-market header button { width: auto; padding: 0 14px; font-size: 13px; }
+.game-ui .property-market .market-site-help button { padding: 8px 12px; margin-left: 8px; }
+.game-ui .mc-panel.property-market :is(.market-package,.restaurant-type-picker,.restaurant-type-picker *:not(button):not(button *):not(select)) { background: var(--hud-raised); border-color: var(--hud-line); color: var(--hud-text); box-shadow: none; }
+.game-ui .property-market [class*="text-green-"] { color: #8cd5af; }
+.game-ui .property-market [class*="text-red-"] { color: #ffaaa0; }
+.game-ui .property-market .market-body article { border-top: 0; }
+.game-ui .mc-panel.property-market { border-top: 2px solid var(--hud-gold); }

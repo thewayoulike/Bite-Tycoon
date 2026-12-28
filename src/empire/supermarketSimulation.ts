@@ -37,8 +37,11 @@ export function storeShopperHelp(b:Business,person:VenueVisitor){
  return {label:null,blocker:null};
 }
 
+/** Shoppers allowed inside before new arrivals turn away. Walking the aisles takes time, so this must sit well above the checkout queue. */
+export const storeShopperLimit=(b:Business)=>30+storeLevel(b)*4;
 export function storeRepairStatus(b:Business,event:StoreEvent):string {
  if(event.resolved)return 'Repair complete.';
+ if(!b.hires?.maintenance&&b.manager&&b.cash>=STORE_REPAIR_COST)return `Your manager has called a repair engineer · ${Math.round(100*(event.repairProgress??0)/STORE_REPAIR_SECONDS)}% · $${STORE_REPAIR_COST} when finished. A maintenance worker is quicker.`;
  if(!b.hires?.maintenance)return 'Manual repair available. Hire a maintenance worker in Staff for automatic refrigeration repairs.';
  if(b.cash<STORE_REPAIR_COST)return `Automatic repair waiting for $${STORE_REPAIR_COST} in this supermarket. No charge until the repair finishes.`;
  if(!b.venue?.running)return 'Maintenance worker hired. Automatic repairs start when trading resumes.';
@@ -49,7 +52,8 @@ export function storeRepairStatus(b:Business,event:StoreEvent):string {
 export function advanceStoreMaintenance(p:Property,b:Business,dt:number,week:number,day:number):Business {
  const event=b.retail?.store?.events.find(e=>e.kind==='fridge'&&!e.resolved);
  if(!event||!b.venue?.running||dt<=0||b.cash<STORE_REPAIR_COST)return b;
- const power=team(b,'maintenance',0,0);if(power<=0)return b;
+ // Without a maintenance worker, a hired manager phones an outside engineer, who takes longer.
+ const power=b.hires?.maintenance?team(b,'maintenance',0,0):b.manager?.25:0;if(power<=0)return b;
  const progress=Math.min(STORE_REPAIR_SECONDS,(event.repairProgress??0)+dt*power);
  const next={...b,retail:{...b.retail!,store:{...b.retail!.store!,events:b.retail!.store!.events.map(e=>e.id===event.id?{...e,repairProgress:progress}:e)}}};
  if(progress<STORE_REPAIR_SECONDS-1e-9)return next;
@@ -95,7 +99,7 @@ export function checkoutStore(b:Business,week:number,day:number,id?:number):Busi
   next={...next,retail,stock:retailStockLevel(retail),stockroom:next.stockroom?recordStockUse({...next.stockroom,batches:retail.batches},item.id,item.quantity):undefined};
   next=recordStoreSale(next,before,item.id,item.quantity,price(item),Math.max(0,venueActivityTime(v)-(person.queueAt??venueActivityTime(v))),stockDay(week,day));
  }
- return {...next,cash:b.cash+sale,condition:Math.max(0,b.condition-.3),books:b.books?{...b.books,revenue:b.books.revenue+sale}:undefined,ledger:[...b.ledger,{week,day,label:`Checkout #${person.id} · ${items.map(i=>`${i.quantity}× ${retailProduct(i.id)!.name}`).join(', ')}`,amount:sale}].slice(-60),venue:{...v,visitors:v.visitors.map(g=>g.id===person.id?{...g,state:'using',remaining:5,basket:false,basketItems:[]}:g),week:{...v.week,revenue:v.week.revenue+sale,served:v.week.served+1},totalRevenue:v.totalRevenue+sale,totalServed:v.totalServed+1}};
+ return {...next,cash:b.cash+sale,condition:Math.max(0,b.condition-.2),books:b.books?{...b.books,revenue:b.books.revenue+sale}:undefined,ledger:[...b.ledger,{week,day,label:`Checkout #${person.id} · ${items.map(i=>`${i.quantity}× ${retailProduct(i.id)!.name}`).join(', ')}`,amount:sale}].slice(-60),venue:{...v,visitors:v.visitors.map(g=>g.id===person.id?{...g,state:'using',remaining:5,basket:false,basketItems:[]}:g),week:{...v.week,revenue:v.week.revenue+sale,served:v.week.served+1},totalRevenue:v.totalRevenue+sale,totalServed:v.totalServed+1}};
 }
 
 function nextShoppingStop(b:Business,person:VenueVisitor,items:BasketItem[]):VenueVisitor{
@@ -208,7 +212,7 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
   const choices=similar.length?similar:alternatives;
   const key=owned(intended)>0||!choices.length?intended:choices[(serial-1)%choices.length],ratio=retailPrice(next,key)/retailProduct(key)!.price;
   const wanted=(serial*37%100)/100<Math.exp(-2.5*Math.max(0,ratio-1));
-  const full=visitors.filter(p=>p.state==='waiting').length>=18;
+  const full=visitors.filter(p=>p.state==='waiting').length>=storeShopperLimit(next);
   const quantity=retailProductFloor(key)?1:Math.min(1+serial%3,owned(key)||3);
   const shoppingList=shoppingExtras(next,key,serial,range);
   while(shoppingList.length&&shoppingTripSeconds(next,key,shoppingList)>secondsLeft)shoppingList.pop();
@@ -234,6 +238,8 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
   next={...next,venue:{...next.venue!,serviceTimer:shopper?Math.max(0,next.venue!.serviceTimer-serviceTime):serviceTime}};
  }
  if(team(next,'handling',0,1)>0&&delivery>=10/team(next,'handling',0,1)){next=dispatchStoreDelivery({week,day,businesses:{shop:next},loans:[],payroll:[],report:[],notice:''},'shop').businesses.shop;next={...next,retail:{...next.retail!,store:{...next.retail!.store!,deliveryTimer:0}}};}
+ // The stock assistant tidies between deliveries; a cleaner keeps the store spotless.
+ if(next.condition<75&&team(next,'care',1,0)>0)next={...next,condition:Math.min(75,next.condition+dt*.12)};
  if(team(next,'cleaner')>0)next={...next,condition:Math.min(100,next.condition+dt*team(next,'cleaner')*.12)};
  const due=next.retail!.store!.serviceDue+STORE_LEVELS[storeLevel(next)-1].upkeep*calendarDelta/180,paid=Math.min(Math.max(0,next.cash),due),expense=due-next.retail!.store!.serviceDue;
  return {...next,cash:next.cash-paid,retail:{...next.retail!,store:{...next.retail!.store!,serviceDue:due-paid}},books:next.books?{...next.books,maintenance:next.books.maintenance+expense}:undefined};

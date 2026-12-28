@@ -9,7 +9,7 @@ import {operateVenue,serviceBlocker,venueRules} from '../empire/venueSimulation'
 import {BusinessCatalog} from '../empire/BusinessCatalog';
 import {BusinessInventory} from '../empire/BusinessInventory';
 import {BusinessPurchasing} from '../empire/BusinessPurchasing';
-import {BusinessStatements} from '../empire/BusinessStatements';
+import {FinancialReport} from '../empire/FinancialReport';
 import {isLodging} from '../empire/lodging';
 import {LodgingManagement} from '../empire/LodgingManagement';
 import {UnlockDetails} from '../components/UnlockDetails';
@@ -22,7 +22,7 @@ const SupermarketLevels=lazy(()=>import('../empire/SupermarketManagement').then(
 const SupermarketStaff=lazy(()=>import('../empire/SupermarketManagement').then(m=>({default:m.SupermarketStaff})));
 
 const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
-export type RestaurantSection='restaurant'|'upgrades'|'inventory'|'recipes';
+export type RestaurantSection='restaurant'|'operations'|'staff'|'upgrades'|'inventory'|'recipes';
 export type ManagementTab='run'|'prices'|'bookings'|'staff'|'inventory'|'upgrades'|'reports'|'finance';
 export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,restaurant,initialTab='run',enterLabel,hideEnter=false,hideNavigation=false,onOpenInventory,selectedUnit}:{state:ExpansionState;p:Property;onChange:(update:(s:ExpansionState)=>ExpansionState)=>void;onEnter:()=>void;inside:boolean;live?:boolean;initialTab?:ManagementTab;enterLabel?:string;hideEnter?:boolean;hideNavigation?:boolean;selectedUnit?:number;onOpenInventory?:()=>void;restaurant?:{state:GameState;onOpen:(tab:RestaurantSection)=>void}}){
   const[tab,setTab]=useState<ManagementTab>(initialTab);
@@ -33,7 +33,7 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
   const loans=state.loans.filter(l=>(l.from===p.id||l.to===p.id)&&l.outstanding>0);
   const manage=(action:Parameters<typeof changeBusiness>[2])=>onChange(s=>b.venue&&action==='help'?operateVenue(s,p.id,'serve'):changeBusiness(s,p.id,action));
   return <div className="operations">
-    <div className="business-cash"><span><Wallet size={15}/> This business’s cash</span><strong className={b.cash<0?'negative':''}>{money(b.cash)}</strong></div>
+    {!hideNavigation&&<div className="business-cash"><span><Wallet size={15}/> This business’s cash</span><strong className={b.cash<0?'negative':''}>{money(b.cash)}</strong></div>}
     {!hideEnter&&<button className="primary wide" onClick={onEnter}>{enterLabel??(inside?'Return to neighborhood':'Enter & manage business')}<ArrowUpRight size={16}/></button>}
     {!hideNavigation&&<div className="management-tabs" role="tablist" aria-label="Business management">
       {(restaurant?([['run','Run',Sparkles],['staff','Staff',Users],['inventory','Inventory',Package],['finance','Loans',Wallet]] as const):([['run','Operations',Sparkles],['prices',p.kind==='plaza'?'Shops & rents':p.kind==='shop'?'Products & prices':'Offers & prices',Package],...(b.plaza?([['bookings','Tenants & leases',Users]] as const):[]),['staff','Staff',Users],['inventory','Inventory',Package],['upgrades','Upgrades',Sparkles],['reports','Financials',Wallet],['finance','Loans',Wallet]] as const)).map(([id,title,Icon])=><button key={id} role="tab" aria-selected={tab===id} onClick={()=>id==='inventory'&&onOpenInventory?onOpenInventory():setTab(id)}><Icon size={13}/>{title}</button>)}
@@ -41,7 +41,7 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
     {restaurant&&tab!=='finance'&&<section role="tabpanel" aria-label="Restaurant operations">
       <div className="management-summary"><strong>{tab==='staff'?'Your own restaurant team':tab==='inventory'?'Your own pantry & menu':'Live restaurant service'}</strong><span>{restaurant.state.staff.chefs} chefs · {restaurant.state.staff.waiters} waiters · {restaurant.state.staff.cleaners} cleaners · {money(weeklyWages(restaurant.state.staff))} wages / week</span></div>
       <p className="small-note">{restaurant.state.customers.length} groups visiting · {restaurant.state.orders.length} kitchen tickets · {activeRecipes(restaurant.state).length} active dishes. Menu, ingredients, staff, upgrades, and money belong to {p.name}.</p>
-      <button className="primary wide" onClick={()=>restaurant.onOpen(tab==='staff'?'upgrades':tab==='inventory'?'inventory':'restaurant')}>{tab==='staff'?'Manage this team':tab==='inventory'?'Open this pantry':'Enter & run service'}<ArrowUpRight size={15}/></button>
+      <button className="primary wide" onClick={()=>restaurant.onOpen(tab==='staff'?'staff':tab==='inventory'?'inventory':'restaurant')}>{tab==='staff'?'Manage this team':tab==='inventory'?'Open this pantry':'Enter & run service'}<ArrowUpRight size={15}/></button>
       <button className="secondary wide" style={{marginTop:10}} onClick={()=>restaurant.onOpen('recipes')}>Edit this menu & prices</button>
       {!restaurant.state.staff.waiters&&<p className="small-note">This business needs you to take orders and serve food until you hire a waiter. Pause the game while planning, or return to help the floor.</p>}
     </section>}
@@ -74,7 +74,7 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
     {tab==='prices'&&!restaurant&&!b.lodging&&!b.plaza&&<BusinessCatalog p={p} b={b} onChange={onChange}/>}
     {tab==='upgrades'&&b.retail?.store&&<Suspense fallback={<p className="small-note">Loading console…</p>}><SupermarketLevels p={p} b={b} state={state} onChange={onChange}/></Suspense>}
     {tab==='upgrades'&&!restaurant&&!b.lodging&&!b.plaza&&!b.retail?.store&&<section className="business-upgrades"><h3>{p.kind==='hotel'?'Hotel comfort & service':p.kind==='apartments'?'Building improvements':p.kind==='shop'?'Supermarket equipment':'Park facilities'}</h3><p>Each level attracts 12% more visitors and speeds up the opening team. Upgrades use this business’s cash and remain assets on its balance sheet.</p>{[1,2,3].map(level=><article key={level}><h4>Level {level} · {['Refresh','Modernize','Premium facilities'][level-1]}</h4><p>{level*12}% more visitor demand · improved service speed</p><UnlockDetails visible="Improved service speed and increased visitor demand. Existing floor layout is retained." milestone={"Install Level "+(level-1)+" first; review service queues before attracting more visitors."} cost={money(600*level)} recurring="No fixed upgrade fee. Increased sales consume more stock; extra hires add wages." needs="Enough product stock and checkout capacity for higher demand." next={level<3?"Level "+(level+1)+" equipment upgrade":"Equipment fully improved; optimize range, prices and service."}/><button className="primary" disabled={level!==b.upgrade+1||b.cash<600*level} onClick={()=>manage('upgrade')}>{level<=b.upgrade?'Installed':`${money(600*level)} · upgrade`}</button></article>)}</section>}
-    {tab==='reports'&&!restaurant&&<BusinessStatements p={p} b={b} state={state}/>}
+    {tab==='reports'&&!restaurant&&<FinancialReport p={p} b={b} state={state}/>}
     {tab==='finance'&&<BusinessLoans state={state} p={p} restaurant={restaurant?.state} onChange={onChange}/>}
   </div>;
 }

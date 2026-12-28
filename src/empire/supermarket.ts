@@ -49,6 +49,8 @@ export function ensureSupermarket(b:Business):Business{
 export function startStoreWeek(b:Business,week:number):Business{
  if(!b.retail?.store)return b;const st=b.retail.store;
  if(st.week===week)return b;
+ // Stores still on the old untouched limits move to the automatic budget; chosen limits are kept.
+ if(b.manager&&b.manager.auto===undefined&&st.budgets?.grocery===1000&&st.budgets.electronics===1500)b={...b,manager:{...b.manager,auto:true}};
  const metrics:StoreState['metrics']={};for(const p of RETAIL_PRODUCTS){const d=department(p.id);metrics[d]??=emptyDepartment();metrics[d]!.opening+=b.retail.stock[p.id]??0;}
  return {...b,retail:{...b.retail,store:{...st,week,metrics,losses:{},lastMetrics:st.week?st.metrics:st.lastMetrics,spent:st.budgetWeek===week?st.spent:{grocery:0,electronics:0},budgetWeek:week}}};
 }
@@ -120,7 +122,8 @@ export function envelopeRemaining(b:Business,id:string,week:number){const st=b.r
 export function markEnvelopeSpent(b:Business,id:string,cost:number,week:number):Business{if(!b.retail?.store)return b;const st=b.retail.store,key=storeEnvelope(id),spent=st.budgetWeek===week?st.spent:{grocery:0,electronics:0};return {...b,retail:{...b.retail,store:{...st,budgetWeek:week,spent:{...spent,[key]:spent[key]+cost}}}};}
 export function storeRules(s:ExpansionState,id:string,values:{grocery?:number;electronics?:number;returnBuffer?:number}):ExpansionState{
  const b=s.businesses[id];if(!b?.retail?.store||!Object.values(values).every(n=>Number.isFinite(n)&&n>=0&&n<=20000))return s;const st=b.retail.store;
- return change(s,id,{...b,retail:{...b.retail,store:{...st,budgets:values.grocery!==undefined||values.electronics!==undefined?{grocery:values.grocery??st.budgets?.grocery??b.manager?.budget??300,electronics:values.electronics??st.budgets?.electronics??b.manager?.budget??1000}:st.budgets,returnBuffer:values.returnBuffer??st.returnBuffer}}},'Supermarket budget envelopes updated; the overall budget and protected cash still apply.');
+ const manual=b.manager?.auto&&(values.grocery!==undefined||values.electronics!==undefined);
+ return change(s,id,{...b,...(manual?{manager:{...b.manager!,auto:false}}:{}),retail:{...b.retail,store:{...st,budgets:values.grocery!==undefined||values.electronics!==undefined?{grocery:values.grocery??st.budgets?.grocery??b.manager?.budget??300,electronics:values.electronics??st.budgets?.electronics??b.manager?.budget??1000}:st.budgets,returnBuffer:values.returnBuffer??st.returnBuffer}}},'Supermarket budget envelopes updated; the overall budget and protected cash still apply.');
 }
 export function recordStoreSale(b:Business,before:Business,item:string,qty:number,sale:number,wait:number,day:number):Business{
  if(!b.retail?.store)return b;const cost=retailItemValue(before.retail!,item)-retailItemValue(b.retail,item),st=b.retail.store,id=st.serial+1;

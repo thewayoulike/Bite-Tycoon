@@ -112,7 +112,7 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
 
       {/* Filters and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'active', label: `On menu (${usage.total})` },
             ...(recommendations ? [{id:'recommended',label:recommendations.name}] : []),
@@ -321,13 +321,13 @@ export const RecipesModal: React.FC<RecipesModalProps> = ({
                   </button>}
                   {recipe.unlocked && <p role={lastAdded === recipe.id ? 'status' : undefined} className="text-[10px] leading-relaxed text-stone-600 mb-3">
                     {lastAdded === recipe.id && activeMenu.includes(recipe.id) ? 'Added to menu. ' : ''}
-                    {!hasManager ? 'Stock ingredients in Pantry. A hired purchasing manager can order them for you.'
-                      : !manager.enabled ? 'Manager purchasing is paused. Enable it in Staff & Shop to auto-stock.'
+                    {!hasManager ? 'Stock ingredients in Inventory. A hired purchasing manager can order them for you.'
+                      : !manager.enabled ? 'Manager purchasing is paused. Enable it in Staff to auto-stock.'
                       : !activeMenu.includes(recipe.id) ? 'Your manager will order ingredients immediately, within the weekly budget and cash reserve—even during planning.'
                       : !isMissingIngredients ? 'Ingredients ready. Automatic restocking stays within the purchasing budget and cash reserve.'
-                      : manager.spent >= manager.budget ? 'Stock still needed: the manager’s weekly budget is used up. Increase it in Staff & Shop or buy ingredients in Pantry.'
-                      : money <= manager.reserve ? 'Stock still needed: the manager protects your cash buffer and upcoming obligations. Adjust it in Staff & Shop or buy ingredients in Pantry.'
-                      : 'Stock still needed: the purchasing budget or cash remaining after bills and your buffer cannot cover the missing ingredients. Check Staff & Shop or Pantry.'}
+                      : manager.spent >= manager.budget ? 'Stock still needed: the manager’s weekly budget is used up. Increase it in Staff or buy ingredients in Inventory.'
+                      : money <= manager.reserve ? 'Stock still needed: the manager protects your cash buffer and upcoming obligations. Adjust it in Staff or buy ingredients in Inventory.'
+                      : 'Stock still needed: the purchasing budget or cash remaining after bills and your buffer cannot cover the missing ingredients. Check Staff or Inventory.'}
                   </p>}
                   {/* Actions Row */}
                   {recipe.unlocked ? (

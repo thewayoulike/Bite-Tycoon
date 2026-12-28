@@ -35,7 +35,7 @@ export function restaurantStockViews(r:GameState){
 }
 export function restaurantManagerStatus(r:GameState){
  const funds=restaurantPurchasingFunds(r),money=(n:number)=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
- if(!r.staff.hasManager)return {title:'No purchasing manager',detail:'Hire a purchasing manager in Staff & Shop, or order ingredients in Pantry.'};
+ if(!r.staff.hasManager)return {title:'No purchasing manager',detail:'Hire a purchasing manager in Staff, or order ingredients in Inventory.'};
  if(!r.manager.enabled)return {title:'Automatic purchasing is paused',detail:'Enable automatic purchasing to resume ingredient orders.'};
  const selected=new Set(Object.keys(restaurantStockPlan(r).ingredients));
  if(!selected.size)return {title:'No active dishes to restock',detail:'Add dishes to Menu & Prices so the manager knows which ingredients to buy.'};
@@ -44,8 +44,8 @@ export function restaurantManagerStatus(r:GameState){
  if(!needs.length)return Number.isFinite(delivery)?{title:'Ingredients are already on order',detail:`Next delivery: ${dayLabel(delivery)}. Paid deliveries count toward stock targets, so the manager will not order them twice.`}:{title:'Stock targets are covered',detail:'The manager orders when active-menu ingredients fall below their minimum. Low sales keep order quantities small.'};
  const cheapest=Math.min(...needs.map(v=>stockQuote(v.definition,v.definition.pack)));
  if(funds.freeCash+1e-8<cheapest)return {title:'Auto-purchasing blocked: cash reserved for bills',detail:`Cash ${money(r.money)}; protected bills ${money(funds.obligations)}; extra buffer ${money(r.manager.reserve)}. Available for stock: ${money(funds.freeCash)}. A larger budget does not add money. Check Loans for payment dates and arrears; purchasing resumes when cash is available.`};
- if(funds.budget+1e-8<cheapest)return {title:'Auto-purchasing blocked: weekly budget used up',detail:`${money(r.manager.spent)} of ${money(r.manager.budget)} spent. Raise the weekly budget in Staff & Shop or wait until the next week.`};
- if(r.phase==='planning')return {title:'Manager ready for the next trading week',detail:'Start the week to resume automatic checks. Standard orders arrive the following morning; use Pantry for an emergency delivery if you need stock immediately.'};
+ if(funds.budget+1e-8<cheapest)return {title:'Auto-purchasing blocked: weekly budget used up',detail:`${money(r.manager.spent)} of ${money(r.manager.budget)} spent. Raise the weekly budget in Staff or wait until the next week.`};
+ if(r.phase==='planning')return {title:'Manager ready for the next trading week',detail:'Start the week to resume automatic checks. Standard orders arrive the following morning; use Inventory for an emergency delivery if you need stock immediately.'};
  if(crewPower(r.crew,'manager',(8+r.time*7*24/100)%24,1)<=0)return {title:'Purchasing manager is unavailable',detail:'Check their shift, break or training in Business desk → People. Automatic checks resume when they return to duty.'};
  return {title:'Automatic stock checks are running',detail:`Up to ${money(funds.spendable)} available within your remaining budget. The manager rechecks during service and orders active-menu ingredients for the next morning.`};
 }

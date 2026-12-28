@@ -12,6 +12,8 @@ public sealed partial class BusinessGameBridge
     void CreateBusinessSign(Transform root,BusinessProperty p)
     {
         if(p.kind is "land" or "park" or "plaza"||p.offer=="internal"||p.cityCategory=="petrol")return;
+        // The bakery, bank and garage in the town centre carry their own painted names.
+        if(ShopModel(p) is {} built&&built.name.StartsWith("City look / Town")&&!built.name.EndsWith("Grocer"))return;
         var renderers=root.GetComponentsInChildren<Renderer>().Where(r=>r.enabled&&r.bounds.max.y>2).ToArray();
         if(p.preserveExterior&&sharedCity){
             var original=sharedCity.Find("Parcel:"+p.siteId)??(p.siteId?.StartsWith("site-")==true?sharedCity.Find("Lot:"+p.siteId.Substring(5)):null);

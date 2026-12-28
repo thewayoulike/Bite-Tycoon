@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {INITIAL_STATE,advanceGame} from '../src/hooks/useGameLoop';
 import {createEmpire,unlockTestDistrict,startEmpireWeek,advanceEmpire,parseEmpireSave} from '../src/empire/empire';
-import {initialExpansion,createBusiness,lendCash,refinanceLoan,automaticLoanPayments,payWeeklyLease,retryLease,propertyById,autoStockBusiness,nextDay} from '../src/prototype/expansionModel';
+import {LOAN_TERMS,propertyLoanTerm,PROPERTIES,initialExpansion,createBusiness,lendCash,refinanceLoan,automaticLoanPayments,payWeeklyLease,retryLease,propertyById,autoStockBusiness,nextDay} from '../src/prototype/expansionModel';
+import {acquisitionQuote} from '../src/empire/propertyMarket';
 import {payDueWages} from '../src/gameplay';
 import {protectedObligations} from '../src/empire/cashProtection';
 import {syncAssets,depreciateAssets,accumulatedDepreciation} from '../src/empire/assets';
@@ -35,8 +36,19 @@ test('all non-restaurant properties keep unpaid wages when there is no cash',()=
   for(const id of ids){assert.equal(s.businesses[id].cash,0);assert.equal(s.businesses[id].books!.wagesPaid,before[id].books!.wagesPaid);assert.equal(s.businesses[id].books!.wagesAccrued,before[id].books!.wagesAccrued);}
  }
 });
+test('a building bought with a loan can pay it from what that kind of business earns',()=>{
+ // Weekly profit of a well-run business of each kind, measured over twelve simulated weeks.
+ const earns:Record<string,number>={restaurant:688,cafe:601,shop:716,hotel:800,apartments:1632,plaza:2549};
+ for(const p of PROPERTIES.filter(p=>earns[p.kind])){
+  for(const method of ['purchase','lease'] as const){
+   const quote=acquisitionQuote(p,method);if(!quote.cost)continue;
+   const weekly=(quote.cost+quote.workingCash)/propertyLoanTerm(method==='lease'?'leased':'owned');
+   assert.ok(weekly<earns[p.kind]*.8,`${p.id} ${method}: ${weekly} a week from ${earns[p.kind]}`);
+  }
+ }
+});
 test('loan terms amortize exactly, refinancing keeps balances and preserves other schedules',()=>{
- for(const term of [10,20,40] as const){
+ for(const term of LOAN_TERMS){
   let s:ReturnType<typeof initialExpansion>={...initialExpansion(10000),week:1,businesses:{diner:createBusiness('owned',10000),hotel:createBusiness('owned',10000)}};
   s=lendCash(s,'diner','hotel',1000.01,term,'property');const loan=s.loans[0];near(loan.repayment!.weeklyAmount,Math.ceil(1000.01/term*100)/100);
   for(let week=2;week<=term+1;week++)s=automaticLoanPayments({...s,week,day:4});near(s.loans[0].outstanding,0);near(s.businesses.diner.cash,10000);

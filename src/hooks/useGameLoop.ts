@@ -430,7 +430,9 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
   if (newState.isRestaurantOpen && emptyTables.length > 0&&tables.filter(t=>t.customerId).length<walkInCapacity(newState)) {
     const rush = newState.restaurantType?restaurantRush(newState):(newState.time >= 40 && newState.time < 70 ? 2 : 1);
     const reputationDemand=1+Math.max(0,(newState.restaurantLevel??1)-1)*.15;
-    const spawnChance = (0.08 + upgrades.spawnRate * 0.02) * reputationDemand * rush * menuDemand(newState) * weather.visits * delta;
+    // Cafés seat ones and twos, so they need more separate visits to fill the same room.
+    const footfall = newState.restaurantType==='cafe'?2:1;
+    const spawnChance = (0.1 + upgrades.spawnRate * 0.02) * footfall * reputationDemand * rush * menuDemand(newState) * weather.visits * delta;
     if (Math.random() < spawnChance || (newState.week === 1 && newState.time >= 2 && customers.length === 0 && newState.stats.customersServed + newState.stats.customersLost === 0)) {
       const table = emptyTables[Math.floor(Math.random() * emptyTables.length)];
       const partySize = newState.restaurantType==='cafe'?1+Math.floor(Math.random()*2):newState.restaurantType==='diner'?2+Math.floor(Math.random()*3):Math.floor(Math.random() * 4) + 1;

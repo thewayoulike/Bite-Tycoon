@@ -16,7 +16,7 @@ using UnityEngine.InputSystem;
     public int version, layoutVersion, floor, week, day, revision; public string focus, selected, detail, area, weather; public bool night, cutaway, fast, meter, market;
     public float hours, wind, snow, rain, simTime; public BusinessProperty[] properties;
 }
-[Serializable] public class BusinessProperty { public string id, name, kind, offer, accent, wall, design, tenure, siteId, cityCategory; public float x, z, stock; public int floors,exteriorFloors; public bool owned,existing,preserveExterior; }
+[Serializable] public class BusinessProperty { public string id, name, kind, offer, accent, wall, design, tenure, siteId, cityCategory; public float x, z, stock; public int floors,exteriorFloors; public bool owned,existing,preserveExterior,terrace; }
 [Serializable] public class BusinessTable { public string id, customer; public float x, z; public bool dirty; public BusinessMeal[] meals; }
 [Serializable] public class BusinessMeal { public string id, name, kind; public string[] ingredients; }
 [Serializable] public class BusinessCustomer { public string id, table, state; public int party; public float patience; public BusinessRoute[] routes; public BusinessPerson[] cast; }
@@ -87,7 +87,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         var alive = new HashSet<string>();
         foreach (var p in frame.properties)
         {
-            alive.Add(p.id); string key = p.kind + p.name + p.floors + p.owned + p.offer + p.design+p.wall+p.accent+p.tenure+p.preserveExterior+p.exteriorFloors;
+            alive.Add(p.id); string key = p.kind + p.name + p.floors + p.owned + p.offer + p.design+p.wall+p.accent+p.tenure+p.preserveExterior+p.exteriorFloors+p.terrace;
             if (!propertyKeys.TryGetValue(p.id, out var old) || old != key)
             {
                 if (properties.TryGetValue(p.id, out var previous)) Destroy(previous);
@@ -534,10 +534,13 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         UpdateWeather();
         UpdateSharedCity();
     }
+    public const string MountainLand = "Mountain land";
     void CameraPose(bool instant)
     {
         viewCamera.nearClipPlane = Mathf.Clamp(distance*.002f,.08f,1.2f);
         var position = target + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -distance); position.y = Mathf.Max(1.8f, position.y);
+        // Stay above the hills around the city when the view swings out over them.
+        if (Physics.Raycast(new Vector3(position.x, 500, position.z), Vector3.down, out var hill, 520, 1 << 2) && hill.collider.name == MountainLand) position.y = Mathf.Max(position.y, hill.point.y + 14);
         viewCamera.transform.position = instant ? position : Vector3.Lerp(viewCamera.transform.position, position, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime)); viewCamera.transform.LookAt(target);
         var look=viewCamera.transform.forward;var across=new Vector2(look.x,look.z).normalized;
         Shader.SetGlobalVector("_MallCut",new Vector4(mallCutFloor,mallOpen?1:0,across.x,across.y));

@@ -29,9 +29,11 @@ public sealed partial class BusinessGameBridge
   walkSurface=sharedCity.gameObject.AddComponent<BusinessWalkSurface>();walkSurface.Initialize(sharedCity);
   foreach(string name in new[]{"Airliner","FishingBoat","Yacht","Sailboat","PassengerTrain","FreightTrain"}){var source=sharedCity.Find(name);source.gameObject.SetActive(false);sceneryTemplates[name]=source;}
   CreateWater(sharedCity);
-  if(comparisonPlane){var plane=ImportedAirlinerTemplate(sharedCity);plane.gameObject.SetActive(false);sceneryTemplates["Airliner"]=plane;}
+  if(comparisonPlane){var plane=ImportedAirlinerTemplate(sharedCity,comparisonPlane);plane.gameObject.SetActive(false);sceneryTemplates["Airliner"]=plane;}
   for(int i=0;i<2;i++){var plane=SceneryCopy("Airliner","Arrivals and departures");flyingPlanes.Add(plane);}
-  foreach(float z in new[]{-73f,-17f}){var plane=SceneryCopy("Airliner","Parked aircraft");plane.localPosition=new(436,2,z);plane.localRotation=Quaternion.Euler(0,-90,0);}
+  if(secondPlane){var plane=ImportedAirlinerTemplate(sharedCity,secondPlane);plane.gameObject.SetActive(false);sceneryTemplates["Second airliner"]=plane;}
+  // Nose in at gates 1 to 3, with the jet bridges at their forward doors.
+  foreach(float z in new[]{-73f,-45f,-17f}){var plane=SceneryCopy(z==-45&&secondPlane?"Second airliner":"Airliner","Parked aircraft");plane.localPosition=new(436,1.87f,z);plane.localRotation=Quaternion.Euler(0,90,0);}
   foreach(var source in comparisonBoats){var template=Instantiate(source,sharedCity).transform;template.gameObject.SetActive(false);sceneryTemplates[source.name]=template;}
   for(int i=0;i<11;i++){
    string style=i==7||i==9?"Yacht":i==8||i==10?"Sailboat":"FishingBoat";
@@ -41,9 +43,9 @@ public sealed partial class BusinessGameBridge
   train=SceneryCopy("PassengerTrain","Eastport passenger train");freight=SceneryCopy("FreightTrain","Industrial freight train");
   foreach(var t in cityData.trees){if(!treePrefab)break;var source=comparisonTrees.Length>0?comparisonTrees[Math.Abs(t.seed)%comparisonTrees.Length]:treePrefab;var tree=Instantiate(source,new Vector3(t.x,.16f,t.z),Quaternion.Euler(0,t.seed%360,0),sharedCity).transform;tree.localScale*=t.scale*TreeVariety(t.seed);trees.Add(tree);}
   for(int n=0;n<12;n++){var tree=Instantiate(treePrefab,new Vector3(535,0,-100+n*15),Quaternion.identity,sharedCity).transform;tree.localScale*=.85f;trees.Add(tree);}
-  foreach(var p in cityData.cars){if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(vehiclePrefabs.Length>0){var car=Instantiate(vehiclePrefabs[Math.Abs((int)p.x)%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,1.8f,4.1f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
-  for(int n=0;n<12;n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(466+n%6*6.4f,.18f,44+n/6*20);FitModel(car,1.8f,4.1f);parkedCars.Add(car);}
-  for(int n=0;n<(cityData.traffic?.Length??0);n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.name="Road traffic "+n;FitModel(car,1.8f,4.1f);cars.Add(car);}
+  foreach(var p in cityData.cars){if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(vehiclePrefabs.Length>0){var car=Instantiate(vehiclePrefabs[Math.Abs((int)p.x)%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,2.3f,4.8f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
+  for(int n=0;n<12;n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(466+n%6*6.4f,.18f,44+n/6*20);FitModel(car,2.3f,4.8f);parkedCars.Add(car);}
+  for(int n=0;n<(cityData.traffic?.Length??0);n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.name="Road traffic "+n;FitModel(car,2.3f,4.8f);cars.Add(car);}
   CreateTrafficSignals();
   foreach(var stack in cityData.stacks)
   {
@@ -52,10 +54,9 @@ public sealed partial class BusinessGameBridge
    var emission=smoke.emission;emission.rateOverTime=2.6f;var velocity=smoke.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;velocity.x=.85f;velocity.y=.8f;
    var size=smoke.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.4f,1,2.8f));smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial=smokeMaterial;factorySmoke.Add(smoke);
   }
-  var airportSign=Group(sharedCity,"Eastport terminal sign");airportSign.localPosition=new(509.5f,12,-48);airportSign.localRotation=Quaternion.Euler(0,-90,0);Label(airportSign,"EASTPORT AIRPORT",Vector3.zero,1.7f);
   for(int n=0;n<14;n++)AmbientPerson(new(510.7f+n%3*.8f,.58f,-85+n*5.2f),new(510.7f+n%3*.8f,.58f,-77+n*5.2f),n,true);
   for(int n=0;n<12;n++)AmbientPerson(new(480+n%3*2,.95f,-80+n*6),new(480+n%3*2,.95f,-76+n*6),40+n,true);
-  var checkinSign=Group(sharedCity,"Terminal check-in sign");checkinSign.localPosition=new(490,4.6f,-59);checkinSign.localRotation=Quaternion.Euler(0,-90,0);Label(checkinSign,"CHECK-IN  /  DEPARTURES",Vector3.zero,1.1f);
+  var checkinSign=Group(sharedCity,"Terminal check-in sign");checkinSign.localPosition=new(493.6f,5.2f,-59);checkinSign.localRotation=Quaternion.Euler(0,-90,0);Label(checkinSign,"CHECK-IN  /  DEPARTURES",Vector3.zero,1.1f);
   for(int n=0;n<8;n++)AmbientPerson(new(-190+n*47,.45f,285),new(-180+n*47,.45f,285),20+n,false);
   int walker=80;
   foreach(var walk in cityData.pedestrians??Array.Empty<SharedWalk>()){
@@ -70,12 +71,12 @@ public sealed partial class BusinessGameBridge
  readonly Dictionary<Transform,Vector2> parkingSites=new();
  readonly HashSet<Vector2> redevelopedParking=new();
  Transform SceneryCopy(string template,string name){var copy=Instantiate(sceneryTemplates[template],sharedCity);copy.name=name;copy.gameObject.SetActive(true);return copy;}
- Transform ImportedAirlinerTemplate(Transform parent){
+ Transform ImportedAirlinerTemplate(Transform parent,GameObject source){
   var root=Group(parent,"Airliner aligned to flight direction");
-  var model=Instantiate(comparisonPlane,root).transform;
+  var model=Instantiate(source,root).transform;
   // Measured imported tail fin is at +X: the nose is -X, but flight paths use +Z.
   // Correct the mesh in a child so heading, climb and parked bearings share one convention.
-  model.localRotation=Quaternion.Euler(0,90,0);
+  model.localRotation=Quaternion.Euler(0,90,0);model.localPosition=new(0,.2f,0);
   return root;
  }
  void FitModel(Transform model,float width,float depth)
@@ -114,8 +115,8 @@ public sealed partial class BusinessGameBridge
    bool moving=i>=6&&i<=8;float x=i<5?4+i*17:i==5?65:i==6?-13:i==7?83:i==8?-122:14,z=i<5?344+i%2*10:i==5?349:i==6?410:i==7?426:i==8?431:350,t=Time.time+i*2;
    boats[i].position=new(x+(moving?Mathf.Sin(t*.035f)*32:0),.08f+Mathf.Sin(t*1.1f+i)*.06f,z+(moving?Mathf.Cos(t*.035f)*22:0));boats[i].rotation=Quaternion.Euler(Mathf.Sin(t*.9f),moving?Mathf.Atan2(Mathf.Cos(t*.035f)*32,-Mathf.Sin(t*.035f)*22)*Mathf.Rad2Deg:12+i*12,Mathf.Sin(t*.8f+i)*1.4f);
   }
-  if(train)train.position=new(274.5f,0,Mathf.Repeat(Time.time*9+220,1360)-680);
-  if(freight){freight.position=new(281.5f,0,680-Mathf.Repeat(Time.time*7+700,1360));freight.rotation=Quaternion.Euler(0,180,0);}
+  if(train){train.position=new(274.5f,0,PassengerTrainPosition(Time.time+66));FollowTrack(train);}
+  if(freight){freight.position=new(281.5f,0,TunnelEnd-Mathf.Repeat(Time.time*7+980,TunnelEnd+680));freight.rotation=Quaternion.Euler(0,180,0);FollowTrack(freight);}
   foreach(var smoke in factorySmoke){bool visible=HorizontalDistance(smoke.transform.position)<(distance>250?500:220);if(visible&&!smoke.isPlaying)smoke.Play();else if(!visible&&smoke.isPlaying)smoke.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);}
   foreach(var car in parkedCars)car.gameObject.SetActive(!obstructedParking.Contains(car)&&HorizontalDistance(car.position)<180&&(!parkingSites.TryGetValue(car,out var site)||!redevelopedParking.Contains(site)));
   // Animate a bounded nearby crowd, rather than every person across the city.
@@ -126,6 +127,28 @@ public sealed partial class BusinessGameBridge
    .OrderBy(actor=>HorizontalDistance(actor.position)).Take(frame?.fast==true?20:48).ToHashSet();
   foreach(var actor in ambientPeople)actor.gameObject.SetActive(nearby.Contains(actor));
   }
+ }
+ // Both trains run from the southern tunnel to the one across the bay before they turn up again.
+ const float TunnelEnd=1080;
+ // Height of the rails: level through the city, climbing to the sea bridge. Same curve as rise() in tools/build-transport.py.
+ public static float TrackRise(float z){float t=Mathf.Clamp01((z-142)/158);return 6.5f*t*t*(3-2*t);}
+ // Every carriage sits on the rails by itself, so the train bends over the climb.
+ static void FollowTrack(Transform whole){
+  foreach(Transform car in whole){
+   float along=car.localPosition.z,facing=whole.forward.z>0?1:-1,z=whole.position.z+along*facing,front=TrackRise(z+4*facing),back=TrackRise(z-4*facing);
+   car.localPosition=new(0,(front+back)/2,along);car.localRotation=Quaternion.Euler(-Mathf.Atan2(front-back,8)*Mathf.Rad2Deg,0,0);
+  }
+ }
+ // The passenger train brakes into Eastgate, waits at the platform and pulls away again.
+ public static float PassengerTrainPosition(float time){
+  const float start=-680,end=TunnelEnd,speed=9,stop=124.5f,braking=60,wait=14;
+  float slow=2*braking/speed,arrive=(stop-braking-start)/speed,leave=arrive+slow+wait,away=leave+slow,whole=away+(end-stop-braking)/speed;
+  float t=Mathf.Repeat(time,whole);
+  if(t<arrive)return start+t*speed;
+  if(t<arrive+slow){float left=arrive+slow-t;return stop-.5f*speed/slow*left*left;}
+  if(t<leave)return stop;
+  if(t<away){float gone=t-leave;return stop+.5f*speed/slow*gone*gone;}
+  return stop+braking+(t-away)*speed;
  }
  void SyncSharedLots()
  {
@@ -139,7 +162,7 @@ public sealed partial class BusinessGameBridge
   if(stationOpen){replaced.Add(new Vector2(75,75));redevelopedParking.Add(new Vector2(75,75));}
   foreach(var p in cityData.parcels??Array.Empty<SharedSite>()){var model=sharedCity.Find("Parcel:"+p.id);if(model)model.gameObject.SetActive(frame.market&&!replaced.Contains(new Vector2(p.x,p.z)));}
   foreach(var p in cityData.lots??Array.Empty<SharedSite>()){var model=sharedCity.Find("Lot:"+p.id);if(model)model.gameObject.SetActive(!frame.market||p.id is not ("gym-hardware" or "barber-pharmacy")&&!replaced.Contains(new Vector2(p.x,p.z)));}
-  RefreshCityOccupancy();
+  SyncRoofTerraces();RefreshCityOccupancy();
  }
  float HorizontalDistance(Vector3 position){var delta=position-target;delta.y=0;return delta.magnitude;}
 }

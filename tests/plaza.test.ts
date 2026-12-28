@@ -39,7 +39,7 @@ test('shop leases pay once on signing and once each later week; signed rent surv
 });
 
 test('floor progression creates distinct new shops, rejects repeated and unaffordable construction, and accounts for capital costs',()=>{
- let s=fresh().district,b=s.businesses.park;b={...b,cash:b.cash+20000,books:{...b.books!,capital:b.books!.capital+20000}};s={...s,businesses:{...s.businesses,park:b}};
+ let s=fresh().district,b=s.businesses.park;b={...b,cash:b.cash+200000,books:{...b.books!,capital:b.books!.capital+200000}};s={...s,businesses:{...s.businesses,park:b}};
  assert.equal(managePlaza(s,'park',{type:'floor',floor:2}).businesses.park,b);
  s={...s,businesses:{...s.businesses,park:{...b,plaza:{...b.plaza!,leasesSigned:4}}}};
  s=prepared(s);const cost=plazaFloorCost(s.businesses.park);s=managePlaza(s,'park',{type:'floor',floor:2});assert.equal(s.businesses.park.plaza!.openFloors,2);assert.equal(s.businesses.park.venue!.units.length,2*GALLERIA_SHOPS_PER_FLOOR);near(s.businesses.park.cash,b.cash-cost);
@@ -100,9 +100,9 @@ test('all five mall floors and four facilities unlock in order, charge once, and
  assert.equal(managePlaza(s,'park',{type:'floor',floor:6}),s);
  for(const facility of MALL_FACILITIES){const before=s.businesses.park.cash;s=managePlaza(s,'park',{type:'facility',facility:facility.id});near(s.businesses.park.cash,before-facility.cost);assert.equal(managePlaza(s,'park',{type:'facility',facility:facility.id}),s);}
  s={...s,businesses:{...s.businesses,park:{...s.businesses.park,hires:{...s.businesses.park.hires,attendant:1,operator:1,cleaner:2},plaza:{...s.businesses.park.plaza!,depth:{...s.businesses.park.plaza!.depth!,legacyFacilities:['play','foodcourt','cinema','roofgarden']}}}}};
- b=s.businesses.park;const f=venueFinancials(p,b,s);near(f.profit,0);near(f.assets,f.liabilities+f.equity);assert.equal(mallWeeklyUpkeep(b),335);near(mallAppeal(b),1.74);
- const running=startPlazaWeek({...b,venue:{...b.venue!,running:true}},1);near(running.cash,b.cash-335);near(running.books!.maintenance,b.books!.maintenance+335);assert.equal(startPlazaWeek(running,1).cash,running.cash);
- const f2=venueFinancials(p,running,{...s,businesses:{...s.businesses,park:running}});near(f2.assets,f2.liabilities+f2.equity);near(f2.profit,-335);
+ b=s.businesses.park;const f=venueFinancials(p,b,s);near(f.profit,0);near(f.assets,f.liabilities+f.equity);assert.equal(mallWeeklyUpkeep(b),3445);near(mallAppeal(b),1.74);
+ const running=startPlazaWeek({...b,venue:{...b.venue!,running:true}},1);near(running.cash,b.cash-3445);near(running.books!.maintenance,b.books!.maintenance+3445);assert.equal(startPlazaWeek(running,1).cash,running.cash);
+ const f2=venueFinancials(p,running,{...s,businesses:{...s.businesses,park:running}});near(f2.assets,f2.liabilities+f2.equity);near(f2.profit,-3445);
  const without={...running,plaza:{...running.plaza!,facilities:[]}},populated={...running,venue:{...running.venue!,units:running.venue!.units.map(u=>({...u,occupied:true}))}};
  const a=advancePlaza(p,populated,1,1,1),c=advancePlaza(p,{...without,venue:populated.venue},1,1,1);assert.ok(a.plaza!.footfall>c.plaza!.footfall);
 });

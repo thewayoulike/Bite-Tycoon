@@ -1,4 +1,5 @@
 import type {Business} from '../prototype/expansionModel';
+import {storeShopperLimit} from './supermarketSimulation';
 import {STORE_LOSS_LABELS, storeLevel, type StoreLossReason} from './supermarket';
 
 export type StoreAdviceAction = 'run' | 'staff' | 'inventory' | 'upgrades';
@@ -48,7 +49,7 @@ export function supermarketLossAdvice(b: Business): StoreLossAdvice[] {
       action: 'run', actionLabel: fridgeBroken ? 'View refrigeration repair' : 'Check store situations',
     },
     crowded: {
-      cause: 'The store reached its limit of 18 shoppers still shopping or waiting.',
+      cause: `The store reached its limit of ${storeShopperLimit(b)} shoppers still shopping or waiting.`,
       tip: fridgeBroken
         ? 'Repair the open refrigerator fault first; it blocks chilled-product shoppers. Keep stock assistants and cashiers on duty so shelves and queues keep moving automatically.'
         : `Keep shelves filled and cashiers on duty; customers collect groceries automatically. ${secondCheckout}`,

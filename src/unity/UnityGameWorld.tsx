@@ -40,10 +40,12 @@ function UnitySurface({game,view,onOverview,onUnavailable}:{game:Props;view:Unit
  const managed=properties.filter(p=>p.owned&&p.offer!=='internal');
  return <><div className="unity-surface" ref={host}/>
   {!game.focus&&progress===1&&<>
-   {managed.length>0&&<div className="unity-ownership-key" aria-label="Your buildings on the map">
+   {managed.length>0&&<details className="unity-ownership-key"><summary aria-label="Your buildings">
     <span className="owned"><Building2 size={15} aria-hidden="true"/>Owned {managed.filter(p=>p.tenure!=='leased').length}</span>
     <span className="leased"><KeyRound size={15} aria-hidden="true"/>Rented {managed.filter(p=>p.tenure==='leased').length}</span>
-   </div>}
+   </summary>{/* Map labels hide when they would overlap; every building stays reachable here. */}
+    {managed.map(p=><button key={p.id} type="button" onClick={()=>game.onSelect(p.id)}>{p.name}<small>{p.tenure==='leased'?'Rented':'Owned'}</small></button>)}
+   </details>}
    {markers.map(marker=>{
     const p=properties.find(p=>p.id===marker.id);if(!p||p.offer==='public'||p.offer==='internal')return null;
     const tenure=p.owned?(p.tenure==='leased'?'leased':'owned'):'';

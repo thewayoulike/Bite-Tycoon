@@ -11,6 +11,7 @@ import {RestaurantPurchasingPlan} from './RestaurantPurchasingPlan';
 import {RestaurantManagerStatus} from './RestaurantManagerStatus';
 
 interface Props {
+  section: 'staff' | 'upgrades';
   state: GameState;
   onBuyUpgrade: (type: 'table' | 'waiter' | 'chef' | 'cleaner',rearrange?:boolean) => void;
   onBuyLevelUpgrade: (type: 'mealPrice' | 'cookingSpeed' | 'spawnRate', level: number) => void;
@@ -19,12 +20,12 @@ interface Props {
   onUpdateManager: (changes: Partial<GameState['manager']>) => void;
 }
 
-export function UpgradesModal({ state, onBuyUpgrade, onBuyLevelUpgrade, onHireManager, onUnlockApp, onUpdateManager }: Props) {
+export function UpgradesModal({ section, state, onBuyUpgrade, onBuyLevelUpgrade, onHireManager, onUnlockApp, onUpdateManager }: Props) {
   const served = state.stats.customersServed;
   const obligations = state.cashProtection?.total ?? state.pendingPayroll.reduce((n, p) => n + p.amount, 0) + state.weekStats.wages;
   const safeToSpend = Math.max(0, state.money - obligations - state.manager.reserve);
   const noSpace=state.tables.length<12&&!nextTablePosition(state.tables),tableBlocked=tablePurchaseBlocker(state,noSpace),profile=serviceProfile(state);
-  return <div className="space-y-5">
+  if (section === 'staff') return <div className="space-y-5">
     <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
       <h3 className="font-bold text-lg">Grow your team as your restaurant grows</h3>
       <p className="text-sm mt-1">{profile.description}</p>
@@ -70,6 +71,8 @@ export function UpgradesModal({ state, onBuyUpgrade, onBuyLevelUpgrade, onHireMa
       <p className="text-sm text-stone-600">${state.manager.spent.toFixed(2)} / ${state.manager.budget} spent this week. Uses each item’s minimum / target / maximum; only active-menu ingredients. Incoming deliveries count toward targets. Wages are paid separately from this budget.</p>
       <p className="text-sm">Upcoming obligations: ${(state.cashProtection?.total??0).toFixed(2)} + your ${state.manager.reserve} buffer. Available to purchase: ${Math.max(0,state.money-state.manager.reserve-(state.cashProtection?.total??0)).toFixed(2)}. Check Loans for arrears and payment dates.</p><RestaurantPurchasingPlan state={state}/>
     </section>}
+  </div>;
+  return <div className="space-y-5">
     <h3 className="font-bold">Capacity and equipment</h3>
     <div className="grid md:grid-cols-3 gap-3">
       <Card title="Another table" description="More seats need enough kitchen and service capacity." detail={`${state.tables.length} / 12 tables · ${state.restaurantType?restaurantTableLimit(state):12} positions unlocked. ${tableBlocked??(noSpace?'Existing tables will be evenly spaced to keep clear aisles.':'A clear position is available.')}`} label={state.tables.length>=12?'All 12 tables installed':`${noSpace?'Auto-arrange & add table':'Add table'} · $${UPGRADE_COSTS.table(state.tables.length)}`} disabled={!!tableBlocked} onClick={() => onBuyUpgrade('table',noSpace)} unlock={{visible:'One dining table and four chairs with walking clearance.',milestone:state.restaurantType?`Up to ${restaurantTableLimit(state)} tables at this level.`:'Existing restaurant: all 12 positions retained.',cost:state.tables.length>=12?'Already complete':`$${UPGRADE_COSTS.table(state.tables.length).toLocaleString()}`,recurring:'No table fee. More customers increase ingredient use; extra hires cost wages.',needs:'Keep waiter and kitchen capacity ahead of the extra seats.',next:state.tables.length>=12?'Review service and kitchen workload.':state.tables.length>=11?'All 12 tables installed after this purchase.':`Next table: $${UPGRADE_COSTS.table(state.tables.length+1).toLocaleString()}`}} />

@@ -28,8 +28,8 @@ test('new remote businesses have stock, staff, accounts, floors and independent 
  const vacant=remote.filter(p=>p.vacant&&siteOffer(p as typeof LAND_PLOTS[number]).mode==='land'),p=vacant[0],q=vacant.at(-1)!,hotel=builtPropertyId(p.id,'hotel'),home=builtPropertyId(q.id,'apartments');
  e=open(e,hotel);assert.equal(e.district.businesses[hotel].lodging!.openFloors,1);assert.equal(e.district.businesses[hotel].venue!.units.length,4);
  e=open(e,home);assert.equal(e.district.businesses[home].lodging!.openFloors,1);assert.equal(e.district.businesses[home].venue!.units.length,3);
- assert.equal(e.district.businesses[home].cash,12000);assert.equal(e.district.businesses[hotel].cash,154000);
- assert.equal(e.district.loans[0].from,hotel);assert.equal(e.district.loans[0].to,home);assert.equal(e.district.loans[0].principal,58000);
+ assert.equal(e.district.businesses[home].cash,12000);assert.equal(e.district.businesses[hotel].cash,73000);
+ assert.equal(e.district.loans[0].from,hotel);assert.equal(e.district.loans[0].to,home);assert.equal(e.district.loans[0].principal,77000);
  assert.ok(e.district.businesses[home].stockroom);assert.ok(e.district.businesses[hotel].crew?.length);
  assert.ok(Math.abs(consolidatedBalance(e).difference)<.02);
  const loaded=parseEmpireSave(JSON.stringify(e))!;assert.deepEqual(loaded.district.market!.parcels,{[p.id]:hotel,[q.id]:home});
@@ -40,10 +40,10 @@ test('new remote businesses have stock, staff, accounts, floors and independent 
 
 test('remote restaurant and supermarket open ready; occupied plots cannot be bought twice or changed by another purchase',()=>{
  const plot=remote.find(p=>p.vacant&&p.id!=='city-325-325')!,id=builtPropertyId(plot.id,'restaurant');
- let e=open(fresh(),id,'italian');assert.equal(e.restaurants[id].restaurantType,'italian');assert.equal(e.restaurants[id].money,90000);assert.ok(e.restaurants[id].staff.waiters);assert.ok(e.restaurants[id].activeMenu.length);
+ let e=open(fresh(),id,'italian');assert.equal(e.restaurants[id].restaurantType,'italian');assert.equal(e.restaurants[id].money,120000);assert.ok(e.restaurants[id].staff.waiters);assert.ok(e.restaurants[id].activeMenu.length);
  const again=open(e,builtPropertyId(plot.id,'shop'));assert.deepEqual(again.district.businesses,e.district.businesses);assert.equal(again.district.loans.length,0);
  const second=remote.find(p=>p.vacant)!,shop=builtPropertyId(second.id,'shop');e=open(fresh(),shop);assert.equal(e.district.businesses[shop].retail!.store!.level,1);assert.ok(e.district.businesses[shop].retail!.shelves.every(k=>e.district.businesses[shop].retail!.stock[k]>0));
- assert.equal(e.district.businesses[shop].cash,85000);assert.ok(parseEmpireSave(JSON.stringify(e)));
+ assert.equal(e.district.businesses[shop].cash,110000);assert.ok(parseEmpireSave(JSON.stringify(e)));
  const gated=open(fresh(),builtPropertyId(plot.id,'hotel'));assert.equal(Object.keys(gated.district.businesses).length,0);
 });
 

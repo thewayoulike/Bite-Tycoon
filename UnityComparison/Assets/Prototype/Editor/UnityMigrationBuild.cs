@@ -55,11 +55,11 @@ public static class UnityMigrationBuild
         bridge.peoplePrefabs = new[] { "alice", "ben", "emma", "daniel" }.Select(name => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prototype/Art/People/" + name + ".glb")).ToArray();
         Material Material(string name) => AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/Detailed/Materials/" + name + ".mat");
         bridge.plaster = Material("Warm mineral plaster"); bridge.brick = Material("Handmade buff brick"); bridge.wood = Material("Oiled oak"); bridge.metal = Material("Blackened steel"); bridge.glass = Material("Clear architectural glass"); bridge.paving = Material("Stone paving"); bridge.road = Material("Fine asphalt"); bridge.greenery = Material("Meadow"); bridge.fontMaterial = Material("Depth-tested signs");
-        mainCamera.farClipPlane = 1100;
+        mainCamera.farClipPlane = CityDistricts.ViewDistance;
         var mobile = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
         mobile.renderScale = 1; mobile.msaaSampleCount = 2; mobile.shadowDistance = 90; mobile.mainLightShadowmapResolution = 2048; var mobileSettings = new SerializedObject(mobile); mobileSettings.FindProperty("m_SoftShadowsSupported").boolValue = true; mobileSettings.FindProperty("m_UpscalingFilter").intValue = 1; mobileSettings.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(mobile);
-        RenderSettings.fogStartDistance = 270; RenderSettings.fogEndDistance = 850;
+        CityDistricts.Horizon();
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), "Assets/Scenes/BusinessSimulatorWeb.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/BusinessSimulatorWeb.unity", true) };
         AssetDatabase.SaveAssets(); Debug.Log("UNITY_GAME_SCENE_READY");

@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed partial class BusinessGameBridge
 {
     public GameObject[] comparisonTrees=Array.Empty<GameObject>(), comparisonProps=Array.Empty<GameObject>(), comparisonBoats=Array.Empty<GameObject>();
-    public GameObject comparisonPlane,comparisonTruck;
+    public GameObject comparisonPlane,secondPlane,comparisonTruck;
     GameObject ComparisonProp(Transform parent,string key,Vector3 at,float width,float angle=0)
     {
         var prefab=comparisonProps.FirstOrDefault(p=>p&&p.name==key);

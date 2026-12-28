@@ -36,6 +36,17 @@ test('Sandbox opens every finite level and floor without faking performance or c
  const restored=parseEmpireSave(JSON.stringify(e))!;assert.ok(restored);assert.equal(unlockSandboxFeatures(restored),restored);
 });
 
+test('rooftop terraces are open in Sandbox, including older saves, and stay locked in Career',()=>{
+ const e=newGame('sandbox');
+ for(const r of Object.values(e.restaurants))assert.equal(r.advanced?.terrace,true);
+ const old={...e,restaurants:{...e.restaurants,diner:{...e.restaurants.diner,advanced:undefined}}};
+ const opened=unlockSandboxFeatures(old);
+ assert.equal(opened.restaurants.diner.advanced?.terrace,true);
+ assert.equal(opened.restaurants.diner.money,old.restaurants.diner.money,'Opening the roof grants no money');
+ assert.equal(unlockSandboxFeatures(opened),opened);
+ for(const r of Object.values(newGame('fast-track').restaurants))assert.ok(!r.advanced?.terrace);
+});
+
 test('all hotel and apartment renovations and facilities are usable; lease safety remains enforced',()=>{
  let d=districtView(newGame('sandbox'));
  for(const kind of ['hotel','apartments']){

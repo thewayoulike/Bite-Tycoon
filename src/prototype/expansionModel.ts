@@ -58,7 +58,7 @@ export type Business = {
   interiorStyle?:import('../empire/interiorStyles').RestaurantInteriorId;
   tenure:'owned'|'leased'; cash:number; price:'value'|'standard'|'premium'; stock:number; condition:number;
   upgrade:number; helped:boolean; spending:number; inventory?:Record<string,number>; hires?:Record<string,number>;
-  manager?:{enabled:boolean;budget:number;spent:number;reserve:number}; ledger:LedgerEntry[];
+  manager?:{enabled:boolean;budget:number;spent:number;reserve:number;/** Supermarkets: the manager works out the weekly budget from the products on sale. */auto?:boolean}; ledger:LedgerEntry[];
   venue?:VenueState;
   lodging?:LodgingState;
   plaza?:PlazaState;
@@ -68,8 +68,12 @@ export type Business = {
   retail?:RetailState;
   leasePaidWeek?:number;
 };
+/** Weeks to repay. A bought building needs the long terms: its own profit has to cover the payment. */
+export const LOAN_TERMS=[10,20,40,80,160,240] as const;
+export type LoanTerm=(typeof LOAN_TERMS)[number];
+export const propertyLoanTerm=(tenure:'owned'|'leased'):LoanTerm=>tenure==='leased'?80:240;
 export type LoanRepayment={weeklyAmount:number;startWeek:number;lastScheduledWeek:number;due:number;lastAttemptDay:number};
-export type Loan={id:string;from:string;to:string;principal:number;outstanding:number;week:number;repayment?:LoanRepayment;term?:10|20|40;purpose?:'operating'|'property';refinancedWeek?:number};
+export type Loan={id:string;from:string;to:string;principal:number;outstanding:number;week:number;repayment?:LoanRepayment;term?:LoanTerm;purpose?:'operating'|'property';refinancedWeek?:number};
 export type Result={id:string;revenue:number;rent:number;wages:number;supplies:number;profit:number;cash:number};
 export type ExpansionState={market?:MarketState;week:number;day:number;weatherSeed?:number;businesses:Record<string,Business>;loans:Loan[];payroll:{businessId:string;amount:number;week:number}[];report:Result[];closedWeek?:{week:number;reports:WeeklyProfitLoss[];internalRent?:number};notice:string};
 export const OPENING_CASH=300;
@@ -93,8 +97,8 @@ export function createBusiness(tenure:Business['tenure'],cash=0):Business{return
 export function initialExpansion(cash=8500):ExpansionState{return{week:3,day:1,weatherSeed:newWeatherSeed(),businesses:{diner:{...createBusiness('owned',cash),condition:92,ledger:[{week:3,day:1,label:'Sample savings from diner trading',amount:cash}]}},loans:[],payroll:[],report:[],notice:'Your diner has sample savings. Each property keeps its own cash; lending between businesses is tracked and repayable.'};}
 function record(b:Business,state:Pick<ExpansionState,'week'|'day'>,label:string,amount:number,category?:BookCategory):Business{return{...b,cash:b.cash+amount,...(b.books?{books:category?{...b.books,[category]:b.books[category]-amount}:b.books}:{}),ledger:[...b.ledger,{week:state.week,day:state.day,label,amount}].slice(-60)};}
 function changed(state:ExpansionState,id:string,b:Business,notice=state.notice):ExpansionState{return{...state,businesses:{...state.businesses,[id]:b},notice};}
-export function lendCash(state:ExpansionState,from:string,to:string,amount:number,term:10|20|40=10,purpose:'operating'|'property'='operating'):ExpansionState{
-  if(![10,20,40].includes(term)||!['operating','property'].includes(purpose))return state;
+export function lendCash(state:ExpansionState,from:string,to:string,amount:number,term:LoanTerm=10,purpose:'operating'|'property'='operating'):ExpansionState{
+  if(!LOAN_TERMS.includes(term)||!['operating','property'].includes(purpose))return state;
   const lender=state.businesses[from],borrower=state.businesses[to];
   if(!lender||!borrower||from===to||!Number.isFinite(amount)||amount<=0||amount>lender.cash)return{...state,notice:'Choose two different businesses and an amount the lender can afford.'};
   amount=Math.round(amount*100)/100;if(amount<=0||amount>lender.cash)return state;
@@ -117,8 +121,8 @@ export function ensureLoanRepayments(state:ExpansionState):ExpansionState{
   if(state.loans.every(l=>l.repayment||l.outstanding<=0))return state;
   return {...state,loans:state.loans.map(l=>l.outstanding>0&&!l.repayment?{...l,repayment:loanRepayment(l,state.week)}:l)};
 }
-export function refinanceLoan(state:ExpansionState,id:string,term:10|20|40):ExpansionState{
- const loan=state.loans.find(l=>l.id===id);if(!loan||loan.outstanding<=0||![10,20,40].includes(term))return state;
+export function refinanceLoan(state:ExpansionState,id:string,term:LoanTerm):ExpansionState{
+ const loan=state.loans.find(l=>l.id===id);if(!loan||loan.outstanding<=0||!LOAN_TERMS.includes(term))return state;
  return {...state,loans:state.loans.map(l=>l.id===id?{...l,term,refinancedWeek:state.week,repayment:{weeklyAmount:Math.ceil(l.outstanding/term*100)/100,startWeek:state.week+1,lastScheduledWeek:state.week,due:0,lastAttemptDay:-1}}:l),notice:`Remaining balance rescheduled over ${term} weeks. No cash transferred, no fee and no new loan.`};
 }
 export function automaticLoanPayments(state:ExpansionState):ExpansionState{
@@ -158,8 +162,8 @@ export function retryLease(p:Property,b:Business,state:Pick<ExpansionState,'week
  const paid=amount?record(b,state,'Automatic lease payment',-amount):b;
  return {...paid,leaseDue:due,leaseLastAttemptDay:today,leasePaidWeek:due<=0?b.leaseChargedWeek:b.leasePaidWeek,books:paid.books?{...paid.books,rentPaid:(paid.books.rentPaid??paid.books.rent)+amount}:undefined};
 }
-export function acquire(state:ExpansionState,id:string,tenure:Business['tenure'],fundingId='diner',restaurantType?:RestaurantType,term:10|20|40=40,setup:BusinessSetup={}):ExpansionState{
-  const p=propertyById(id),source=state.businesses[fundingId];if(![10,20,40].includes(term)||!p||state.businesses[id])return state;
+export function acquire(state:ExpansionState,id:string,tenure:Business['tenure'],fundingId='diner',restaurantType?:RestaurantType,term:LoanTerm=propertyLoanTerm(tenure),setup:BusinessSetup={}):ExpansionState{
+  const p=propertyById(id),source=state.businesses[fundingId];if(!LOAN_TERMS.includes(term)||!p||state.businesses[id])return state;
   if(constructionIdentity(id)&&(!state.market||!canConstruct(id)))return {...state,notice:'Choose a business type supported by this land plot.'};
   if(tenure==='leased'&&!canLease(p.kind))return {...state,notice:p.kind==='plaza'?'Malls are purchase-only. Buy an existing mall.':'Only empty restaurant and supermarket units can be leased. This building is purchase-only.'};
   if(state.market)return acquireMarketProperty(state,id,tenure,fundingId,restaurantType,term,setup);
@@ -173,8 +177,8 @@ export function acquire(state:ExpansionState,id:string,tenure:Business['tenure']
   return changed({...funded,report:[]},id,record(funded.businesses[id],state,tenure==='owned'?'Building purchase & setup':'Lease deposit & setup',-cost),`${p.name} opened with its own $${OPENING_CASH} cash. ${propertyById(fundingId,state.businesses[fundingId])!.name} lent $${total.toLocaleString()} for acquisition and setup.`);
 }
 /** A first investment uses owner capital; subsequent business-to-business funding remains a loan. */
-export function acquireMarketProperty(state:ExpansionState,id:string,tenure:Business['tenure'],fundingId:string,restaurantType?:RestaurantType,term:10|20|40=40,setup:BusinessSetup={}):ExpansionState{
-  const market=state.market,p=propertyById(id);if(!market||!p||state.businesses[id]||!['owned','leased'].includes(tenure)||![10,20,40].includes(term))return state;
+export function acquireMarketProperty(state:ExpansionState,id:string,tenure:Business['tenure'],fundingId:string,restaurantType?:RestaurantType,term:LoanTerm=propertyLoanTerm(tenure),setup:BusinessSetup={}):ExpansionState{
+  const market=state.market,p=propertyById(id);if(!market||!p||state.businesses[id]||!['owned','leased'].includes(tenure)||!LOAN_TERMS.includes(term))return state;
   const built=constructionIdentity(id),listing=listedPropertyIdentity(id),site=marketSiteIdentity(id),method=built?'construction':tenure==='leased'?'lease':'purchase',quote=acquisitionQuote(p,method);
   const setupError=validateBusinessSetup(setup,!!built);if(setupError)return {...state,notice:setupError};
   const currentOffer=listing?siteOffer(listing.plot,market.listingSeed,state.week):!built?corePropertyOffer(p,market.listingSeed,state.week):null;
@@ -236,7 +240,7 @@ export function hireBusinessStaff(state:ExpansionState,id:string,role:'service'|
   if(role==='laundry'&&!b.lodging?.facilities.includes('laundry'))return {...state,notice:'Build the laundry room first.'};
   if(role==='manager'?!!b.manager:(b.hires?.[role]??0)>=(b.lodging?8:2))return state;
   const cost=role==='manager'?250:120;if(b.cash<cost)return{...state,notice:`${p.name} needs $${cost} to hire. Arrange a loan in Finance if needed.`};
-  const next=role==='manager'?{...b,manager:{enabled:true,budget:b.retail?recommendedRetailBudget(b):80,spent:0,reserve:150}}:{...b,hires:{...b.hires,[role]:(b.hires?.[role]??0)+1}};
+  const next=role==='manager'?{...b,manager:{enabled:true,budget:b.retail?recommendedRetailBudget(b):80,spent:0,reserve:150,...(b.retail?.store?{auto:true}:{})}}:{...b,hires:{...b.hires,[role]:(b.hires?.[role]??0)+1}};
   const result=changed(state,id,record(next,state,`${role==='manager'?'Purchasing manager':role==='maintenance'?'Maintenance worker':role==='concierge'?'Concierge':role==='laundry'?'Laundry attendant':role==='specialist'?'Fresh counter specialist':role==='electronics'?'Electronics adviser':role==='receiving'?'Receiving clerk':role==='handling'?'Handling worker':role==='cleaner'?(p.kind==='shop'?'Store cleaner':p.kind==='plaza'?'Mall cleaner':'Residential cleaner'):role==='supervisor'?'Building supervisor':role==='security'?'Security officer':role==='attendant'?'Play attendant':role==='operator'?'Facility operator':BUSINESS_TEAMS[p.kind][role==='service'?0:1]} hiring fee`,-cost,'hiring'),`Staff hired at ${p.name}. Wages are charged only to this business.`);
   return role==='manager'?(b.stockroom?manageBusinessStockroom(result,id,true):autoStockBusiness(result,id)):result;
 }
@@ -252,7 +256,7 @@ export function restockBusinessItem(state:ExpansionState,id:string,itemId:string
 export function setBusinessManager(state:ExpansionState,id:string,changes:Partial<NonNullable<Business['manager']>>):ExpansionState{
   const b=state.businesses[id];if(!b?.manager)return state;
   if(changes.budget!==undefined&&!Number.isFinite(changes.budget)||changes.reserve!==undefined&&!Number.isFinite(changes.reserve))return state;
-  const manager={...b.manager,...changes,budget:Math.max(0,Math.min(SUPERMARKET_MAX_BUDGET,changes.budget??b.manager.budget)),reserve:Math.max(0,changes.reserve??b.manager.reserve),spent:b.manager.spent};
+  const manager={...b.manager,...changes,...(changes.budget!==undefined&&changes.auto===undefined&&b.manager.auto?{auto:false}:{}),budget:Math.max(0,Math.min(SUPERMARKET_MAX_BUDGET,changes.budget??b.manager.budget)),reserve:Math.max(0,changes.reserve??b.manager.reserve),spent:b.manager.spent};
   const next=changed(state,id,{...b,manager});return b.stockroom?manageBusinessStockroom(next,id,true):autoStockBusiness(next,id);
 }
 export function autoStockBusiness(state:ExpansionState,id:string):ExpansionState{

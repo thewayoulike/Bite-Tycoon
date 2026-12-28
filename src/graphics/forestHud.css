@@ -205,3 +205,8 @@
 @media(prefers-reduced-motion:reduce) {
   .game-ui .game-topbar *,.game-ui .game-dock-panel * { animation:none!important; transition:none!important; }
 }
+.game-ui .unity-ownership-key button { background: var(--hud-raised); color: var(--hud-text); border-color: var(--hud-line); }
+.game-ui .unity-ownership-key button:hover { background: var(--hud-hover); }
+.game-ui .unity-ownership-key button small { color: var(--hud-muted); }
+.game-ui .bg-emerald-50.text-emerald-950, .game-ui .bg-amber-50.text-amber-950 { background: var(--hud-raised); border-color: var(--hud-line); color: var(--hud-text); }
+.game-ui :is(.bg-emerald-50.text-emerald-950,.bg-amber-50.text-amber-950) :is(strong,small,span) { color: inherit; }
