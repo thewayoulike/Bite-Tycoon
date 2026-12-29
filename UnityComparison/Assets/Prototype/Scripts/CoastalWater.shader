@@ -117,9 +117,12 @@ Shader "Business/CoastalWater"
      sky=lerp(sky,min(mirror.rgb,4),mirror.a*_SeaMirrorOn);fresnel=max(fresnel,mirror.a*_SeaMirrorOn*.55*pow(1-saturate(v.y),2));
     }
     float3 color=lerp(body,sky,fresnel*.82);
-    float power=lerp(280,95,saturate(cameraDistance/280))*(1-wind*.28);
-    float specular=pow(saturate(dot(n,normalize(v+sun.direction))),power)*1.65;specular=min(specular,1);specular*=specular*lerp(.30,.42,saturate(cameraDistance/160));
-    color+=sun.color*specular*(.35+.65*(1-fresnel))*(1-_Night*.85);
+    // The sun on the water: a soft sheen on the big ripples, and on the small ones many fine sparks instead of a few white sheets.
+    float3 halfway=normalize(v+sun.direction);float close_=1-smoothstep(25,150,cameraDistance);
+    float2 fine=(SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,p/1.9+float2(t*.05,-t*.03)).rg*2-1)+(SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,rotated/.83+float2(-t*.06,t*.05)).rg*2-1)*.8;
+    float3 facet=normalize(float3(slope.x+fine.x*.38*close_,1,slope.y+fine.y*.38*close_));
+    float sheen=pow(saturate(dot(n,halfway)),lerp(70,95,saturate(cameraDistance/280))*(1-wind*.28)),sparks=pow(saturate(dot(facet,halfway)),lerp(180,520,close_));
+    color+=sun.color*(sheen*lerp(.16,.055,close_)+min(sparks,1)*.34*close_)*(.35+.65*(1-fresnel))*(1-_Night*.85);
     float breakup=smoothstep(.32,.72,a.a*.55+b.a*.45);
     float surge=sin(t*.72+p.x*.045)*.65+sin(p.x*.13+t*.31)*.3;
     float foamEdge=1-smoothstep(.2,1.45,abs(shoreDistance-1.35-surge));

@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type ViteDevServer} from 'vite';
 
 const htmlInputs = Object.fromEntries(
   Object.entries({
@@ -13,9 +13,31 @@ const htmlInputs = Object.fromEntries(
   }).filter(([, file]) => fs.existsSync(file)),
 );
 
+// The dev server lists public files once and can lose some when Git rewrites them (18 beach people vanished that way).
+// Models are therefore always read from disk.
+const modelsFromDisk = {
+  name: 'models-from-disk',
+  configureServer(server: ViteDevServer) {
+    const root = path.resolve(__dirname, 'public/models');
+    server.middlewares.use('/models', (req, res, next) => {
+      let file: string;
+      try { file = path.join(root, decodeURIComponent((req.url ?? '').split('?')[0])); } catch { return next(); }
+      if (!file.endsWith('.glb') || !file.startsWith(root + path.sep)) return next();
+      fs.stat(file, (error, stat) => {
+        if (error || !stat.isFile()) { res.statusCode = 404; return res.end(); }
+        res.setHeader('Content-Type', 'model/gltf-binary');
+        res.setHeader('Content-Length', stat.size);
+        res.setHeader('Cache-Control', 'no-cache');
+        if (req.method === 'HEAD') return res.end();
+        fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+      });
+    });
+  },
+};
+
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [modelsFromDisk, react(), tailwindcss()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

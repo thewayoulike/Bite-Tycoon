@@ -78,7 +78,9 @@ public sealed partial class BusinessGameBridge
                 if (shown && !g.cast) { var (id, tall) = Swimmers[g.seed % Swimmers.Length]; g.cast = g.actor.gameObject.AddComponent<BusinessCast>(); g.cast.LoadPerson(new BusinessPerson { id = id, height = tall > 0 ? tall : 1.64f + g.seed % 7 * .03f }, g.pose, "unity-beach"); }
                 else if (!shown && g.cast && (away > 560 || !open)) { Wake(g); Destroy(g.cast); g.cast = null; if (g.pose.model) Destroy(g.pose.model.gameObject); g.pose.model = null; g.dressed = null; }
             }
-            court.ball.gameObject.SetActive(beachGoers[0].actor.gameObject.activeSelf); ring.ball.gameObject.SetActive(beachGoers[4].actor.gameObject.activeSelf);
+            // A ball is in play only when everybody in the game has arrived.
+            bool Ready(int from, int many) { for (int n = from; n < from + many; n++) if (!beachGoers[n].actor.gameObject.activeSelf || !beachGoers[n].pose.model) return false; return true; }
+            court.ball.gameObject.SetActive(Ready(0, 4)); ring.ball.gameObject.SetActive(Ready(4, 3));
         }
         foreach (var g in beachGoers) if (g.pose.model && g.dressed != g.pose.model) { Wake(g); g.dressed = g.pose.model; g.settle = 0; Recolour(g); } else if (g.dressed && g.pose.sleeping && g.settle < 4 && g.actor.gameObject.activeSelf && ++g.settle == 4) Settle(g);
         if (dt <= 0) return; spray ??= Specks("Sea spray", 2, 160, .35f); drops ??= Specks("Drops of water", 3, 900, 1); foam ??= Specks("Foam on the water", 4, 90, 0, true);
@@ -178,7 +180,7 @@ public sealed partial class BusinessGameBridge
         // Water thrown up: a crown of drops that falls back, a breath of mist, and foam that spreads where it came from.
         void Spray(int many, Vector3 from, float up, float out_, float ring, Vector3 along = default)
         {
-            if (frame?.fast == true || (from - eyeAt).sqrMagnitude > 90 * 90) return;
+            if (frame?.fast == true || !g.pose.model || (from - eyeAt).sqrMagnitude > 90 * 90) return; // Nobody splashes before they can be seen.
             for (int n = 0; n < many; n++)
             {
                 float a = Random.value * Mathf.PI * 2, far = Mathf.Sqrt(Random.value); var side = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); float rise = up * Random.Range(.35f, 1.15f), size = Mathf.Lerp(.045f, .012f, Mathf.Sqrt(Random.value));

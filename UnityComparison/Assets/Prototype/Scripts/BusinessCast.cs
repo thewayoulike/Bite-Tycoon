@@ -48,11 +48,17 @@ public sealed class BusinessCast : MonoBehaviour
         // Nobody sees the stand-in body unless the real person is slow to arrive or never does.
         // A walker in the street keeps the stand-in until then: vanishing for a moment looks worse.
         if (pose.model && !keepStandIn) { pose.Appear(); standIn = pose.model.GetComponentsInChildren<Renderer>(); foreach (var r in standIn) r.enabled = false; pose.hidden = true; Invoke(nameof(ShowStandIn), 8); }
-        if (!cache.TryGetValue(key, out entry)) { entry = new Entry(); cache[key] = entry; entry.task = Fetch(folder, identity); }
-        entry.users++; entry.used = Time.realtimeSinceStartup;
         try
         {
-            var source = await entry.task;
+            GltfImport source = null;
+            // A file that does not arrive is asked for again: one bad answer must not empty a place for the rest of the game.
+            for (int attempt = 0; source == null && attempt < 5; attempt++)
+            {
+                if (attempt > 0) { float until = Time.realtimeSinceStartup + 3 * attempt; while (Time.realtimeSinceStartup < until) await Task.Yield(); if (!this || released) return; }
+                if (!cache.TryGetValue(key, out entry)) { entry = new Entry(); cache[key] = entry; entry.task = Fetch(folder, identity); }
+                entry.users++; entry.used = Time.realtimeSinceStartup; source = await entry.task;
+                if (source == null) { if (cache.TryGetValue(key, out var bad) && bad == entry) cache.Remove(key); entry.users--; entry = null; }
+            }
             if (!this || released || source == null) return;
             var root = new GameObject("Cast " + identity).transform; root.SetParent(transform, false);
             if (!await source.InstantiateMainSceneAsync(root)) { Destroy(root.gameObject); return; }

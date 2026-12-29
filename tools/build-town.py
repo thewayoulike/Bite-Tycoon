@@ -173,16 +173,28 @@ def bankpost():
     for x in (-7.4, 2.7, 7.4): tree_box(k, x, -5.4, 1.6)
     return k
 
+def open_bay(k, cx, cz, w, d, h, x, wide, high, deep, wall, mat="masonry", lining="#d8d6cc", skirt="#b5423a"):
+    """A building with a real room behind one open door in its front: solid blocks round it, then floor, lining, lights and back wall."""
+    f, l, r, back = cz - d / 2, cx - w / 2, cx + w / 2, cz - d / 2 + deep; a, b = x - wide / 2, x + wide / 2
+    for x0, x1, z0, z1 in ((l, a, f, back), (b, r, f, back), (l, r, back, cz + d / 2)): walls(k, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, wall, mat)
+    m = f + deep / 2; k.box((x, (high + .1 + h + .1) / 2, m), (wide, h - high, deep), wall, mat, bottom=True); k.box((x, .125, m), (wide, .03, deep), "#7d7c77"); k.box((x, high + .05, m), (wide, .1, deep - .1), lining, bottom=True)
+    for e in (-1, 1):
+        k.box((x + e * (wide / 2 - .03), high / 2, m), (.06, high, deep - .1), lining); k.box((x + e * (wide / 2 - .07), .75, m), (.04, 1.2, deep - .1), skirt); k.box((x + e * (wide / 2 - .2), .145, m), (.1, .012, deep - .1), "#e3bd4a")
+        n = int(deep / 2.4); [k.box((x + e * .75, high - .03, f + (i + .5) * deep / n), (.22, .07, 1.5), WARM, "lit", bottom=True) for i in range(n)]
+    k.box((x, high / 2, back - .05), (wide - .1, high, .06), "#c9c6bb"); return {q: Side(k, cx, cz, w, d, q) for q in "FBLR"}
+
 def garage():
     k = Kit("TownGarage", 53); base(k, 8.2, -8, 7.6, "#a3a39d"); wall, red = "#e6e2d6", "#b5423a"
-    s = walls(k, 1.6, 1.5, 12.8, 12, 5.6, wall, "solid"); f = s["F"]
+    s = open_bay(k, 1.6, 1.5, 12.8, 12, 5.6, 1.6, 3.4, 4, 7.2, wall, "solid", skirt=red); f = s["F"]
     for i, u in enumerate((-4.2, 0, 4.2)):
         if i == 1:   # one bay stands open with a car up on the lift
-            f.box(u, 2.1, .03, 3.7, 4, .14, INK); f.pane(u, 2.05, .12, 3.4, 3.8, "#4c4a45", "solid"); f.pane(u, 3.3, .13, 3, .3, WARM, "lit")
-            x = 1.6 + u
-            for e in (-1, 1): k.box((x + e * 1.35, 1.7, -4.75), (.2, 3.2, .3), "#d9a441")
-            k.box((x, 1.5, -4.85), (2.9, .14, .4), "#d9a441"); k.box((x, 2.05, -5), (1.9, .55, .9), "#2f6f8a"); k.box((x, 2.5, -4.9), (1.6, .45, .6), "#7fa3ae", "glass")
-            for e in (-1, 1): k.box((x + e * .78, 1.76, -5.1), (.26, .5, .5), DARK); k.box((x + e * .66, 2.08, -5.46), (.3, .16, .04), WARM, "lit")
+            # The car itself is the hatchback of props_kit.py, set on these arms by CityDistricts.Town.
+            for e in (-1, 1): f.box(u + e * 1.78, 2.1, .03, .16, 4, .14, INK)
+            x = 1.6 + u; z = -2.1
+            for e in (-1, 1):
+                k.box((x + e * 1.42, 1.75, z), (.2, 3.3, .34), "#d9a441"); k.box((x + e * 1.42, .17, z), (.36, .06, .6), "#3b4144"); k.box((x + e * 1.27, 1.2, z), (.14, .3, .3), "#3b4144")
+                for t in (-1, 1): k.hull([[(x + e * 1.25, y, z + t * .06), (x + e * 1.25, y, z + t * .2), (x + e * .55, y, z + t * .98), (x + e * .55, y, z + t * .82)][::o] for y, o in ((1.24, 1), (1.14, -1))] + [[(x + e * 1.25, 1.14, z + t * q), (x + e * .55, 1.14, z + t * w_), (x + e * .55, 1.24, z + t * w_), (x + e * 1.25, 1.24, z + t * q)] for q, w_ in ((.06, .82), (.2, .98))], "#d9a441"); k.box((x + e * .6, 1.3, z + t * .9), (.16, .12, .16), "#2b2f30")
+            k.box((x - .95, .62, 2.35), (1.2, 1, .5), red); [k.box((x - .95, .32 + q * .24, 2.08), (1.1, .03, .03), STEEL) for q in range(4)]; k.box((x + .8, 1.9, 2.55), (1.5, 1.2, .06), "#59646a"); [k.box((x + .25 + q * .28, 1.9 + (q % 2) * .2, 2.5), (.07, .5, .04), STEEL) for q in range(5)]; k.box((x + .8, 1, 2.3), (1.5, .1, .6), "#8a6a48"); [k.box((x + .8 + e * .68, .55, 2.3), (.08, .86, .5), "#59646a") for e in (-1, 1)]
         else: shutter(f, u, 3.4, 3.8, red, INK, True)
         f.box(u, 4.35, .2, 3.9, .14, .5, INK, bottom=True)
     band(k, s, 5.35, .5, red, .1); band(k, s, 5.05, .1, WHITE, .12)
@@ -231,14 +243,15 @@ def grocer():
 # ---------------------------------------------------------------- civic services
 def firestation():
     k = Kit("TownFire", 55); base(k, 8.6, -8.2, 8.2, "#aaa79f"); brick, red = "#a5543f", "#c0332c"
-    s = walls(k, -1.6, 1.3, 13, 12.6, 6.6, brick); f = s["F"]
+    # The middle bay is a real room, open to the street; the engine in it is the vehicle from props_kit.py, parked by CityDistricts.Town.
+    s = open_bay(k, -1.6, 1.3, 13, 12.6, 6.6, -1.6, 3.4, 4.5, 10.2, brick, skirt=red); f = s["F"]
+    for i in range(5): x = -1.6 + (i - 2) * .62; k.box((x, 1.3, 5.02), (.54, 2, .2), "#59646a"); k.box((x, 1.75, 4.88), (.34, .8, .14), "#d9a441" if i % 2 else "#2f3a3d"); k.box((x, 2.5, 4.9), (.3, .24, .28), "#e3bd4a")   # lockers, coats and helmets
     for i, u in enumerate((-4.2, 0, 4.2)):
-        f.box(u, 2.35, -.02, 3.9, 4.6, .2, WHITE)
         if i == 1:
-            f.pane(u, 2.25, .17, 3.4, 4.2, "#3b3a38", "solid"); x = -1.6 + u; z = -5.7   # engine nosing out of its bay
-            k.box((x, 1.75, z + .2), (2.4, 2.3, 1.8), red); k.box((x, 2.35, z - .73), (2.1, .9, .06), "#7fa3ae", "glass"); k.box((x, 1.1, z - .74), (2.42, .5, .08), WHITE); k.box((x, .62, z - .72), (2.5, .3, .2), STEEL); k.box((x, 3, z), (1.9, .22, .4), "#4a9be0", "lit")
-            for e in (-1, 1): k.box((x + e * .85, 1.1, z - .8), (.36, .26, .06), WARM, "lit"); k.box((x + e * 1.05, .55, z + .1), (.35, .8, .8), DARK)
-        else: shutter(f, u, 3.4, 4.2, red, INK, True)
+            for e in (-1, 1): f.box(u + e * 1.83, 2.35, -.02, .26, 4.6, .2, WHITE)
+            f.box(u, 4.5, -.02, 3.9, .3, .2, WHITE, bottom=True)
+            for y in range(3): f.box(u, 4.22 - y * .12, -.2 - y * .05, 3.36, .1, .06, red, bottom=True)   # the door, rolled up
+        else: f.box(u, 2.35, -.02, 3.9, 4.6, .2, WHITE); shutter(f, u, 3.4, 4.2, red, INK, True)
         f.box(u, 4.85, .2, 4, .3, .36, WHITE, bottom=True); f.box(u, 5, .3, .4, .5, .3, WHITE)
         k.box((-1.6 + u, .115, -6.6), (3.4, .012, 3), "#8b8984"); [k.box((-1.6 + u + e * 1.8, .12, -6.6), (.1, .014, 3), "#e3bd4a") for e in (-1, 1)]
     sign(f, "FIRE & RESCUE", 5.85, .78, red); band(k, s, 6.65, .3, WHITE, .16)

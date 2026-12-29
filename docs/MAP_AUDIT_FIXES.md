@@ -84,3 +84,6 @@ Measured with `artifacts/balance` (every business alone, maxed for two weeks and
 - Taxi, luxury car, 4x4, pickup, sports car, coupe, box truck and tipper were missing from `CityDistricts.Driven`, so they had plain window glass, blank plates and dull lamps. All are in now, each with its own cabin size (`VehicleGlass` in `VehicleFinish.hlsl`; add a cabin there for a new car).
 - Dotted black rings under street lamps at night: a negative power at the foot of the light cone (`LampLight.shader`).
 - `CityOverlapChecks.Run` now measures the real gap round every loose piece and ignores mooring ropes. Eight floating parts fixed (school climbing frames, toy robot, recycling arrows, crane hook, mall emblem): 0 faults.
+- Empty beach: the dev server lost track of 18 beach models when Git rewrote them and answered with a web page. `vite.config.ts` now reads models from disk, `BusinessCast` asks again after a failed load, and nobody splashes or plays before they can be seen.
+- Fire station and garage: `open_bay` in `tools/build-town.py` makes a real room behind one door; the vehicles in it are the detailed ones, placed by `CityDistricts.Town`.
+- Sea: sun glitter is many fine sparks instead of white sheets, and foam is a loose patch instead of loops.

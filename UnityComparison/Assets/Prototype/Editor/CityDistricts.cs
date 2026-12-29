@@ -138,6 +138,10 @@ public static class CityDistricts
   }
   foreach(var r in city.GetComponentsInChildren<MeshRenderer>(true).Where(r=>r.name.StartsWith("fire-station ")).ToArray())Object.DestroyImmediate(r.gameObject);
   var town=Group(city,"Town services");Place(town,"TownFire",new(50,.14f,-50),180);
+  // Vehicles standing in the open bays of the fire station and the garage (tools/build-town.py open_bay): a point (x, z) of a model lies at (-x, z), turned round.
+  foreach(var (model,tint,name,at) in new[]{("FireEngine","b8322a","Fire engine in its bay",new Vector3(48.4f,.28f,-47.9f)),("CarHatch","2f6f8a","Car on the garage lift",new Vector3(51.6f,1.28f,52.1f))}){
+   var parked=Prop(model,tint,180);parked.name=name;parked.SetParent(town,false);parked.position=at;
+  }
   prints.RemoveAll(f=>f.owner=="Town services");prints.Add(new CityFootprint{owner="Town services",bounds=new(new(50,3,-50),new(15.4f,6,15.4f))});
   var station=city.Find("Eastgate city petrol station");
   foreach(var child in station.Cast<Transform>().Where(t=>t.name!="Car refuelling on forecourt").ToArray())Object.DestroyImmediate(child.gameObject);
