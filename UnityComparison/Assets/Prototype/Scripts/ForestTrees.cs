@@ -32,12 +32,14 @@ public sealed class ForestTrees : MonoBehaviour
     void Draw(ScriptableRenderContext context, Camera view)
     {
         if (!material || kinds == null || tiles == null || !SystemInfo.supportsInstancing) return;
-        if ((view.cullingMask & 1 << gameObject.layer) == 0 || view.cameraType == CameraType.Preview) return;
+        if ((view.cullingMask & 1 << gameObject.layer) == 0 || view.cameraType == CameraType.Preview || view.name == "Sea mirror" && !Mirrored) return;
         Collect(view);
         foreach (var (kind, level, matrices, count) in batches)
             Graphics.DrawMeshInstanced(kinds[kind].levels[level], 0, material, matrices, count, null, ShadowCastingMode.Off, true, gameObject.layer, view, LightProbeUsage.Off);
     }
 
+    // Set while the lake is in view: only then do the woods show in the mirror picture, in their light shapes and only around the lake.
+    public static bool Mirrored;
     void Collect(Camera view)
     {
         foreach (var batch in batches) spare.Push(batch.matrices);
@@ -46,16 +48,18 @@ public sealed class ForestTrees : MonoBehaviour
         if (open == null || open.Length != slots) { open = new Matrix4x4[slots][]; filled = new int[slots]; }
         GeometryUtility.CalculateFrustumPlanes(view, planes);
         var eye = view.transform.position; float zoom = Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad) / .384f;
+        bool mirror = view.name == "Sea mirror";
         foreach (var tile in tiles)
         {
-            if (!GeometryUtility.TestPlanesAABB(planes, tile.bounds)) continue;
-            float far = kinds[tile.kind].far;
+            float far = kinds[tile.kind].far; if (mirror) { if (far > 0 || (tile.bounds.ClosestPoint(new(-135, 8, -425)) - new Vector3(-135, 8, -425)).sqrMagnitude > 150 * 150) continue; }
+            else if (!GeometryUtility.TestPlanesAABB(planes, tile.bounds)) continue;
             if (far > 0 && Mathf.Sqrt(tile.bounds.SqrDistance(eye)) * zoom > far) continue;
             tile.matrices ??= Matrices(tile);
             for (int i = 0; i < tile.trees.Length; i++)
             {
                 var tree = tile.trees[i]; float dx = tree.x - eye.x, dy = tree.y - eye.y, dz = tree.z - eye.z, gap = Mathf.Sqrt(dx * dx + dy * dy + dz * dz) * zoom;
                 if (far > 0 && gap > far) continue;
+                if (mirror) gap = Mathf.Max(gap, Reach[1]);
                 int level = gap < Reach[0] ? 0 : gap < Reach[1] ? 1 : gap < Reach[2] ? 2 : 3, slot = tile.kind * 4 + level;
                 var into = open[slot] ??= spare.Count > 0 ? spare.Pop() : new Matrix4x4[Batch];
                 into[filled[slot]++] = tile.matrices[i]; Drawn++;

@@ -32,6 +32,8 @@ public static class CityLookSetup
  static readonly Dictionary<string,Material> materials=new();
 
  static Bounds BoundsOf(GameObject g){var rs=g.GetComponentsInChildren<Renderer>().Where(r=>r.enabled).ToArray();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);return b;}
+ // In the order VehicleFinish.hlsl numbers them, from 1.
+ static readonly string[] VehicleSkins={"vehicle-paint","vehicle-gloss","vehicle-soft","vehicle-glass-car","vehicle-glass-van","vehicle-glass-cab","vehicle-glass-coach","vehicle-glass-air","vehicle-glass-boat","vehicle-lit","vehicle-gel","vehicle-air","vehicle-coach","vehicle-deck"};
  internal static Material Surface(string name){
   if(materials.TryGetValue(name,out var found)&&found)return found;
   string path=Out+"/City-"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -40,8 +42,10 @@ public static class CityLookSetup
   // Planting on buildings must not be mistaken for lawn by the terrain shader.
   m.SetFloat("_Foliage",name=="leaf"?1:0);m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
   if(name=="masonry"){var brick=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-masonry.mat");m.SetTexture("_BaseMap",brick.GetTexture("_BaseMap"));m.SetFloat("_TextureMix",.34f);}
+  m.SetFloat("_Window",name=="glass"?1:name=="lit"?2:0);m.SetFloat("_Sand",name=="sand"?1:0);
   // Vehicles read their shine from a roughness and metalness map instead of one value.
-  m.SetFloat("_Vehicle",name=="vehicle-paint"?1:name=="vehicle-gloss"?2:name=="vehicle-soft"?3:0);if(name.StartsWith("vehicle-"))m.SetTexture("_VehicleFinish",SurfaceRelief.Map("VehicleFinish.png"));
+  // "vehicle-glass-car-3" is car glass over the fourth of the cabins listed in VehicleFinish.hlsl.
+  int cabin=name.StartsWith("vehicle-glass-")&&char.IsDigit(name[^1])?name[^1]-'0':0;m.SetFloat("_Vehicle",Array.IndexOf(VehicleSkins,cabin>0?name[..^2]:name)+1+cabin*.05f);if(name.StartsWith("vehicle-")){m.SetTexture("_VehicleFinish",SurfaceRelief.Map("VehicleFinish.png"));m.SetTexture("_BaseMap",SurfaceRelief.Map("VehicleDetails.png"));}
   EditorUtility.SetDirty(m);materials[name]=m;return m;
  }
  internal static Material Painted(string hex,string finish="paint"){
@@ -49,11 +53,13 @@ public static class CityLookSetup
   if(!m){m=new Material(Surface(finish));AssetDatabase.CreateAsset(m,path);}
   m.CopyPropertiesFromMaterial(Surface(finish));m.name="City-"+finish+"-"+hex;ColorUtility.TryParseHtmlString("#"+hex,out var colour);m.SetColor("_BaseColor",colour);EditorUtility.SetDirty(m);return m;
  }
+ // New buildings have smooth walls; only the old town shows cracks and chips.
+ static bool WellKept(string name)=>name.StartsWith("Tower")||name.Contains("Modern")||name.StartsWith("CommercialGlass")||name.StartsWith("CommercialOffice")||name.StartsWith("CommercialShowroom")||name.StartsWith("CommercialFlats")||name.StartsWith("StorefrontMarket")||name.StartsWith("Prop");
  static GameObject Prepare(string name){
   var source=AssetDatabase.LoadAssetAtPath<GameObject>(Kit+"/"+name+".glb");if(!source)throw new InvalidOperationException("Run tools/build-city-look.py first: "+name);
   var root=new GameObject(name);var model=Object.Instantiate(source,root.transform);
   foreach(var r in root.GetComponentsInChildren<MeshRenderer>()){
-   string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=key=="clear"?MallCampusSetup.ClearGlass():Surface(key);r.shadowCastingMode=key=="clear"?ShadowCastingMode.Off:ShadowCastingMode.On;
+   string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=key=="clear"?MallCampusSetup.ClearGlass():Surface(key=="solid"&&WellKept(name)?"clean":key);r.shadowCastingMode=key=="clear"?ShadowCastingMode.Off:ShadowCastingMode.On;
   }
   if(name.StartsWith("Tree")){
    var group=root.AddComponent<LODGroup>();float[] heights={.17f,.05f,.004f};
@@ -115,7 +121,7 @@ public static class CityLookSetup
   Directory.CreateDirectory(Out);AssetDatabase.Refresh();materials.Clear();
   EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");
   var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();var data=JsonUtility.FromJson<SharedCityData>(bridge.sharedCityData.text);
-  var shops=Commercial.Select(Prepare).ToArray();var homes=Homes.Select(Prepare).ToArray();var streets=Streets.Select(Prepare).ToArray();
+  var shops=Commercial.Select(Prepare).ToArray();var homes=Homes.Select(Prepare).ToArray();
   var treeKinds=Trees.Distinct().ToDictionary(n=>n,Prepare);bridge.comparisonTrees=Trees.Select(n=>treeKinds[n]).ToArray();bridge.treePrefab=bridge.comparisonTrees[0];
   bridge.towerLooks=Towers.Select(Prepare).ToArray();bridge.tradeSymbols=Prepare("TradeSymbols");
   bridge.storefrontLooks=Storefronts.Select(Prepare).ToArray();
@@ -124,11 +130,11 @@ public static class CityLookSetup
   foreach(var front in bridge.storefrontLooks)foreach(string part in front.name.Contains("Market")?new[]{"base","upper","roof"}:new[]{"base","closed","terrace"})if(!front.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(front.name+" has no "+part);
   foreach(var tower in bridge.towerLooks)foreach(string part in new[]{"base","a","b","c","roof"})if(!tower.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(tower.name+" has no "+part);
   bridge.interiorItems=PrepareInteriorItems();
-  bridge.comparisonPlane=CityDistricts.Airliner("AirlinerTeal");bridge.secondPlane=CityDistricts.Airliner("AirlinerCoral");
-  bridge.vehiclePrefabs=CityDistricts.Traffic();bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);
+  bridge.comparisonPlane=CityDistricts.Airliner("AirlinerTeal");bridge.secondPlane=CityDistricts.Airliner("AirlinerCoral");bridge.comparisonBoats=CityDistricts.Boats();
+  bridge.vehiclePrefabs=CityDistricts.Traffic();bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);bridge.signalModel=StreetFurniture.Signal();
   string path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
   try{
-   var occupancy=city.GetComponent<CityOccupancy>();var prints=occupancy.buildings.ToList();int homeCount=0,shopCount=0;
+   var occupancy=city.GetComponent<CityOccupancy>();var prints=occupancy.buildings.ToList();var doors=new List<CityDoor>();int homeCount=0,shopCount=0;
    for(int q=0;q<4;q++){
     string name="CITY neighbourhood "+q;var old=city.transform.Find(name);if(old)Object.DestroyImmediate(old.gameObject);prints.RemoveAll(f=>f.owner==name);
     var here=data.houses.Where(h=>(h.x<0?1:0)+(h.z<0?2:0)==q).ToArray();var group=new GameObject(name);group.transform.SetParent(city.transform,false);if(here.Length==0)continue;
@@ -138,6 +144,8 @@ public static class CityLookSetup
      // The kit faces -Z; house plots face +Z before their street angle is applied.
      home.transform.localScale=Vector3.one*scale;home.transform.localPosition=new(h.x,h.y,h.z);home.transform.localRotation=Quaternion.Euler(0,h.angle+180,0);
      prints.Add(new CityFootprint{owner=name,bounds=BoundsOf(home)});homeCount++;
+     // The door of the kit (tools/build-city-look.py, home): 1.3 m from the middle, sill at .35 m. The import mirrors x.
+     doors.Add(new CityDoor{at=home.transform.TransformPoint(new(-1.3f,.35f,-3.1f)),yaw=h.angle,size=scale});
     }
     Combine(group,"Homes"+q);
    }
@@ -162,11 +170,11 @@ public static class CityLookSetup
     shop.transform.localScale=Vector3.one*(dining?Mathf.Min(15.8f/b.size.x,16.6f/b.size.z):Mathf.Min(1,Mathf.Min(15.4f/b.size.x,15.2f/b.size.z)));shop.transform.localRotation=turn;shop.transform.localPosition=new(site.x,.14f,site.z);
     b=BoundsOf(shop);shop.transform.localPosition+=new Vector3(site.x-b.center.x,0,site.z-b.center.z);
     prints.Add(new CityFootprint{owner=group.name,bounds=BoundsOf(shop)});
-    var street=Object.Instantiate(streets[shopCount%streets.Length],group);street.name="City look / street furniture";street.transform.localPosition=new(site.x,.12f,site.z);street.transform.localRotation=turn;shopCount++;
+    var street=new GameObject("City look / street furniture "+"ABC"[shopCount%3]);street.transform.SetParent(group,false);street.transform.localPosition=new(site.x,.12f,site.z);street.transform.localRotation=turn;shopCount++;
    }
    if(homeCount!=data.houses.Length||shopCount<60)throw new InvalidOperationException($"Unexpected city contents: {homeCount} homes, {shopCount} shops.");
    Roads(city.transform);CityDistricts.Apply(city.transform,data,prints);
-   occupancy.buildings=prints.ToArray();int removed=Walks(data,prints);
+   occupancy.buildings=prints.ToArray();occupancy.doors=doors.ToArray();int removed=Walks(data,prints);
    PrefabUtility.SaveAsPrefabAsset(city,path);File.WriteAllText(City+"/city.json",JsonUtility.ToJson(data));AssetDatabase.Refresh();
    bridge.sharedCityPrefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);bridge.sharedCityData=AssetDatabase.LoadAssetAtPath<TextAsset>(City+"/city.json");
    bridge.viewCamera.farClipPlane=CityDistricts.ViewDistance;CityDistricts.Horizon();

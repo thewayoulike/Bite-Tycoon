@@ -1,5 +1,5 @@
 import {SupermarketBudgets} from './SupermarketManagement';
-import {manageBusinessStockroom,businessStockViews} from '../inventory/businessStockroom';
+import {autoOrders,setAutoOrders,AUTO_ORDER_RESERVE,manageBusinessStockroom,businessStockViews} from '../inventory/businessStockroom';
 import {Business,ExpansionState,Property,setBusinessManager,autoStockBusiness} from '../prototype/expansionModel';
 import {businessSupplies} from '../prototype/expansionModel';
 import {manageLodging} from './lodging';
@@ -8,6 +8,10 @@ import {recommendedRetailBudget,retailManagerStatus,retailRestockNeeds} from './
 import {stockQuote,neededQuantity} from '../inventory/stockroom';
 const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 export function BusinessPurchasing({p,b,district,onChange}:{p:Property;b:Business;district:ExpansionState;onChange:(fn:(s:ExpansionState)=>ExpansionState)=>void}){
+ if(!b.manager&&b.retail?.store)return <section className="mc-inner-panel mt-4 p-3 text-xs text-[#2b2b2b]" aria-label="Automatic restock">
+  <label className="flex gap-2 items-center font-black"><input type="checkbox" checked={autoOrders(b)} onChange={e=>{const on=e.target.checked;onChange(s=>setAutoOrders(s,p.id,on));}}/> Automatic restock</label>
+  <p className="mt-2">{autoOrders(b)?`Every day the store orders what is running low, for delivery the next morning. Your stock assistant puts it on the shelves. Money for bills and a ${money(AUTO_ORDER_RESERVE)} buffer is never spent. A purchasing manager lets you set your own budget and limits.`:'Switched off. Shelves will run empty unless you order in Inventory.'}</p>
+ </section>;
  if(!b.manager)return <p className="mt-4 text-xs text-[#555555]">Hire a purchasing manager in Staff to automate replenishment.</p>;
  const required=b.stockroom?businessStockViews(p,b,district).filter(v=>v.reason==='Reorder needed'||v.reason==='Weekly budget exhausted'||v.reason==='Cash protected for bills').reduce((n,v)=>n+stockQuote(v.definition,neededQuantity(v)),0):0;
  const suggested=b.retail?recommendedRetailBudget(b):80;

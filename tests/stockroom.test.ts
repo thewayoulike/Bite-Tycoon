@@ -81,7 +81,7 @@ test('reorder controls persist, enforce min/target/max, and manager orders do no
 test('live clock receives orders across properties and full weeks preserve financial balance',()=>{
  let e=fresh();e.district=orderBusinessStock(e.district,'shop','apples',10);e=startEmpireWeek(e);
  for(let i=0;i<500&&e.district.week===1;i++)e=advanceEmpire(e,1,advanceGame);
- assert.equal(e.district.week,2);assert.equal(e.district.businesses.shop.stockroom!.orders.length,0);
+ assert.equal(e.district.week,2);assert.ok(e.district.businesses.shop.stockroom!.orders.every(o=>o.dueDay>7),'only the store\'s own fresh reorders are still on the way');
  for(const id of ['hotel','apartments','park','shop']){const b=e.district.businesses[id],f=venueFinancials(propertyById(id)!,b,e.district);near(f.assets,f.liabilities+f.equity);near(f.closingCash,b.cash);}
  const r=e.restaurants.diner,p=propertyById('diner')!,totals=cumulativeProfitLoss(p,e.district.businesses.diner,e.district,r);assert.ok(totals.cogs>=-.001);
 });

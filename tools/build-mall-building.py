@@ -46,7 +46,11 @@ def facade(k, start, end, out, leaves=(), canopy=2.0, shops=True):
         a, b = i * w, (i + 1) * w
         if shops:
             lit = i % 3 == 1; strip(a + .12, b - .12, .55, 4.3, .1, WARM if lit else "#6b929b", "lit" if lit else "glass"); strip(a, b, .1, .55, .16, DARK, "solid")
-            if lit: strip(a + .5, b - .5, 1, 2.6, .13, k.rnd.choice(["#b5523f", "#3f7f78", "#7a5f8f", "#c98a3c"]), "solid")
+            if lit:   # A dressed shop window: clothes on stands, goods on a plinth and a framed offer.
+                tone_ = k.rnd.choice(["#b5523f", "#3f7f78", "#7a5f8f", "#c98a3c"]); m_ = (a + b) / 2; k.box(P(m_, .8, .2), (w - .5 if abs(tx) > .5 else .3, .3, w - .5 if abs(tz) > .5 else .3), "#8a6a48")
+                for d_, c_ in ((-.72, tone_), (-.18, "#efe6d4")): p_ = P(m_ + d_ * w / 3.1, 0, .22); k.tube((p_[0], .95, p_[2]), .03, .55, "#5d5145", 6); k.tube((p_[0], 1.45, p_[2]), .17, .5, c_, 10, .11); k.tube((p_[0], 1.95, p_[2]), .12, .42, c_, 10, .15); k.tube((p_[0], 2.37, p_[2]), .15, .05, c_, 10, .05); k.tube((p_[0], 2.44, p_[2]), .055, .2, "#d8c3a6", 8, .075)
+                for d_, h_ in ((.5, .34), (.82, .24)): k.box(P(m_ + d_ * w / 3.1, .95 + h_ / 2, .24), (.26, h_, .2) if abs(tx) > .5 else (.2, h_, .26), k.rnd.choice(["#d9a441", "#7d8f6a", "#efe6d4", tone_]))
+                strip(m_ + .28 * w, m_ + .4 * w, 1.9, 3.1, .15, "#f7f1e2", "solid"); strip(m_ + .295 * w, m_ + .385 * w, 2.35, 3.0, .16, tone_, "solid")
         else: strip(a, b, .1, 4.3, .1, mul(rgb(PEARL), .72), "solid")
         k.box(P(a, 2.3, .22), (.22, 4.4, .22), BRONZE)
     strip(0, L, 4.25, 4.75, .4, DARK, "solid")
@@ -95,7 +99,7 @@ k.tube((tx, .4, tz), 1.5, 25, "#f3e6c8", 16, mat="lit")
 for f in range(5):                  # small trees on the balconies
     for a in (.7, 1.6, 2.5): p = at(a, f * 4.4 + .45, 4.3); k.tube(p, .45, .5, PEARL, 8); shrub(k, (p[0], p[1] + .5, p[2]), .8)
 for i in range(N):
-    a, b = math.tau * i / N, math.tau * (i + 1) / N; k.poly([at(a, .1), at(b, .1), at(b, H), at(a, H)], "#bfe0e4", "clear", (tx, 13, tz))
+    a, b = math.tau * i / N, math.tau * (i + 1) / N; m_ = at((a + b) / 2, 0); lo_ = 4.6 if 9 < m_[0] < 16.2 and m_[2] > -62.6 else .1; k.poly([at(a, lo_), at(b, lo_), at(b, H), at(a, H)], "#bfe0e4", "clear", (tx, 13, tz))
     k.poly([at(a, H), at(b, H), (tx, H + 3.2, tz)], "#bfe0e4", "clear", (tx, H - 6, tz))
     for s in (-1, 1):
         if i % 2 == 0:
@@ -111,9 +115,42 @@ def sprig(o, u, v, size, mat="lit"):
         for i in range(9): t = i / 8; pts.append((t, .17 * math.sin(math.pi * t) ** .8))
         out = [o(u + d[0] * L_ * t + s[0] * L_ * w, v + d[1] * L_ * t + s[1] * L_ * w) for t, w in pts] + [o(u + d[0] * L_ * t - s[0] * L_ * w, v + d[1] * L_ * t - s[1] * L_ * w) for t, w in reversed(pts[1:-1])]
         k.poly(out, col, mat, o(u, v, -5))
-# Covered link from the tower doors to the car-park walkway.
-for i in (-1, 1): beam(k, (tx + i * 2.6, 0, -59.0), (tx + i * 2.6, 3.7, -59.0), .1, BRONZE); beam(k, (tx + i * 1.2, 0, -59.55), (tx + i * 1.2, 3, -59.55), .07, BRONZE)
-k.box((tx + 1.4, 3.8, -59.1), (8.6, .24, 2.6), PEARL, bottom=True); k.box((tx + 1.4, 3.72, -57.78), (8.6, .16, .06), GOLD, "lit")
+# Main entrance: a glass porch on the walkway's axis, with a revolving door between two pairs of sliding doors.
+ex, half_, F, B_ = 12.6, 3.7, -59.0, -61.5; pane = lambda pts, back: k.poly(pts, "#cfe3e4", "clear", back)
+for s in (-1, 1):
+    k.box((ex + s * half_, 2.3, F), (.34, 4.6, .34), BRONZE); k.box((ex + s * half_, .22, F), (.5, .44, .5), "#8d8576"); k.box((ex + s * half_, 2.3, B_), (.22, 4.6, .22), BRONZE); x = ex + s * half_
+    pane([(x, .1, F), (x, .1, B_), (x, 4.5, B_), (x, 4.5, F)], (ex, 2, -60)); k.box((x, 2.7, (F + B_) / 2), (.1, .12, F - B_), BRONZE); k.box((x, .2, (F + B_) / 2), (.14, .24, F - B_), BRONZE)
+k.box((ex, .13, (F + B_) / 2 + .3), (half_ * 2, .06, F - B_ + 1.6), "#d9d0bd"); k.box((ex, .17, F + .75), (3.4, .03, 1.1), "#3b3a38"); k.box((ex, .17, B_ + .9), (5.6, .03, 1.3), "#3b3a38")
+k.box((ex, 5.14, -60.2), (half_ * 2 + .7, 1.16, 2.8), PEARL, bottom=True); k.box((ex, 5.14, -58.78), (half_ * 2 - .5, .92, .06), DARK); k.box((ex, 4.53, -58.8), (half_ * 2 + .5, .07, .1), GOLD, "lit"); k.box((ex, 5.78, -60.1), (half_ * 2 + 1, .12, 3.1), BRONZE, bottom=True)
+for x in (-2.7, -.9, .9, 2.7): k.tube((ex + x, 4.5, -60.2), .2, .05, "#fff2d2", 12, mat="lit")
+# Glass over the doors, and the doors themselves.
+k.box((ex, 2.72, F), (half_ * 2, .16, .2), BRONZE)
+for x0_, x1_ in ((-3.55, -1.45), (1.45, 3.55), (-1.45, 1.45)): pane([(ex + x0_, 2.8, F), (ex + x1_, 2.8, F), (ex + x1_, 4.55, F), (ex + x0_, 4.55, F)], (ex, 3, B_))
+for x in (-2.5, -1.45, 0, 1.45, 2.5): k.box((ex + x, 3.66, F), (.08, 1.8, .1), BRONZE)
+for s in (-1, 1):
+    k.box((ex + s * 1.45, 1.4, F), (.16, 2.6, .2), BRONZE)
+    for q0, q1, o in ((1.56, 2.5, .05), (2.5, 3.5, -.05)):
+        a, b = ex + s * q0, ex + s * q1; pane([(a, .16, F + o), (b, .16, F + o), (b, 2.62, F + o), (a, 2.62, F + o)], (ex, 1.4, B_)); m_ = (a + b) / 2
+        for y in (.24, 2.58): k.box((m_, y, F + o), (abs(b - a), .12, .07), BRONZE)
+        for e in (a, b): k.box((e, 1.4, F + o), (.07, 2.4, .07), BRONZE)
+        h = ex + s * (2.5 + (.14 if q0 > 2 else -.14)); k.tube((h, .9, F + o + .1), .022, .9, "#d9dcdc", 8); [k.box((h, y, F + o + .06), (.03, .03, .1), "#d9dcdc") for y in (.98, 1.72)]
+        k.box((m_, 1.35, F + o + .006), (abs(b - a) * .8, .035, .004), "#f3efe4")   # Stripe, so nobody walks into the glass.
+Rr = 1.3; rz = F - .1; ring_ = lambda a, y, r=Rr: (ex + math.cos(a) * r, y, rz + math.sin(a) * r)
+for i in range(24):
+    a, b = math.tau * i / 24, math.tau * (i + 1) / 24; side_ = abs(math.cos((a + b) / 2)) > .72
+    beam(k, ring_(a, 2.68), ring_(b, 2.68), .12, BRONZE); beam(k, ring_(a, .2), ring_(b, .2), .035, BRONZE)
+    if side_: pane([ring_(a, .16), ring_(b, .16), ring_(b, 2.6), ring_(a, 2.6)], (ex, 1.4, rz))
+k.tube((ex, 2.6, rz), 1.34, .2, PEARL, 24); k.tube((ex, .13, rz), 1.28, .04, "#4b4a47", 24); k.tube((ex, .16, rz), .055, 2.5, "#d9dcdc", 10)
+for i in range(4):
+    a = .45 + i * math.pi / 2; p, q_ = ring_(a, .2, .06), ring_(a, .2, 1.2); up = lambda v, y: (v[0], y, v[2]); mid_ = (ring_(a + .5, 1, .6))
+    pane([up(p, .2), up(q_, .2), up(q_, 2.55), up(p, 2.55)], mid_); beam(k, up(q_, .2), up(q_, 2.55), .03, BRONZE)
+    for y in (.24, 2.52): beam(k, up(p, y), up(q_, y), .035, BRONZE)
+    beam(k, up(ring_(a, 1.05, .3), 1.05), up(ring_(a, 1.05, 1.05), 1.05), .02, "#d9dcdc")
+# Bay trees in tubs either side, and a lobby behind the glass.
+for s in (-1, 1):
+    for x, z, r in ((half_ + .75 if s < 0 else half_ + .55, F + .15, .85),): k.tube((ex + s * x, .1, z), .34, .62, "#7c7467", 16, .44); k.tube((ex + s * x, .7, z), .4, .03, "#43352a", 16); k.tube((ex + s * x, .7, z), .045, .8, "#6a4f38", 8); shrub(k, (ex + s * x, 1.35, z), r)
+k.box((ex + .2, 1.3, B_ - .02), (1.5, 2.1, .12), DARK); k.box((ex + .2, 1.45, B_ + .05), (1.3, 1.5, .03), "#fff4da", "lit")
+for i in range(5): k.box((ex + .2 - .1, 2.02 - i * .26, B_ + .075), (.8, .06, .01), ("#304b49", "#a8483c", "#3f7f78", "#7a5f8f", "#c98a3c")[i]); k.tube((ex + .2 + .47, 1.98 - i * .26, B_ + .07), .05, .02, DARK, 8)
 
 # ---------------------------------------------------------------- east wing
 k = wing = World("MallWing", 9); x0, z0, x1, z1 = 10.8, -89.6, 32.3, -61.6
@@ -122,7 +159,7 @@ k.poly([(x0, .1, z1), (15.6, .1, z1), (15.6, TOP, z1), (x0, TOP, z1)], "#dedad0"
 facade(k, (15.6, z1), (x1, z1), (0, 1), [(8.4, 11.2, 7.3, 4.6, 1.8)], 3.0)
 facade(k, (x1, z1), (x1, z0), (1, 0), [(7.6, 11.2, 6.4, 4.5, 1.7), (20.6, 11.2, 6.4, 4.5, 1.7)], 1.0)
 facade(k, (x1, z0), (x0, z0), (0, -1), [], 0, False); facade(k, (x0, z0 + 21), (x0, z1), (-1, 0), [], 0, False)
-sprig(lambda u, v, o=.72: (u, v, z1 + o), 24, 17.3, 3.4)
+sprig(lambda u, v, o=.56: (u, v, z1 + o), 24, 17.3, 3.4)
 for i in range(3): x = 15 + i * 6; k.box((x, 2.1, z0 - .22), (4, 3.6, .2), "#7f8886"); k.box((x, 4.1, z0 - .8), (4.6, .16, 1.4), DARK, bottom=True)
 garden(k, 21.5, -70.5, 9, 4.6, .18, TOP + .12); garden(k, 27, -82.5, 6, 2.8, math.pi / 2, TOP + .12); solar(k, 17, -80, TOP + .1, 4, 3); units(k, 14.6, -86.4, 3)
 report.clear(); clear(); shown = []

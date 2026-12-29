@@ -110,6 +110,9 @@ public static class ItemVisualChecks
         Object.DestroyImmediate(slab.GetComponent<Collider>());
         var surface=root.AddComponent<BusinessWalkSurface>();surface.Initialize(root.transform);Physics.SyncTransforms();
         Require(Mathf.Abs(surface.Height(root.transform.position,.42f)-.0905f)<.004f,"Walker must land on actual pavement, not old .42 offset");
+        // A slab with its faces turned over must still carry people on its top, not on its underside.
+        float upright=surface.Height(slab.transform.position,-9);var filter=slab.GetComponent<MeshFilter>();var turned=Object.Instantiate(filter.sharedMesh);turned.triangles=turned.triangles.Reverse().ToArray();
+        var over=slab.GetComponent<MeshCollider>();var straight=over.sharedMesh;over.sharedMesh=turned;Require(Mathf.Abs(surface.Height(slab.transform.position,-9)-upright)<.001f,"People must walk on top of pavement whose faces are turned over");over.sharedMesh=straight;Object.DestroyImmediate(turned);
         slab.SetActive(false);Require(Mathf.Abs(surface.Height(root.transform.position,.42f)-.42f)<.001f,"Hidden pavement must not affect pedestrians");
         Object.DestroyImmediate(root);
     }
@@ -127,12 +130,12 @@ public static class ItemVisualChecks
                 var pose=actor.AddComponent<PrototypePerson>();pose.model=model;pose.walkSurface=surface;pose.routeA=actor.transform.position;pose.routeB=actor.transform.position+Vector3.forward*4;pose.SetModel(model);
                 var baked=new Mesh();
                 try {for(int step=0;step<12;step++){
-                    typeof(PrototypePerson).GetField("poseTime",flags).SetValue(pose,step*.11f);typeof(PrototypePerson).GetMethod("LateUpdate",flags).Invoke(pose,null);
+                    typeof(PrototypePerson).GetField("stride",flags).SetValue(pose,step*.11f);typeof(PrototypePerson).GetMethod("LateUpdate",flags).Invoke(pose,null);
                     float bottom=float.PositiveInfinity;
                     foreach(var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()){
-                        if(!skin.enabled)continue;skin.BakeMesh(baked);foreach(var v in baked.vertices)bottom=Mathf.Min(bottom,skin.transform.TransformPoint(v).y);
+                        if(!skin.enabled)continue;skin.BakeMesh(baked,true);foreach(var v in baked.vertices)bottom=Mathf.Min(bottom,skin.transform.TransformPoint(v).y);
                     }
-                    Require(bottom-.0875f>=-.01f&&bottom-.0875f<.018f,prefab.name+" shoes must touch pavement throughout the walking cycle");
+                    Require(bottom-.0875f>=-.01f&&bottom-.0875f<.018f,prefab.name+" shoes must touch pavement throughout the walking cycle, off by "+(bottom-.0875f)+" at "+step);
                 }}finally{Object.DestroyImmediate(baked);}
                 Object.DestroyImmediate(actor);
             }

@@ -7,7 +7,7 @@ import {acquisitionQuote,canConstruct,canLease,constructionIdentity,listedProper
 import {cityBusinessName} from '../graphics/commercialBuildingProfiles';
 import {hotelWeeklyOccupancy} from '../empire/hotelProgression';
 import type {Stockroom} from '../inventory/stockroom';
-import {orderBusinessStock,manageBusinessStockroom,businessStockViews} from '../inventory/businessStockroom';
+import {autoOrders,orderBusinessStock,manageBusinessStockroom,businessStockViews} from '../inventory/businessStockroom';
 import {newWeatherSeed} from '../empire/weather';
 import {validRestaurantType} from '../restaurantTypes';
 import type {RestaurantType} from '../data/restaurantCatalogs';
@@ -260,7 +260,9 @@ export function setBusinessManager(state:ExpansionState,id:string,changes:Partia
   const next=changed(state,id,{...b,manager});return b.stockroom?manageBusinessStockroom(next,id,true):autoStockBusiness(next,id);
 }
 export function autoStockBusiness(state:ExpansionState,id:string):ExpansionState{
-  const p=propertyById(id),b=state.businesses[id];if(!p||!b?.manager?.enabled)return state;
+  const p=propertyById(id),b=state.businesses[id];if(!p||!b)return state;
+  if(autoOrders(b))return manageBusinessStockroom(state,id);
+  if(!b.manager?.enabled)return state;
   if(b.stockroom)return manageBusinessStockroom(state,id);
   if(b.retail)return autoRetailStock(state,id);
   const items=businessSupplies(p,b),inventory=Object.fromEntries(items.map(i=>[i.id,i.quantity]));

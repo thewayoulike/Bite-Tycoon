@@ -64,7 +64,7 @@ export function supermarketLossAdvice(b: Business): StoreLossAdvice[] {
       cause: 'Shoppers could not find available goods to buy, or waited too long for stock.',
       tip: b.manager
         ? `In Inventory, check auto-restock, reorder targets and delivery dates.${store.budgets ? ` Groceries have a separate ${money(store.budgets.grocery)} weekly limit within your ${money(b.manager.budget)} overall budget. Raising only the overall budget does not raise this grocery limit.` : ''} Keep enough cash after bills, and buy fresh food in small batches based on sales.`
-        : 'In Inventory, order small top-ups of the products you sell before they run out. A purchasing manager can reorder automatically within your budget; avoid large fresh-food orders.',
+        : (store.autoOrder===false?'Switch on Automatic restock in Inventory, so products are ordered before they run out.':'Products that ran out are already on order for the next morning. If it keeps happening, keep more cash in the store: restocking never spends money set aside for bills.'),
       action: 'inventory', actionLabel: 'Review stock & purchasing',
     },
     refill: {

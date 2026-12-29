@@ -11,12 +11,6 @@ public sealed class ElectronicsDisplay : MonoBehaviour
 
 public sealed partial class BusinessGameBridge
 {
-    static Vector3 ElectronicsBrowsePoint(int index,bool basket,string state)
-    {
-        if(state is "leaving" or "using")return new(0,.46f,-8.7f);
-        if(basket)return new(4+index%3*.65f,.46f,-5.45f);
-        return new(index%2==0?-2.25f:2.25f,.46f,-2.1f+(index/2%3)*4.1f);
-    }
     void Electronics(Transform parent)
     {
         var root=Group(parent,"Electronics showroom");root.localPosition=Vector3.up*.46f;

@@ -4,7 +4,7 @@ import {INITIAL_STATE,advanceGame,type GameState} from '../src/hooks/useGameLoop
 import {createEmpire,unlockTestDistrict,applyDistrictUpdate,updateRestaurant,startEmpireWeek,advanceEmpire,parseEmpireSave,districtView} from '../src/empire/empire';
 import {chooseRestaurantType} from '../src/restaurantTypes';
 import {propertyById,hireBusinessStaff} from '../src/prototype/expansionModel';
-import {ensureCrew,editCrew,advanceCrew,crewPower} from '../src/career/crew';
+import {ensureCrew,editCrew,advanceCrew,crewPower,restedCrew} from '../src/career/crew';
 import {changeSettings,calendarRate} from '../src/career/settings';
 import {paymentCalendar} from '../src/career/calendar';
 import {buildStockroom,manageCrew} from '../src/career/manage';
@@ -170,4 +170,12 @@ test('trained cleaners complete real table jobs sooner than untrained cleaners',
  const trained={...r,crew:r.crew!.map(c=>c.role==='cleaner'?{...c,skill:5}:c)};
  const ordinary=advanceGame(r,.5),faster=advanceGame(trained,.5);
  assert.ok(faster.cleanerEntities[0].actionTimer!<ordinary.cleanerEntities[0].actionTimer!);
+});
+
+test('a team takes its breaks in turns and starts each week rested',()=>{
+ const one=(id:string,energy:number)=>({id,name:id,role:'service',skill:1,basePay:80,pay:80,energy,shift:'all',zone:-1,station:'all',training:0,task:'Ready'}) as any;
+ let crew=[one('a',21),one('b',20.5),one('c',20)],resting=0,longest=0;
+ for(let i=0;i<400;i++){crew=advanceCrew(crew,.5,10,{service:'Serving arrivals'});const now=crew.filter(e=>e.task==='On break').length;longest=Math.max(longest,now);resting+=now;assert.ok(crew.every(e=>e.energy>=20));}
+ assert.ok(resting>0,'people do rest');assert.equal(longest,1,'never two of three at once');
+ assert.ok(restedCrew([one('a',20)]).every(e=>e.energy===100&&e.task==='Ready'));
 });

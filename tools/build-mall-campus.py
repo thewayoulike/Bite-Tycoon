@@ -20,6 +20,15 @@ k = World("MallCampus", 17)
 STONE, FRAME, BRONZE, NAVY, PAVE, KERB, ASPHALT, WHITE = "#e2d8c4", "#425a59", "#aa8f61", "#304b49", "#cfc4ae", "#aaa99f", "#494c51", "#d8d7cb"
 def slab(x0, z0, x1, z1, top, color, mat="solid", bottom=0): k.box(((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2), (x1 - x0, top - bottom, z1 - z0), color, mat)
 def paint(x0, z0, x1, z1, color=WHITE, y=.058): slab(x0, z0, x1, z1, y, color, "marks", y - .012)
+def chair_sign(x, z, s=1.15, y=.066):
+    """The wheelchair symbol, painted in smooth strokes; its top points away from the lane."""
+    def stroke(pts, w):
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            d = math.hypot(bx - ax, bz - az) or 1; nx, nz = -(bz - az) / d * w / 2, (bx - ax) / d * w / 2; ex_, ez_ = (bx - ax) / d * w * .2, (bz - az) / d * w * .2
+            k.poly([(x + px * s, y, z - pz * s) for px, pz in ((ax + nx - ex_, az + nz - ez_), (bx + nx + ex_, bz + nz + ez_), (bx - nx + ex_, bz - nz + ez_), (ax - nx - ex_, az - nz - ez_))], WHITE, "marks", (x, -5, z))
+    arc = lambda cx_, cz_, r, a, b, n: [(cx_ + math.cos(a + (b - a) * i / n) * r, cz_ + math.sin(a + (b - a) * i / n) * r) for i in range(n + 1)]
+    k.poly([(x + px * s, y, z - pz * s) for px, pz in arc(-.12, .98, .13, 0, math.tau, 16)[:-1]], WHITE, "marks", (x, -5, z))
+    stroke(arc(-.02, -.12, .5, 2.2, 5.75, 18), .12); stroke([(-.1, .74), (-.04, .18), (.34, .18), (.54, -.44), (.74, -.36)], .14); stroke([(-.07, .5), (.28, .5)], .1)
 def put(src, x, z, turn=0): place(k, src, -x, z, turn)
 
 # ---------------------------------------------------------------- ground
@@ -53,7 +62,7 @@ for r, z in enumerate(L["rows"]):
             x = start + side * (i + .5) * B; stop = z + (D / 2 - .45) * (1 if r in (0, 1, 3) else -1)
             k.box((x, .11, stop), (1.6, .12, .16), "#c9c6ba")
             if r == 4 and i < 2:   # accessible bays beside the walkway
-                paint(x - 1.05, z - 2.1, x + 1.05, z + 1.6, "#3f6f9e", .054); paint(x - .32, z - .9, x + .32, z - .7, WHITE, .064); paint(x - .32, z - .9, x - .18, z + .7, WHITE, .064); paint(x + .1, z - 1.3, x + .24, z - .2, WHITE, .064)
+                paint(x - 1.05, z - 2.1, x + 1.05, z + 1.6, "#3f6f9e", .054); chair_sign(x, z - .2)
             if r == 0 and side > 0 and i >= N - 4:   # electric-car bays
                 paint(x - 1.05, z - 2.1, x + 1.05, z + 1.7, "#4f8f68", .054); k.box((x, .8, z + 2.2), (.36, 1.4, .24), "#e9ece8"); k.box((x, 1.15, z + 2.06), (.24, .3, .05), "#6fd39a", "lit")
         end = start + side * N * B; outer = L["x1"] if side > 0 else L["x0"]
@@ -87,8 +96,9 @@ for s in (-1, 1): k.box((W + s * 1.1, 4.6, -19.6), (.07, 8, .56), "#fff0c4", "li
 # Covered walkway: rolling roof from the pylon to the mall doors, joining car park and building.
 wave = lambda z: 4.3 + .28 * math.sin((z + 57.8) * math.tau / 11.75); steps = [-57.9 + i * .98 for i in range(37)]
 for z_, z1_ in zip(steps, steps[1:]):
-    y0, y1 = wave(z_), wave(z1_); k.poly([(W - 1.6, y0, z_), (W + 1.6, y0, z_), (W + 1.6, y1, z1_), (W - 1.6, y1, z1_)], "#ece8de", "solid", (W, 0, z_)); k.poly([(W - 1.6, y0 - .2, z_), (W + 1.6, y0 - .2, z_), (W + 1.6, y1 - .2, z1_), (W - 1.6, y1 - .2, z1_)], "#cfcabd", "solid", (W, 9, z_))
-    for s in (-1, 1): k.poly([(W + s * 1.6, y0 - .2, z_), (W + s * 1.6, y1 - .2, z1_), (W + s * 1.6, y1, z1_), (W + s * 1.6, y0, z_)], "#f6d79c", "lit", (W, y0, z_))
+    y0, y1 = wave(z_), wave(z1_); k.poly([(W - 1.5, y0 - .04, z_), (W + 1.5, y0 - .04, z_), (W + 1.5, y1 - .04, z1_), (W - 1.5, y1 - .04, z1_)], "#cfe3e4", "clear", (W, 0, z_)); k.box((W, y0 - .1, z_), (3.1, .13, .09), BRONZE, bottom=True)   # Glass panes on bronze ribs.
+    for s in (-1, 0, 1): k.hull([[(W + s * 1.55 + e, y0 - (.24 if s else .12), z_), (W + s * 1.55 + e, y0 + (.05 if s else .01), z_), (W + s * 1.55 + e, y1 + (.05 if s else .01), z1_), (W + s * 1.55 + e, y1 - (.24 if s else .12), z1_)] for e in ((-.09, .09) if s else (-.04, .04))] + [[(W + s * 1.55 - q_, y0 + h_, z_), (W + s * 1.55 + q_, y0 + h_, z_), (W + s * 1.55 + q_, y1 + h_, z1_), (W + s * 1.55 - q_, y1 + h_, z1_)] for q_, h_ in (((.09, .05), (.09, -.24)) if s else ((.04, .01), (.04, -.12)))], "#ece8de" if s else BRONZE)
+    for s in (-1, 1): k.poly([(W + s * 1.45, y0 - .2, z_), (W + s * 1.45, y1 - .2, z1_), (W + s * 1.45, y1 - .14, z1_), (W + s * 1.45, y0 - .14, z_)], "#f6d79c", "lit", (W + s * 3, y0, z_))
 for z in (-52, -44.4, -36.2, -29, -22.8):
     k.tube((W, .1, z), .2, .4, "#b9b4a6", 10); k.tube((W, .4, z), .1, wave(z) - .7, BRONZE, 8)
     for s in (-1, 1): k.hull([[(W, wave(z) - 1.1, z - .06), (W, wave(z) - 1.1, z + .06), (W + s * 1.4, wave(z) - .2, z + .06), (W + s * 1.4, wave(z) - .2, z - .06)], [(W, wave(z) - .9, z - .06), (W, wave(z) - .9, z + .06), (W + s * 1.2, wave(z) - .2, z + .06), (W + s * 1.2, wave(z) - .2, z - .06)]], BRONZE)

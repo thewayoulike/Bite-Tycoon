@@ -43,10 +43,14 @@ public sealed partial class BusinessGameBridge
   train=SceneryCopy("PassengerTrain","Eastport passenger train");freight=SceneryCopy("FreightTrain","Industrial freight train");
   foreach(var t in cityData.trees){if(!treePrefab)break;var source=comparisonTrees.Length>0?comparisonTrees[Math.Abs(t.seed)%comparisonTrees.Length]:treePrefab;var tree=Instantiate(source,new Vector3(t.x,.16f,t.z),Quaternion.Euler(0,t.seed%360,0),sharedCity).transform;tree.localScale*=t.scale*TreeVariety(t.seed);trees.Add(tree);}
   for(int n=0;n<12;n++){var tree=Instantiate(treePrefab,new Vector3(535,0,-100+n*15),Quaternion.identity,sharedCity).transform;tree.localScale*=.85f;trees.Add(tree);}
-  foreach(var p in cityData.cars){if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(vehiclePrefabs.Length>0){var car=Instantiate(vehiclePrefabs[Math.Abs((int)p.x)%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,2.3f,4.8f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
-  for(int n=0;n<12;n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.localPosition=new(466+n%6*6.4f,.18f,44+n/6*20);FitModel(car,2.3f,4.8f);parkedCars.Add(car);}
-  for(int n=0;n<(cityData.traffic?.Length??0);n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;car.name="Road traffic "+n;FitModel(car,2.3f,4.8f);cars.Add(car);}
-  CreateTrafficSignals();
+  var parkable=vehiclePrefabs.Where(v=>v.name.StartsWith("Car")).ToArray();if(parkable.Length==0)parkable=vehiclePrefabs;
+  foreach(var p in cityData.cars){if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(parkable.Length>0){var car=Instantiate(parkable[Math.Abs((int)p.x*3+(int)p.z)%parkable.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,2.3f,4.8f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
+  for(int n=0;n<12;n++){var car=Instantiate(parkable[n%parkable.Length],sharedCity).transform;car.localPosition=new(466+n%6*6.4f,.18f,44+n/6*20);FitModel(car,2.3f,4.8f);parkedCars.Add(car);}
+  for(int n=0;n<(cityData.traffic?.Length??0)*2;n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;bool lorry=!parkable.Contains(vehiclePrefabs[n%vehiclePrefabs.Length]);car.name=(lorry?"Road traffic lorry ":"Road traffic ")+n;if(!lorry)FitModel(car,2.3f,4.8f);cars.Add(car);}
+  // A difference in height far too small to see tells VehicleFinish.hlsl who is driving, which number is on the plate, and which cars are parked.
+  void Mark(Transform car,float code){var s=car.localScale;s.y/=code;car.localScale=s;}
+  for(int n=0;n<cars.Count;n++)Mark(cars[n],1.002f+n*37%500/50000f);foreach(var car in parkedCars)Mark(car,.9994f);
+  CreateTrafficSignals();foreach(var t in parkedCars.Concat(cars).Concat(trees))DrawTogether(t);
   foreach(var stack in cityData.stacks)
   {
    var smoke=new GameObject("Wind-driven factory smoke").AddComponent<ParticleSystem>();smoke.transform.SetParent(sharedCity,false);smoke.transform.localPosition=new(stack.x,stack.top,stack.z);
@@ -62,7 +66,8 @@ public sealed partial class BusinessGameBridge
   foreach(var walk in cityData.pedestrians??Array.Empty<SharedWalk>()){
    AmbientPerson(new(walk.start.x,walk.start.y,walk.start.z),new(walk.end.x,walk.end.y,walk.end.z),walker++,false);
   }
-  CreateWeather();
+  AddStrollers();AddBeachPeople();AddCrew();AddLanterns();
+  CreateWeather();MapCurrents();
   // Position every transport before the first rendered frame, even while the
   // browser state is loading or the Unity editor is being previewed on its own.
   UpdateSharedCity();AnimateScenery();
@@ -92,41 +97,67 @@ public sealed partial class BusinessGameBridge
   foreach(int side in new[]{-1,1})foreach(float axle in new[]{-1.7f,1.6f})Sphere(truck,"Tyre",new(side*1.06f,.5f,axle),new(.23f,.8f,.8f),metal);
  }
  BusinessWalkSurface walkSurface;
+ readonly Dictionary<Transform,int> walkerSeeds=new();readonly HashSet<Transform> namedWalkers=new();
+ Transform WalkerBody(Transform actor,int seed){
+  var turn=actor.rotation;actor.rotation=Quaternion.identity;var model=Instantiate(peoplePrefabs[seed%peoplePrefabs.Length],actor).transform;
+  var rs=model.GetComponentsInChildren<Renderer>();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);float scale=1.74f/b.size.y;model.localScale*=scale;model.localPosition=new(0,-(b.min.y-actor.position.y)*scale,0);
+  actor.rotation=turn;return model;
+ }
+ // Walkers close enough to recognise are people from the cast. They go back to a shared body when out of sight, so memory stays bounded.
+ void NameWalkers(HashSet<Transform> nearby){
+  var eye=viewCamera.transform.position;
+  foreach(var actor in namedWalkers.Where(a=>!nearby.Contains(a)||(a.position-eye).sqrMagnitude>130*130).ToArray()){
+   namedWalkers.Remove(actor);var cast=actor.GetComponent<BusinessCast>();var pose=actor.GetComponent<PrototypePerson>();if(cast)Destroy(cast);
+   var old=pose.model;pose.SetModel(WalkerBody(actor,walkerSeeds[actor]));if(old)Destroy(old.gameObject);
+  }
+  if(frame==null||frame.fast||IsInteriorView())return;
+  foreach(var actor in nearby.Where(a=>!namedWalkers.Contains(a)&&(a.position-eye).sqrMagnitude<90*90).OrderBy(a=>(a.position-eye).sqrMagnitude).Take(Mathf.Max(0,18-namedWalkers.Count)).ToArray()){
+   namedWalkers.Add(actor);actor.gameObject.AddComponent<BusinessCast>().LoadPerson(BusinessCast.Walker(walkerSeeds[actor]),actor.GetComponent<PrototypePerson>(),keepStandIn:true);
+  }
+ }
  void AmbientPerson(Vector3 start,Vector3 end,int seed,bool luggage)
  {
-  var actor=Group(sharedCity,luggage?"Airport passenger":"Promenade pedestrian");actor.position=start;var model=Instantiate(peoplePrefabs[seed%peoplePrefabs.Length],actor).transform;
-  var rs=model.GetComponentsInChildren<Renderer>();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);float scale=1.74f/b.size.y;model.localScale*=scale;model.localPosition=new(0,-(b.min.y-actor.position.y)*scale,0);
-  var pose=actor.gameObject.AddComponent<PrototypePerson>();pose.model=model;pose.routeA=start;pose.routeB=end;pose.phase=seed*.8f;
+  var actor=Group(sharedCity,luggage?"Airport passenger":"Promenade pedestrian");actor.position=start;var model=WalkerBody(actor,seed);walkerSeeds[actor]=seed;
+  var pose=actor.gameObject.AddComponent<PrototypePerson>();pose.model=model;pose.routeA=start;pose.routeB=end;pose.phase=seed*.8f;pose.outdoors=true;
   if(!luggage)pose.walkSurface=walkSurface;
-  if(luggage)Box(actor,"Suitcase",new(.4f,.35f,-.2f),new(.35f,.7f,.3f),ColorMat(seed%2==0?"37536C":"97684D"));ambientPeople.Add(actor);
+  if(luggage)Real(actor,"suitcase",new(.42f,0,-.22f),90,null,new[]{"405B6A","B5734F","3F6F5A","8E6F7B"}[Math.Abs(seed)%4],"Suitcase");ambientPeople.Add(actor);
  }
  void UpdateSharedCity()
  {
   if(!sharedCity)return;
-  Shader.SetGlobalFloat("_CitySnow",frame?.snow??0);Shader.SetGlobalFloat("_CityNight",frame?.night==true?1:0);
+  Shader.SetGlobalFloat("_CitySnow",frame?.snow??0);Shader.SetGlobalFloat("_CityRain",frame?.rain??0);Shader.SetGlobalFloat("_CityNight",nightLevel);
   Shader.SetGlobalFloat("_CityGrassDetail",frame?.fast==true?0:1);Shader.SetGlobalFloat("_CityWind",frame?.wind??0);
   UpdateBusinessSigns(frame?.night==true);
   for(int i=0;i<flyingPlanes.Count;i++)
   {
-   var path=cityData.flights[i];float t=Mathf.Repeat(Time.time+(i==0?16:35),path.duration)/path.duration*(path.points.Length-1);int index=Mathf.FloorToInt(t);var a=path.points[index];var b=path.points[Mathf.Min(index+1,path.points.Length-1)];Vector3 from=new(a.x,a.y,a.z),to=new(b.x,b.y,b.z);flyingPlanes[i].position=Vector3.Lerp(from,to,t-index);if((to-from).sqrMagnitude>.0001f)flyingPlanes[i].rotation=Quaternion.LookRotation(to-from);
+   var path=cityData.flights[i];float t=Mathf.Repeat(cityNow+(i==0?16:35),path.duration)/path.duration*(path.points.Length-1);int index=Mathf.FloorToInt(t);var a=path.points[index];var b=path.points[Mathf.Min(index+1,path.points.Length-1)];Vector3 from=new(a.x,a.y,a.z),to=new(b.x,b.y,b.z);flyingPlanes[i].position=Vector3.Lerp(from,to,t-index);if((to-from).sqrMagnitude>.0001f)flyingPlanes[i].rotation=Quaternion.LookRotation(to-from);
   }
   for(int i=0;i<boats.Count;i++)
   {
-   bool moving=i>=6&&i<=8;float x=i<5?4+i*17:i==5?65:i==6?-13:i==7?83:i==8?-122:14,z=i<5?344+i%2*10:i==5?349:i==6?410:i==7?426:i==8?431:350,t=Time.time+i*2;
-   boats[i].position=new(x+(moving?Mathf.Sin(t*.035f)*32:0),.08f+Mathf.Sin(t*1.1f+i)*.06f,z+(moving?Mathf.Cos(t*.035f)*22:0));boats[i].rotation=Quaternion.Euler(Mathf.Sin(t*.9f),moving?Mathf.Atan2(Mathf.Cos(t*.035f)*32,-Mathf.Sin(t*.035f)*22)*Mathf.Rad2Deg:12+i*12,Mathf.Sin(t*.8f+i)*1.4f);
+   bool moving=i>=6&&i<=8;var berth=Berths[i];float x=berth.x,z=berth.y,t=cityNow+i*2;
+   PlaceBoat(i,x+(moving?Mathf.Sin(t*.035f)*32:0),z+(moving?Mathf.Cos(t*.035f)*22:0),moving?Mathf.Atan2(Mathf.Cos(t*.035f)*32,-Mathf.Sin(t*.035f)*22)*Mathf.Rad2Deg:berth.z,moving,Time.time+i*2);
   }
-  if(train){train.position=new(274.5f,0,PassengerTrainPosition(Time.time+66));FollowTrack(train);}
-  if(freight){freight.position=new(281.5f,0,TunnelEnd-Mathf.Repeat(Time.time*7+980,TunnelEnd+680));freight.rotation=Quaternion.Euler(0,180,0);FollowTrack(freight);}
+  Shader.SetGlobalVectorArray("_BoatAt",boatAt);Shader.SetGlobalVectorArray("_BoatMove",boatMove);
+  if(train){train.position=new(274.5f,0,PassengerTrainPosition(cityNow+66));FollowTrack(train);}
+  if(freight){freight.position=new(281.5f,0,TunnelEnd-Mathf.Repeat(cityNow*7+980,TunnelEnd+680));freight.rotation=Quaternion.Euler(0,180,0);FollowTrack(freight);}
   foreach(var smoke in factorySmoke){bool visible=HorizontalDistance(smoke.transform.position)<(distance>250?500:220);if(visible&&!smoke.isPlaying)smoke.Play();else if(!visible&&smoke.isPlaying)smoke.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);}
-  foreach(var car in parkedCars)car.gameObject.SetActive(!obstructedParking.Contains(car)&&HorizontalDistance(car.position)<180&&(!parkingSites.TryGetValue(car,out var site)||!redevelopedParking.Contains(site)));
+  foreach(var car in parkedCars){bool gone=obstructedParking.Contains(car)||parkingSites.TryGetValue(car,out var site)&&redevelopedParking.Contains(site);ShowVehicle(car,!gone&&HorizontalDistance(car.position)<(distance>250?320:180),gone);}
   // Animate a bounded nearby crowd, rather than every person across the city.
   if(Time.unscaledTime>=nextCrowdCheck){
   nextCrowdCheck=Time.unscaledTime+.5f;
-  var nearby=ambientPeople.Where((actor,index)=>frame?.night!=true||index%3==0)
+  // Fewer people late at night, but whoever is in the picture stays until the player looks away.
+  float share=PeopleShare(frame?.hours??12)*100;
+  var nearby=ambientPeople.Where((actor,index)=>index*37%100<share)
    .Where(actor=>!obstructedWalkers.Contains(actor)&&HorizontalDistance(actor.position)<(distance>250?230:120))
    .OrderBy(actor=>HorizontalDistance(actor.position)).Take(frame?.fast==true?20:48).ToHashSet();
-  foreach(var actor in ambientPeople)actor.gameObject.SetActive(nearby.Contains(actor));
+  foreach(var actor in ambientPeople){
+   bool here=actor.gameObject.activeSelf,wanted=nearby.Contains(actor);if(obstructedWalkers.Contains(actor))wanted=false;else if(here!=wanted&&!Unnoticed(actor.position,140))wanted=here;
+   if(here!=wanted)actor.gameObject.SetActive(wanted);if(wanted)nearby.Add(actor);else nearby.Remove(actor);
   }
+  nearby.UnionWith(residents.Select(r=>r.actor).Concat(crew.Select(c=>c.actor)).Where(a=>a.gameObject.activeSelf));
+  NameWalkers(nearby);
+  }
+  UpdateBeach();
  }
  // Both trains run from the southern tunnel to the one across the bay before they turn up again.
  const float TunnelEnd=1080;

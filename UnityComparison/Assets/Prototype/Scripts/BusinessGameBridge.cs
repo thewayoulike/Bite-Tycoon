@@ -8,16 +8,17 @@ using UnityEngine.InputSystem;
 [Serializable] public class BusinessContents
 {
     public string id, restaurantType, interiorStyle; public float speed; public string[] facilities;
-    public BusinessStock[] stock; public BusinessCrew[] crew; public BusinessTable[] tables; public BusinessCustomer[] customers; public BusinessStaff[] staff; public BusinessUnit[] units; public BusinessVisitor[] visitors;
+    public BusinessStock[] stock; public BusinessCrew[] crew; public BusinessTable[] tables; public BusinessCustomer[] customers; public BusinessStaff[] staff; public BusinessUnit[] units; public BusinessVisitor[] visitors; public BusinessRoof roof;
 }
 [Serializable] public class BusinessFrame : BusinessContents
 {
     public BusinessContents[] frontages;
-    public int version, layoutVersion, floor, week, day, revision; public string focus, selected, detail, area, weather; public bool night, cutaway, fast, meter, market;
-    public float hours, wind, snow, rain, simTime; public BusinessProperty[] properties;
+    public int version, layoutVersion, floor, week, day, revision; public string focus, selected, detail, area, weather, look; public bool night, cutaway, fast, meter, market;
+    public float hours, wind, snow, rain, simTime, citySpeed = 1; public BusinessProperty[] properties;
 }
 [Serializable] public class BusinessProperty { public string id, name, kind, offer, accent, wall, design, tenure, siteId, cityCategory; public float x, z, stock; public int floors,exteriorFloors; public bool owned,existing,preserveExterior,terrace; }
 [Serializable] public class BusinessTable { public string id, customer; public float x, z; public bool dirty; public BusinessMeal[] meals; }
+[Serializable] public class BusinessRoof { public BusinessTable[] tables; public BusinessCustomer[] customers; public BusinessStaff[] staff; }
 [Serializable] public class BusinessMeal { public string id, name, kind; public string[] ingredients; }
 [Serializable] public class BusinessCustomer { public string id, table, state; public int party; public float patience; public BusinessRoute[] routes; public BusinessPerson[] cast; }
 [Serializable] public class BusinessPoint { public float x, z; }
@@ -100,8 +101,15 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         string desiredView = frame.focus + ":" + frame.floor + ":" + frame.detail + ":" + frame.area + ":" + frame.selected + ":" + frame.revision + ":" + frame.cutaway+":"+focused?.wall+":"+focused?.accent;
         if (desiredView != viewKey) { viewKey = desiredView; ChangeView(); }
         UpdateInterior();
+        UpdateRoofs();
         RefreshStreetInteriors();
         SyncSharedLots();
+    }
+    // For finding out what is drawn most: the shapes that repeat, with how many of each are showing.
+    public void CountShapes()
+    {
+        var all = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.isVisible && r.GetComponent<MeshFilter>()?.sharedMesh).ToArray();
+        Debug.LogWarning("SHAPES " + all.Length + " drawn, " + all.Sum(r => r.sharedMaterials.Length) + " parts\n" + string.Join("\n", all.GroupBy(r => (r.GetComponent<MeshFilter>().sharedMesh.name is "Cube" or "Sphere" or "Quad" ? r.name + " " : "") + r.GetComponent<MeshFilter>().sharedMesh.name + "/" + r.sharedMaterials.Length).OrderByDescending(g => g.Sum(r => r.sharedMaterials.Length)).Take(26).Select(g => g.Sum(r => r.sharedMaterials.Length) + " " + g.Key + " in " + g.First().transform.parent?.name + " " + g.First().sharedMaterial?.name + " " + g.First().isPartOfStaticBatch)));
     }
     // For comparing pictures and speed with only the ambient shade switched: the page sends "0" or "1".
     public void AmbientShade(string on) { CityOcclusion.On = on == "1"; }
@@ -120,6 +128,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             // Show the wing and car park beside the hall, not the hall alone.
             if (outside && GalleriaSite(p)) target += new Vector3(13,-5,24);
             else if (GalleriaSite(p)) target += new Vector3(13.5f,0,9.5f); // Hall and east wing together.
+            if (RoofView(p)) RoofCamera(p);
         }
         else
         {
@@ -152,15 +161,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             Storefront(architecture,p);
         else if (p.kind == "land")
         {
-            Box(architecture, "Land parcel", new(0, .08f, 0), new(19, .13f, 19), ColorMat("8E9277"));
-            Box(architecture, "Site lawn", new(0, .14f, 0), new(18.6f, .12f, 18.6f), ColorMat("6E885B"));
-            for (int i = -1; i <= 1; i += 2) {
-                Box(architecture, "Site hedge", new(i * 9.0f, .52f, 0), new(.55f, .72f, 18.6f), ColorMat("496645"));
-                Box(architecture, "Site hedge", new(0, .52f, i * 9.0f), new(18.6f, .72f, .55f), ColorMat("496645"));
-                Box(architecture, "Site boundary", new(i * 9.4f, .42f, 0), new(.12f, .55f, 19), wood);
-                Box(architecture, "Site boundary", new(0, .42f, i * 9.4f), new(19, .55f, .12f), wood);
-                Plant(architecture, new(i * 7.2f, .2f, -7.2f), 1.35f);
-            }
+            EmptyLot(architecture);
         }
         else if (p.kind == "park") Park(architecture);
         else if (p.kind == "plaza") MallExterior(architecture,p);
@@ -247,28 +248,9 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         else if (p.kind == "shop")
         {
             var live = new HashSet<string>();
-            foreach (var v in (frame.visitors ?? Array.Empty<BusinessVisitor>()).Take(24))
-            {
-                string id = "visitor-" + v.id; live.Add(id);
-                int index = Mathf.Abs(v.seed) % 9; float x = v.basket ? -5.7f : -5.7f + index % 3 * 6.1f;
-                float z = v.basket ? -3.2f + index / 2 * .6f : 3 - index / 3 * 2;
-                var desired = v.state == "leaving" || v.state == "using" ? new Vector3(0, .44f, -8.7f) : new Vector3(x, .44f, z);
-                bool exists = people.ContainsKey(id);
-                var shopper = Actor(id, exists ? people[id].transform.localPosition : new Vector3(0, .44f, -8.7f), false, 180, index, v.cast);
-                var start = shopper.transform.localPosition;
-                if(frame.floor>0)desired=ElectronicsBrowsePoint(index,v.basket,v.state);
-                var path = frame.floor>0?new[]{start,new Vector3(start.x,.46f,-5.2f),new Vector3(desired.x,.46f,-5.2f),desired}:new[] { start, new Vector3(start.x, .44f, -3.35f), new Vector3(desired.x, .44f, -3.35f), desired };
-                shopper.Follow(v.state + ":" + v.basket, path, false, false);
-                var click = shopper.GetComponent<BusinessClickTarget>(); if (!click) { click = shopper.gameObject.AddComponent<BusinessClickTarget>(); var collider = shopper.gameObject.AddComponent<CapsuleCollider>(); collider.center = new(0, .85f, 0); collider.height = 1.7f; collider.radius = .3f; }
-                click.type = "interact"; click.action = v.basket ? "serve" : "run"; click.unit = int.TryParse(v.id, out var visitorId) ? visitorId : -1;
-            }
-            foreach (var member in frame.crew ?? Array.Empty<BusinessCrew>()) for (int n = 0; n < Mathf.Min(3, member.count); n++)
-            {
-                string id = "crew-" + member.role + n; live.Add(id);
-                var pos = member.role == "service" ? new Vector3(-7.3f + n * 4, .44f, -5.3f) : new Vector3(9.7f, .44f, 6 - n * 2);
-                if(frame.floor>0)pos=member.role=="electronics"||member.role=="service"?new Vector3(5.1f+n*.8f,.46f,-8.4f):new Vector3(9.7f,.46f,4-n*1.6f);
-                Actor(id, pos, false, 180, 1 + n);
-            }
+            var crew = frame.crew ?? Array.Empty<BusinessCrew>();
+            Shoppers((frame.visitors ?? Array.Empty<BusinessVisitor>()).Take(24).ToArray(), crew.FirstOrDefault(c => c.role == "service")?.count ?? 1, frame.floor, live);
+            ShopStaff(crew, frame.floor, live);
             RemovePeople(live);
             var available = (frame.stock ?? Array.Empty<BusinessStock>()).Where(item => item.floor == frame.floor).ToArray();
             ShowShelfStock(stockProducts,available.Where(item=>item.category!="Produce").ToArray());
@@ -318,9 +300,10 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             ShelfItem(models[i],item);
         }
     }
-    Vector3 RestaurantPoint(float x, float z) => new(x * .42f, .44f, 2 - z * .4f);
-    void RestaurantState(BusinessProperty p, BusinessContents state=null, GameObject root=null, Dictionary<string,GameObject> tableModels=null, Dictionary<string,GameObject> personModels=null)
+    static Vector3 RestaurantPoint(float x, float z) => new(x * .42f, .44f, 2 - z * .4f);
+    void RestaurantState(BusinessProperty p, BusinessContents state=null, GameObject root=null, Dictionary<string,GameObject> tableModels=null, Dictionary<string,GameObject> personModels=null, Vector3? door=null)
     {
+        var way=door??RestaurantPoint(0,27);
         state??=frame;root??=interior;tableModels??=tables;personModels??=people;
         var liveTables = new HashSet<string>(); var livePeople = new HashSet<string>();
         foreach (var t in state.tables ?? Array.Empty<BusinessTable>())
@@ -343,12 +326,12 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             var t=state.tables?.FirstOrDefault(t=>t.id==customer.table);if(t==null)continue;
             for(int seat=0;seat<Math.Min(customer.party,4);seat++){
                 string id=customer.id+":"+seat;livePeople.Add(id);
-                var route=customer.routes?.ElementAtOrDefault(seat)?.points?.Select(v=>RestaurantPoint(v.x,v.z)).ToArray()??new[]{RestaurantPoint(0,27)};
+                var route=customer.routes?.ElementAtOrDefault(seat)?.points?.Select(v=>RestaurantPoint(v.x,v.z)).ToArray()??new[]{way};
                 bool exists=personModels.ContainsKey(id),leaving=customer.state=="leaving",seated=customer.state!="entering"&&!leaving;
-                var spawn=route.Length>1&&(seated||leaving)?route[^1]:RestaurantPoint(0,27);
+                var spawn=route.Length>1&&(seated||leaving)?route[^1]:way;
                 var actor=Actor(id,exists?personModels[id].transform.localPosition:spawn,seated,new[]{90f,270f,180f,0f}[seat],seat+Math.Abs(customer.id.GetHashCode()%4),customer.cast?.ElementAtOrDefault(seat),root.transform,personModels,state.speed);
                 if(!exists&&!seated)actor.startDelay=seat*.35f;
-                actor.seatAtEnd=!leaving;
+                actor.seatAtEnd=!leaving;actor.tabletop=.9f;actor.activity=customer.state=="eating"?"eat":"talk";
                 // Ordering/eating changes do not restart the arrival path.
                 actor.Follow((leaving?"depart:":"arrive:")+t.x+":"+t.z,route,leaving,seated&&!exists);
             }
@@ -356,6 +339,8 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         foreach (var staff in state.staff ?? Array.Empty<BusinessStaff>()) {
             livePeople.Add(staff.id);var worker=Actor(staff.id,RestaurantPoint(staff.x,staff.z),false,180,Math.Abs(staff.id.GetHashCode()%4),staff.cast,root.transform,personModels,state.speed);
             worker.working=staff.role=="chef"||staff.state is "taking_order" or "serving" or "cleaning";
+            worker.activity=staff.state=="cleaning"?"sweep":staff.state=="taking_order"?"talk":staff.state=="walking_to_serve"||staff.role=="cleaner"&&staff.state=="walking_to_counter"?"tray":null; // The cleaner carries the empty plates back.
+            CarriedPlates(worker,worker.activity=="tray");
             var outfit=worker.GetComponent<BusinessOutfit>();if(!outfit)outfit=worker.gameObject.AddComponent<BusinessOutfit>();outfit.Assign(staff.role);
         }
         RemovePeople(livePeople,personModels);
@@ -373,6 +358,13 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             if (person != null) actor.AddComponent<BusinessCast>().LoadPerson(person, pose);
         }
         var motion = actor.GetComponent<BusinessActor>(); motion.speed = speed??frame.speed; motion.seatAtEnd = seated; motion.finalAngle = angle; if (!id.Contains(":") && !id.StartsWith("visitor-")) motion.Direct(position); return motion;
+    }
+    // A waiter on the way to a table carries the order in both hands.
+    void CarriedPlates(BusinessActor waiter,bool on)
+    {
+        var plates=waiter.transform.Find("Carried plates");if(plates){if(plates.gameObject.activeSelf!=on)plates.gameObject.SetActive(on);return;}if(!on)return;
+        plates=Group(waiter.transform,"Carried plates");plates.localPosition=new(0,1.08f,.42f);
+        Real(plates,"product_plates",Vector3.zero,0,Even(1));
     }
     void RemovePeople(HashSet<string> live, Dictionary<string,GameObject> models=null) { models??=people;foreach (string id in models.Keys.Where(id => !live.Contains(id)).ToArray()) { Destroy(models[id]); models.Remove(id); } }
     void Rooms(BusinessProperty p)
@@ -532,9 +524,12 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         }
         
 
+        RunCityClock();
         AnimateScenery();
         UpdateWeather();
         UpdateSharedCity();
+        RunResidents(); ShowCrew();
+        UpdateEffects();
     }
     public const string MountainLand = "Mountain land";
     void CameraPose(bool instant)

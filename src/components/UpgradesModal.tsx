@@ -1,8 +1,8 @@
 import React from 'react';
 import { GameState, UPGRADE_COSTS, SALARIES, ONLINE_APPS } from '../hooks/useGameLoop';
-import { canHire, MANAGER_COST, STAFF_UNLOCKS, STAFF_LIMITS, weeklyWages, RESTAURANT_MANAGER_BUDGETS } from '../gameplay';
+import { canHire, MANAGER_COST, STAFF_UNLOCKS, STAFF_LIMITS, roofStaffCount, weeklyWages, RESTAURANT_MANAGER_BUDGETS } from '../gameplay';
 import {tablePurchaseBlocker} from '../tablePurchases';
-import {nextTablePosition} from '../restaurantLayout';
+import {nextTablePosition,onFloor} from '../restaurantLayout';
 import {restaurantTableLimit} from '../restaurantProgression';
 import {serviceProfile} from '../restaurantPersonality';
 import {UnlockDetails,UnlockInfo} from './UnlockDetails';
@@ -24,7 +24,7 @@ export function UpgradesModal({ section, state, onBuyUpgrade, onBuyLevelUpgrade,
   const served = state.stats.customersServed;
   const obligations = state.cashProtection?.total ?? state.pendingPayroll.reduce((n, p) => n + p.amount, 0) + state.weekStats.wages;
   const safeToSpend = Math.max(0, state.money - obligations - state.manager.reserve);
-  const noSpace=state.tables.length<12&&!nextTablePosition(state.tables),tableBlocked=tablePurchaseBlocker(state,noSpace),profile=serviceProfile(state);
+  const indoor=onFloor(state.tables,0).length,noSpace=indoor<12&&!nextTablePosition(state.tables),tableBlocked=tablePurchaseBlocker(state,noSpace),profile=serviceProfile(state);
   if (section === 'staff') return <div className="space-y-5">
     <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
       <h3 className="font-bold text-lg">Grow your team as your restaurant grows</h3>
@@ -41,6 +41,7 @@ export function UpgradesModal({ section, state, onBuyUpgrade, onBuyLevelUpgrade,
     <div className="grid md:grid-cols-2 gap-3">
       {(['waiter', 'chef', 'cleaner', 'manager'] as const).map(type => {
         const count = type === 'manager' ? Number(state.staff.hasManager) : state.staff[`${type}s`];
+        const upstairs = type==='waiter'||type==='cleaner'?roofStaffCount(state,type):0;
         const cost = type === 'manager' ? MANAGER_COST : UPGRADE_COSTS[type](count);
         const unlocked = state.testingUnlocked || served >= STAFF_UNLOCKS[type];
         const title = { waiter: profile.waiter, chef: profile.chef, cleaner: 'Table cleaner', manager: 'Purchasing manager' }[type];
@@ -51,8 +52,8 @@ export function UpgradesModal({ section, state, onBuyUpgrade, onBuyLevelUpgrade,
           manager: 'Restocks your active menu within the budget and cash reserve you set below.',
         }[type];
         return <Card key={type} title={title} description={description}
-          detail={`${count} / ${STAFF_LIMITS[type]} on staff · $${SALARIES[type]} per full week`}
-          label={!unlocked ? `Serve ${STAFF_UNLOCKS[type]} guests (${served}/${STAFF_UNLOCKS[type]})` : count >= STAFF_LIMITS[type] ? 'Team complete' : `Hire ${type} · $${cost}`}
+          detail={`${count-upstairs} / ${STAFF_LIMITS[type]} on staff${upstairs?` + ${upstairs} on the rooftop`:''} · $${SALARIES[type]} per full week`}
+          label={!unlocked ? `Serve ${STAFF_UNLOCKS[type]} guests (${served}/${STAFF_UNLOCKS[type]})` : count-upstairs >= STAFF_LIMITS[type] ? 'Team complete' : `Hire ${type} · $${cost}`}
           disabled={!canHire(state, type) || state.money < cost}
           unlock={{visible:type==='manager'?'Purchasing controls and automatic stock orders.':`One additional ${title.toLowerCase()} working in this restaurant.`,milestone:`${served} / ${STAFF_UNLOCKS[type]} guests served`,cost:`$${cost} hiring fee`,recurring:`+$${SALARIES[type]} per full week`,addedWages:SALARIES[type],needs:type==='manager'?'Set a purchasing budget, stock target and reserve.':type==='chef'?'Stock the active menu; shares the kitchen preparation stations.':'Works with the current tables and kitchen team.',next:count+1>=STAFF_LIMITS[type]?'Role fully staffed. Review workload before expanding.':'Watch service speed and waiting guests before hiring again.'}}
           onClick={() => type === 'manager' ? onHireManager() : onBuyUpgrade(type)} />;
@@ -75,7 +76,7 @@ export function UpgradesModal({ section, state, onBuyUpgrade, onBuyLevelUpgrade,
   return <div className="space-y-5">
     <h3 className="font-bold">Capacity and equipment</h3>
     <div className="grid md:grid-cols-3 gap-3">
-      <Card title="Another table" description="More seats need enough kitchen and service capacity." detail={`${state.tables.length} / 12 tables · ${state.restaurantType?restaurantTableLimit(state):12} positions unlocked. ${tableBlocked??(noSpace?'Existing tables will be evenly spaced to keep clear aisles.':'A clear position is available.')}`} label={state.tables.length>=12?'All 12 tables installed':`${noSpace?'Auto-arrange & add table':'Add table'} · $${UPGRADE_COSTS.table(state.tables.length)}`} disabled={!!tableBlocked} onClick={() => onBuyUpgrade('table',noSpace)} unlock={{visible:'One dining table and four chairs with walking clearance.',milestone:state.restaurantType?`Up to ${restaurantTableLimit(state)} tables at this level.`:'Existing restaurant: all 12 positions retained.',cost:state.tables.length>=12?'Already complete':`$${UPGRADE_COSTS.table(state.tables.length).toLocaleString()}`,recurring:'No table fee. More customers increase ingredient use; extra hires cost wages.',needs:'Keep waiter and kitchen capacity ahead of the extra seats.',next:state.tables.length>=12?'Review service and kitchen workload.':state.tables.length>=11?'All 12 tables installed after this purchase.':`Next table: $${UPGRADE_COSTS.table(state.tables.length+1).toLocaleString()}`}} />
+      <Card title="Another table" description="More seats need enough kitchen and service capacity." detail={`${indoor} / 12 tables · ${state.restaurantType?restaurantTableLimit(state):12} positions unlocked. ${tableBlocked??(noSpace?'Existing tables will be evenly spaced to keep clear aisles.':'A clear position is available.')}`} label={indoor>=12?'All 12 tables installed':`${noSpace?'Auto-arrange & add table':'Add table'} · $${UPGRADE_COSTS.table(indoor)}`} disabled={!!tableBlocked} onClick={() => onBuyUpgrade('table',noSpace)} unlock={{visible:'One dining table and four chairs with walking clearance.',milestone:state.restaurantType?`Up to ${restaurantTableLimit(state)} tables at this level.`:'Existing restaurant: all 12 positions retained.',cost:state.tables.length>=12?'Already complete':`$${UPGRADE_COSTS.table(state.tables.length).toLocaleString()}`,recurring:'No table fee. More customers increase ingredient use; extra hires cost wages.',needs:'Keep waiter and kitchen capacity ahead of the extra seats.',next:state.tables.length>=12?'Review service and kitchen workload.':state.tables.length>=11?'All 12 tables installed after this purchase.':`Next table: $${UPGRADE_COSTS.table(state.tables.length+1).toLocaleString()}`}} />
       {(['cookingSpeed','spawnRate'] as const).map(type => {
         const level = Math.round((state.upgrades[type] - 1) / 0.5);
         const cost = UPGRADE_COSTS[type](level);

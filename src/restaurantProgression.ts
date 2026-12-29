@@ -2,6 +2,7 @@ import {restaurantStockPlan} from './restaurantPurchasing';
 import {INGREDIENTS} from './data/recipes';
 import {weeklyWages} from './gameplay';
 import type {GameState} from './hooks/useGameLoop';
+import {onFloor} from './restaurantLayout';
 import {menuUsage} from './restaurantMenu';
 
 export const RESTAURANT_LEVELS=[
@@ -13,9 +14,9 @@ export const RESTAURANT_LEVELS=[
   {level:6,name:'Flagship',guests:1800,cost:14000,slots:30},
 ];
 export function restaurantLevel(state:GameState){
-  return Math.max(1,Math.min(6,state.restaurantLevel??Math.ceil(state.tables.length/2)));
+  return Math.max(1,Math.min(6,state.restaurantLevel??Math.ceil(onFloor(state.tables,0).length/2)));
 }
-export const restaurantTableLimit=(state:GameState)=>state.testingUnlocked?12:Math.max(state.tables.length,restaurantLevel(state)*2);
+export const restaurantTableLimit=(state:GameState)=>state.testingUnlocked?12:Math.max(onFloor(state.tables,0).length,restaurantLevel(state)*2);
 export const restaurantMenuLimit=(state:GameState)=>Math.max(state.restaurantType?Math.min(30,menuUsage(state).type):state.activeMenu.length,RESTAURANT_LEVELS[restaurantLevel(state)-1].slots);
 export function restaurantUnlockBlocker(state:GameState):string|null{
   const next=RESTAURANT_LEVELS[restaurantLevel(state)];

@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: f79d12086f9c6cc438380f9311116ec3, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BrickNormal:
@@ -68,11 +68,13 @@ Material:
     - _PavingJoints: 0
     - _RoadMarkings: 0
     - _RoadSurface: 0
+    - _Sand: 0
     - _Smoothness: 0.16
     - _TextureMix: 0
     - _Vehicle: 1
     - _WallRelief: 0
     - _WildGround: 0
+    - _Window: 0
     m_Colors:
     - _BaseColor: {r: 0.9137255, g: 0.9098039, b: 0.8862745, a: 1}
   m_BuildTextureStacks: []

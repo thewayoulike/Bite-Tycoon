@@ -1,3 +1,5 @@
+import {onFloor} from '../restaurantLayout';
+import {tableLabel} from '../restaurantRooftop';
 import React, { useRef, useMemo, useState, useEffect, Suspense, memo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Text, Box, Cylinder, Sphere, Plane, Html, Cone, Sky, Grid, Torus } from '@react-three/drei';
@@ -302,7 +304,7 @@ const Waiter3D = ({ index, state, actions }: any) => {
     const clampedDelta = Math.min(delta, 0.1);
     const { dx, dz, dist } = stepVisualStaffRoute(ref.current.position, entity, clampedDelta, state.gameSpeed, routeTrackerRef.current);
 
-    const moving = dist > 0.12 && entity.state !== 'idle' && entity.state !== 'taking_order' && entity.state !== 'on_break';
+    const moving = dist > 0.12 && entity.state !== 'idle' && entity.state !== 'taking_order' && entity.state !== 'cleaning' && entity.state !== 'on_break';
     if (moving !== isWalkingRef.current) {
       isWalkingRef.current = moving;
       setIsWalking(moving);
@@ -676,7 +678,6 @@ return <>
 
           const isOnline = tableId.startsWith('online_');
           const appName = isOnline ? tableId.split('_')[1] : '';
-          const tableIndex = !isOnline ? state.tables.findIndex(t => t.id === tableId) + 1 : 0;
 
           const allReady = tableOrders.every(o => o.state === 'ready');
           const anyCooking = tableOrders.some(o => o.state === 'cooking');
@@ -700,7 +701,7 @@ return <>
                     {appName==='pickup'?'🥡 Counter pickup':`📱 ${appName}`}
                   </span>
                 ) : (
-                  <span className="font-black text-xs text-stone-800 uppercase">Table {tableIndex}</span>
+                  <span className="font-black text-xs text-stone-800 uppercase">{tableLabel(state.tables,tableId)}</span>
                 )}
                 <span className="font-bold text-[10px] text-stone-600 bg-stone-200 px-1.5 py-0.5 rounded shadow-inner">{tableOrders.length} Items</span>
               </div>
@@ -793,24 +794,24 @@ return <>
         {identity==='cafe'&&<><CatTree position={[17.8, 0, 21]} /><Cat position={[17.5, 2.3, 21]} rotation={[0, -Math.PI/4, 0]} color="#1c1917" /></>}
 
         {/* Upgraded Bistro Tables & Chairs */}
-        {state.tables.map((table, i) => {
+        {onFloor(state.tables,0).map((table, i) => {
           const isEating = state.customers.some(c => c.tableId === table.id && c.state === 'eating');
           const servedRecipeIds = state.customers.find(c => c.tableId === table.id && c.state === 'eating')?.servedRecipeIds;
           return <BistroTable3D key={table.id} table={table} index={i} identity={identity} level={restaurantLevel(state)} isEating={isEating} servedRecipeIds={servedRecipeIds} actions={actions} />
         })}
 
         <Suspense fallback={null}>
-          {state.customers.filter(customer=>state.tables.some(table=>table.id===customer.tableId)).map(customer => (
+          {state.customers.filter(customer=>state.tables.some(table=>table.id===customer.tableId&&!table.floor)).map(customer => (
             <Customer3D key={customer.id} customer={customer} tables={state.tables} table={state.tables.find(t => t.id === customer.tableId)} actions={actions} staff={state.staff} gameSpeed={state.gameSpeed}/>
           ))}
           {state.customers.filter(customer=>isPickup(customer.tableId)).map(customer=><PickupGuest3D key={customer.id} customer={customer} gameSpeed={state.gameSpeed}/>)}
           {Array.from({ length: state.staff.chefs }).map((_, i) => (
             <Chef3D key={`chef-${i}`} index={i} state={state} actions={actions} />
           ))}
-          {Array.from({ length: state.staff.waiters }).map((_, i) => (
+          {Array.from({ length: state.staff.waiters }).map((_, i) => !state.waiterEntities[i]?.floor&&(
             <Waiter3D key={`waiter-${i}`} index={i} state={state} actions={actions} />
           ))}
-          {Array.from({ length: state.staff.cleaners || 0 }).map((_, i) => (
+          {Array.from({ length: state.staff.cleaners || 0 }).map((_, i) => !state.cleanerEntities[i]?.floor&&(
             <Cleaner3D key={`cleaner-${i}`} index={i} state={state} actions={actions} />
           ))}
         </Suspense>

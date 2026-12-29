@@ -40,7 +40,7 @@ export function SupermarketShelfPlan({p,b,onChange}:Pick<Props,'p'|'b'|'onChange
    <h4>{preview.category??(preview.floor===0?'Everyday supermarket':'Electronics')} display plan</h4>
    <p>{plan.ids.length} product types · {plan.ids.filter(id=>!b.retail?.shelves.includes(id)).length} new selections · {plan.addDry} additional dry spaces · {plan.addCold} refrigerated spaces.</p>
    <p>Fixtures <b>{money(plan.cost)}</b> · small opening stock order <b>{money(stockEstimate)}</b> · cash left after both <b>{money(b.cash-plan.cost-stockEstimate)}</b>.</p>
-   <p>This button buys the fixtures and selects the products. Stock is separate: order it in Inventory or hire a purchasing manager. The stock estimate tops up to 3 of each perishable product, 6 of each shelf-stable product or one electronic item. Incoming deliveries are counted.</p>
+   <p>This button buys the fixtures and selects the products. Stock is separate: it is ordered automatically each day, or you can order it now in Inventory. The stock estimate tops up to 3 of each perishable product, 6 of each shelf-stable product or one electronic item. Incoming deliveries are counted.</p>
    <button className="mc-button-green" disabled={!!b.venue?.running||b.cash<plan.cost} onClick={()=>{onChange(s=>confirmShelfPlan(s,p.id,preview.floor,preview.category));setPreview(null);}}>Apply plan · {money(plan.cost)}</button>
    <button className="mc-button" onClick={()=>setPreview(null)}>Cancel</button>
    {b.venue?.running&&<p>Apply fixture plans between weeks.</p>}

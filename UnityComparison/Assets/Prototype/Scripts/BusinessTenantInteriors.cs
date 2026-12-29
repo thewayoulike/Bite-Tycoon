@@ -18,7 +18,7 @@ public sealed partial class BusinessGameBridge
    var shop=fitout.Find("Lease unit "+u.index);if(!shop)continue;
    Vector3 P(Vector3 pt)=>interior.transform.InverseTransformPoint(shop.TransformPoint(pt));
    string staff="tenant:staff:"+u.index;live.Add(staff);
-   var worker=Actor(staff,P(new(2.5f,0,3.5f)),false,180,u.index,new BusinessPerson{id="theo",height=1.77f});worker.Direct(P(new(2.5f,0,3.5f)));
+   var worker=Actor(staff,P(new(2.5f,0,3.5f)),false,180,u.index,BusinessCast.Staffer(u.index));worker.Direct(P(new(2.5f,0,3.5f)));
    for(int n=0;n<3;n++){
     string id="tenant:shopper:"+u.index+":"+n;live.Add(id);
     var actor=Actor(id,P(new(0,0,-5.2f)),false,0,u.index+n,new BusinessPerson{id=new[]{"noah","sofia","daniel","mei","layla","amira"}[(u.index*3+n)%6],height=1.7f+(n%2)*.1f});

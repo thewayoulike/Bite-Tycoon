@@ -217,7 +217,7 @@ def grocer():
     for i in range(6):
         x0, x1, m = -7.8 + i * 2.6, -7.8 + (i + 1) * 2.6, -7.8 + (i + .5) * 2.6
         for (a, ya), (b, yb) in (((x0, 5.35), (m, 6.15)), ((m, 6.15), (x1, 5.35))):
-            for o, c in ((0, cedar), (.16, "#6f9150")): k.poly([(a, ya + o, -7.7), (b, yb + o, -7.7), (b, yb + o, 7.3), (a, ya + o, 7.3)], c, center=(a, ya + (9 if not o else -9), 0))
+            for o, c in ((0, cedar), (.16, "#6f9150")): k.poly([(a, ya + o, -7.7), (b, yb + o, -7.7), (b, yb + o, 7.3), (a, ya + o, 7.3)], c, "leaf" if o else "solid", center=(a, ya + (9 if not o else -9), 0))
             for z in (-7.7, 7.3): k.poly([(a, ya, z), (b, yb, z), (b, yb + .16, z), (a, ya + .16, z)], WHITE, center=(a, ya, 0))
         for z in range(9): shrub(k, (m + k.rnd.uniform(-.9, .9), 5.8, -6.6 + z * 1.6), k.rnd.uniform(.24, .4), None, 1, (None, "yellow", None, None, "white", None, "violet", None, None)[(z + i) % 9])
     for x in (-6.5, -2.2, 2.2, 6.5):
@@ -274,7 +274,7 @@ def school(name="TownSchool", title="CEDAR PRIMARY SCHOOL", brick="#b8674c", sla
     for i in range(7): k.box((-7.4 + i * .6, .125, -6.6 + (i % 2) * .3), (.5, .012, .5), ("#e9c24a", "#e8e2d4")[i % 2])
     for a in (0, 1):
         for b in (0, 1): k.box((-6.8 + a * 2.2, 1, -4.8 + b * 1.5), (.1, 1.9, .1), "#c23a32")
-    k.box((-5.7, 1.2, -4.05), (2.3, .1, 1.6), "#e9c24a", bottom=True); k.box((-5.7, 1.95, -4.05), (2.3, .08, .08), "#2f6f8a"); k.hull([[(-4.6, 1.25, -4.5), (-4.6, 1.25, -3.6), (-3, .2, -3.6), (-3, .2, -4.5)], [(-4.6, 1.15, -4.5), (-4.6, 1.15, -3.6), (-3, .1, -3.6), (-3, .1, -4.5)]], "#2f8f6a")
+    k.box((-5.7, 1.2, -4.05), (2.3, .1, 1.6), "#e9c24a", bottom=True); [k.box((-5.7, 1.95, z), (2.3, .08, .08), "#2f6f8a") for z in (-4.8, -3.3)]; k.hull([[(-4.6, 1.25, -4.5), (-4.6, 1.25, -3.6), (-3, .2, -3.6), (-3, .2, -4.5)], [(-4.6, 1.15, -4.5), (-4.6, 1.15, -3.6), (-3, .1, -3.6), (-3, .1, -4.5)]], "#2f8f6a")
     k.box((5.6, 1.7, -6.8), (.12, 3.2, .12), STEEL); k.box((5.6, 3.1, -6.6), (1.5, 1, .08), WHITE); k.box((5.6, 2.8, -6.5), (.5, .06, .4), "#d9632f")
     for i in range(35):
         x = -8.4 + i * .494

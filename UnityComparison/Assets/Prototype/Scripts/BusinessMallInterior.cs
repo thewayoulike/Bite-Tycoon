@@ -322,7 +322,7 @@ public sealed partial class BusinessGameBridge
             var shop=unit==null?null:fitout.Find("Lease unit "+unit.index);string id="visitor-mall-"+v.id;live.Add(id);
             var door=shop?interior.transform.InverseTransformPoint(shop.TransformPoint(new(0,0,-5.2f))):P(-6.8f,y,-79.2f);var start=P(5.5f,y,-76);
             var actor=Actor(id,people.ContainsKey(id)?people[id].transform.localPosition:start,false,0,v.seed,v.cast);
-            actor.Follow(v.state,new[]{start,P(1,y,-79.2f),door},v.state=="leaving",false);
+            actor.Follow(v.state,new[]{start,P(1,y,-79.2f),door},v.state=="leaving",false);actor.vanishAtEnd=v.state=="leaving";
         }
         if(frame.hours<8||frame.hours>=22)return;
         string[] cast={"noah","sofia","daniel","mei","layla","amira"};
@@ -331,7 +331,7 @@ public sealed partial class BusinessGameBridge
         foreach(var u in frame.units??Array.Empty<BusinessUnit>())if(u.occupied&&u.floor==floor){
             var shop=fitout.Find("Lease unit "+u.index);if(!shop)continue;busy++;
             Vector3 S(float x,float z)=>interior.transform.InverseTransformPoint(shop.TransformPoint(new(x,.07f,z)));
-            string staff="tenant:staff:"+u.index;live.Add(staff);var worker=Actor(staff,S(2.5f,3.5f),false,180,u.index,new BusinessPerson{id="theo",height=1.77f});worker.Direct(S(2.5f,3.5f));
+            string staff="tenant:staff:"+u.index;live.Add(staff);var worker=Actor(staff,S(2.5f,3.5f),false,180,u.index,BusinessCast.Staffer(u.index));worker.Direct(S(2.5f,3.5f));
             for(int n=0;n<2;n++){
                 float side=n==0?-.55f:.55f;var actor=Walker("tenant:shopper:"+u.index+":"+n,S(side,-5.2f),u.index+n*3);
                 var route=actor.GetComponent<BusinessAmbientRoute>();if(!route)route=actor.gameObject.AddComponent<BusinessAmbientRoute>();

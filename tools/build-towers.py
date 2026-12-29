@@ -218,7 +218,7 @@ def crown(kind, style, c):
         if hotel: rooftop(k, c)
     else:
         roof(k, 0, CZ, w + .2, d + .2, .05, c["wall"], "#b3a88f", .7, plant=False)
-        k.box((0, .16, CZ), (w - .7, .16, d - .7), "#6f9150")
+        k.box((0, .16, CZ), (w - .7, .16, d - .7), "#5f8246", "leaf")
         k.box((0, .27, CZ), (1.7, .08, d - .8), "#d7ccb6"); k.box((0, .27, -1.2), (w - .8, .08, 1.7), "#d7ccb6")
         k.box((0, 1.5, 4.2), (4.6, 2.8, 3.4), c["wall"]); k.box((0, 3, 4), (5.6, .22, 4.6), c["accent"], bottom=True)
         tall(Side(k, 0, 4.2, 4.6, 3.4, "F"), 0, 1.4, 2.6, 2.1, c, True, 3); tall(Side(k, 0, 4.2, 4.6, 3.4, "B"), 0, 1.5, 3, 1.5, c, False, 3)

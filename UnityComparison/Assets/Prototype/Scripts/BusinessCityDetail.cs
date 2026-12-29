@@ -31,10 +31,6 @@ public sealed partial class BusinessGameBridge
         for (int n = 0; n < trees.Count; n++) { var tree = trees[n]; tree.gameObject.SetActive(!obstructedTrees.Contains(tree)&&HorizontalDistance(tree.position) < (distance>250?450:frame?.fast == true ? 130 : 200)); }
         if (seaMaterial) {
             seaMaterial.SetFloat("_Wind", frame?.wind ?? 0);seaMaterial.SetFloat("_Night", frame?.night == true ? 1 : 0);
-            for(int n=0;n<3;n++)if(boats.Count>6+n){
-                var boat=boats[6+n];var forward=boat.forward;
-                seaMaterial.SetVector("_Wake"+n,new Vector4(boat.position.x,boat.position.z,forward.x,forward.z));
-            }
         }
     }
 }

@@ -78,6 +78,21 @@ half3 GroundPhoto(TEXTURE2D_PARAM(map,state),float2 first,float2 second,float mi
     half3 photo=lerp(SAMPLE_TEXTURE2D(map,state,first).rgb,SAMPLE_TEXTURE2D(map,state,second).rgb,mix_);
     return lerp(photo,mean,smoothstep(.02,.30,footprint)*.85);
 }
+// Oil drips and skid marks laid flat on the road. Fixed places, so they never pile up.
+half RoadStains(float2 world,float footprint)
+{
+    float clear_=1-smoothstep(.12,.5,footprint);if(clear_<=0)return 1;
+    float2 cell=floor(world/9),q=world-(cell+.5)*9,pick=GrassHash(cell+17.3),more=GrassHash(cell+71.9);
+    float2 d=q-(more-.5)*5;float size=lerp(.25,.75,pick.y),edge=length(d*float2(1,1.25))+(GrassNoise(world*3.1)-.5)*.45;
+    half dark=step(pick.x,.6)*(1-smoothstep(size*.45,size,edge))*.42;
+    // Avenues sit every 25 m; the marks run along whichever one this is.
+    float2 off=abs(frac((world-12.5)/25+.5)-.5)*25;float2 p=off.x<off.y?world.yx:world;
+    float2 long_=floor(p/float2(23,7)),r=GrassHash(long_+5.7),s=p-(long_+.5)*float2(23,7);
+    float reach=lerp(2,5,r.y),run=1-smoothstep(reach*.55,reach,abs(s.x-(r.y-.5)*8)),bend=s.y-(r.x*4-.8)+s.x*s.x*.006*(r.y-.5);
+    half tyre=1-smoothstep(.06,.13,abs(abs(bend)-.76));
+    dark=max(dark,step(r.x,.38)*tyre*run*(.4+.3*GrassNoise(world*float2(2.3,2.3))));
+    return 1-dark*clear_;
+}
 #ifdef GRASS_TEXTURED
 half3 GrassSurface(float3 position,inout half3 normal,GroundLayers ground,float footprint)
 {

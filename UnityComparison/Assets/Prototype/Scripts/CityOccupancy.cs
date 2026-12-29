@@ -4,7 +4,12 @@ using System.Linq;
 using UnityEngine;
 
 [Serializable] public class CityFootprint { public string owner; public Bounds bounds; }
-public sealed class CityOccupancy : MonoBehaviour { public CityFootprint[] buildings=Array.Empty<CityFootprint>(); }
+// A front door: the middle of its sill, the way it faces and the size of its house.
+[Serializable] public class CityDoor { public Vector3 at; public float yaw,size; }
+public sealed class CityOccupancy : MonoBehaviour { public CityFootprint[] buildings=Array.Empty<CityFootprint>(); public CityDoor[] doors=Array.Empty<CityDoor>();
+ // Stones of the breakwater: where they lie and how big they are.
+ public CityStone[] stones=Array.Empty<CityStone>(); }
+[Serializable] public class CityStone { public float x,y,z,w,h,d; }
 
 public sealed partial class BusinessGameBridge
 {
@@ -46,9 +51,12 @@ public sealed partial class BusinessGameBridge
    float crown=Mathf.Clamp(Mathf.Max(b.extents.x,b.extents.z),.55f,4f);
    if(cityObstacles.Any(o=>FootprintContains(o,tree.position,crown))||(sharedCity.Find("Eastgate city petrol station")?.gameObject.activeSelf==true&&FootprintContains(new Bounds(new(75,0,75),new(18.8f,4,18.8f)),tree.position,crown)))obstructedTrees.Add(tree);
   }
+  // Street furniture gives way to new buildings and hedged lawns, and a tree's ring goes with its tree.
+  var lawns=frame.properties.Where(p=>p.kind=="land").Select(p=>new Bounds(new(p.x,0,p.z),new(18.6f,4,18.6f))).ToArray();
+  foreach(var items in sharedCity.GetComponentsInChildren<StreetItems>(true))items.Keep((kind,at)=>kind.EndsWith("Lamp")||!lawns.Any(o=>FootprintContains(o,at,0))&&!cityObstacles.Any(o=>FootprintContains(o,at,-.1f))&&(kind!="TreePit"||trees.Any(t=>!obstructedTrees.Contains(t)&&Mathf.Abs(t.position.x-at.x)<.9f&&Mathf.Abs(t.position.z-at.z)<.9f)));
   obstructedWalkers.Clear();
   foreach(var actor in ambientPeople){
-   if(actor.name=="Airport passenger")continue; // Terminal paths run inside the concourse intentionally.
+   if(actor.name is "Airport passenger" or "Beach visitor")continue; // Terminal paths run inside the concourse intentionally.
    var walk=actor.GetComponent<PrototypePerson>();
    if(cityObstacles.Any(o=>WalkIntersects(o,walk.routeA,walk.routeB,.32f)))obstructedWalkers.Add(actor);
   }
@@ -59,6 +67,7 @@ public sealed partial class BusinessGameBridge
    if(!originalParking.TryGetValue(car,out var original)){original=car.position;originalParking[car]=original;}
    car.position=original;
    if(!parkingSites.TryGetValue(car,out var site)||redevelopedParking.Contains(site))continue;
+   if(lawns.Any(o=>FootprintContains(o,new(site.x,0,site.y),0))){obstructedParking.Add(car);continue;}
    var renderers=car.GetComponentsInChildren<Renderer>(true);if(renderers.Length==0)continue;
    var b=renderers[0].bounds;foreach(var renderer in renderers)b.Encapsulate(renderer.bounds);
    bool Free(Bounds candidate)=>!cityObstacles.Any(o=>RectOverlap(o,candidate,.15f))&&!occupiedParking.Any(o=>RectOverlap(o,candidate,.25f));

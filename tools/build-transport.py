@@ -5,6 +5,7 @@ Places are written in city coordinates: X(world x) turns them into kit space, be
 Surfaces "road", "paving" and "marks" become the city's own street materials; "clear" is see-through glazing.
 """
 from pathlib import Path
+import sys
 works_ = (Path(__file__).resolve().parent / "build-factories.py").read_text(encoding="utf-8")
 TRANSPORT = True
 head_, tail_ = works_.split("\nmotors(); steel();")
@@ -17,17 +18,17 @@ def flat(k, x0, z0, x1, z1, y, colour, mat="marks", thick=0):
 
 # ---------------------------------------------------------------- airliner: nose towards -z, wheels 1.9 below its origin
 def airliner(name, tail, belly):
-    k = Kit(name, 5); n = 20; W_ = "#f4f5f2"
+    k = Kit(name, 5); n = 40; k.shaded = True; k.ground = -1.9; W_ = "#f4f5f2"
     prof = [(-15, .05, -.35), (-14.6, .55, -.3), (-13.8, 1.05, -.2), (-13.15, 1.3, -.13), (-12.6, 1.5, -.08), (-11, 1.8, 0), (-6, 1.85, 0), (0, 1.85, 0), (5.5, 1.85, 0), (8.5, 1.62, .2), (11.5, 1.05, .62), (13.8, .55, .95), (14.8, .16, 1.15)]
     ring = lambda z, r, y: [(math.cos(i * math.tau / n) * r, 1.35 + y + math.sin(i * math.tau / n) * r, z) for i in range(n)]
     for (z0, r0, y0), (z1, r1, y1) in zip(prof, prof[1:]):
         a, b = ring(z0, r0, y0), ring(z1, r1, y1)
-        for i in range(n): j = (i + 1) % n; cockpit = z0 == -13.8 and 1 <= i <= 8; k.poly([a[i], a[j], b[j], b[i]], "#26343c" if cockpit else belly if i in range(n * 5 // 8 - 1, n * 7 // 8 + 1) else W_, "glass" if cockpit else "solid", (0, 1.35 + (y0 + y1) / 2, (z0 + z1) / 2))
+        for i in range(n): j = (i + 1) % n; cockpit = z0 == -13.8 and 2 <= i <= 17; k.poly([a[i], a[j], b[j], b[i]], "#26343c" if cockpit else belly if i in range(n * 5 // 8 - 1, n * 7 // 8 + 1) else W_, "glass" if cockpit else "solid", (0, 1.35 + (y0 + y1) / 2, (z0 + z1) / 2))
     for e in (-1, 1):
         for i in range(30):   # cabin windows and doors
             z = -10.4 + i * .62
             if i in (0, 1, 14, 28, 29): continue
-            k.poly([(e * 1.845, 1.72, z - .13), (e * 1.845, 1.72, z + .13), (e * 1.80, 2.06, z + .13), (e * 1.80, 2.06, z - .13)], WARM if i % 6 == 2 else "#33454f", "lit" if i % 6 == 2 else "glass", (0, 1.7, z))
+            k.poly([(e * 1.845, 1.72, z - .13), (e * 1.845, 1.72, z + .13), (e * 1.80, 2.06, z + .13), (e * 1.80, 2.06, z - .13)], "#33454f", "glass", (0, 1.7, z))
         for z in (-10.15, -1.7, 7.15): x = 1.87 if z < 7 else 1.79; k.hull([[(e * x, .95, z - .42), (e * x, .95, z + .42), (e * (x - .12), 2.35, z + .42), (e * (x - .12), 2.35, z - .42)]], "#c3cccf") if False else k.poly([(e * x, .98, z - .4), (e * x, .98, z + .4), (e * (x - .09), 2.3, z + .4), (e * (x - .09), 2.3, z - .4)], "#bcc7cb", center=(0, 1.6, z))
         k.poly([(e * 1.876, 1.18, -9.4), (e * 1.876, 1.18, 6.6), (e * 1.868, 1.42, 6.6), (e * 1.868, 1.42, -9.4)], tail, center=(0, 1.3, 0))
         # Swept wing with winglet, flap line, engine and pylon.
@@ -55,6 +56,124 @@ def lightplane(c): # small propeller plane, nose -z
     k = Kit("light"); branch(k, (0, 1.3, -2.6), (0, 1.3, .4), .5, WHITE, 10, r2=.62); branch(k, (0, 1.3, .4), (0, 1.55, 4), .62, WHITE, 10, r2=.12); k.box((0, 1.95, -.4), (.95, .6, 1.5), "#3d525c", "glass"); k.box((0, 2.3, -.3), (10, .14, 1.4), WHITE, bottom=True); [k.box((e * 4.4, 2.31, -.3), (1.2, .16, 1.42), c, bottom=True) for e in (-1, 1)]; k.box((0, 1.6, 3.6), (3.2, .1, .8), WHITE, bottom=True); k.hull([[(0.05, 1.6, 3), (.05, 2.9, 3.8), (.05, 2.9, 4.4), (.05, 1.6, 4.2)], [(-.05, 1.6, 3), (-.05, 2.9, 3.8), (-.05, 2.9, 4.4), (-.05, 1.6, 4.2)]], c); k.box((0, 1.3, -2.75), (.12, 1.9, .06), DARK); branch(k, (0, 1.3, -3), (0, 1.3, -2.6), .05, c, 8, r2=.3); [wheel(k, x, .3, z, .3, .16) for x, z in ((-.9, 0), (.9, 0), (0, -2))]; [k.box((e * .7, .8, 0), (.06, .9, .06), STEEL) for e in (-1, 1)]; return k
 
 # ---------------------------------------------------------------- Eastport airport
+# ---------------------------------------------------------------- inside the terminal
+SCREEN, FRAME, OAK, CLEAN = "#10181d", "#23292c", "#a87f55", "#eceae3"
+FLIGHTS = (("10:05", "LISBON", "EA 214", "BOARDING"), ("10:20", "OSLO", "EA 077", "GATE 3"), ("10:45", "ATHENS", "EA 391", "ON TIME"), ("11:10", "DUBLIN", "EA 128", "ON TIME"), ("11:25", "CAIRO", "EA 560", "DELAYED"), ("11:50", "MADRID", "EA 302", "ON TIME"), ("12:15", "VIENNA", "EA 448", "ON TIME"))
+def screen(k, x, y, z, w, h, side="F", lines=(), size=.09, colour="#e9f3f5"):
+    """A thin dark monitor with real lines of text on it."""
+    rbox(k, (x, y, z), (w, h, .05), FRAME, .012); s = Side(k, x, z, w, .05, side); s.box(0, y, .004, w - .05, h - .05, .008, SCREEN, "gloss")
+    for i, t in enumerate(lines): lettering(s, t, y + (len(lines) / 2 - .5 - i) * size * 1.45, .014, size, colour if i else "#ffd27a")
+def check_in(k, x, y, z, n):
+    """Three staffed desks under a sign on posts, with bag scales, a belt behind and a roped queue. Passengers stand at -z."""
+    k.box((x, y + .01, z + .2), (6.3, .02, 3.2), "#8d9496", "soft")
+    for i in range(3):
+        cx = x + (i - 1) * 2.0; a = cx - .32
+        rbox(k, (a, y + .06, z), (1.16, .12, .62), FRAME, .01); rbox(k, (a, y + .56, z), (1.2, .92, .66), CLEAN, .03)
+        for j in range(9): rbox(k, (a - .5 + j * .125, y + .56, z - .345), (.085, .84, .03), mul(rgb(OAK), .9 + .2 * k.rnd.random()), .008)   # slatted oak front
+        rbox(k, (a, y + 1.10, z - .20), (1.3, .045, .42), "#2b3134", .015, "gloss"); rbox(k, (a, y + .80, z + .28), (1.24, .035, .5), OAK, .01)   # shelf for the traveller, desk for the clerk
+        k.box((a, y + 1.02, z - .355), (1.16, .035, .02), "#fff0cf", "lit")
+        rbox(k, (a + .28, y + .84, z + .26), (.05, .1, .05), FRAME, .01); screen(k, a + .28, y + 1.06, z + .24, .5, .32, "B", ("CHECK-IN", "EA %d" % (214 + n * 31 + i)), .06)
+        rbox(k, (a - .22, y + .83, z + .32), (.42, .02, .15), FRAME, .006); rbox(k, (a - .5, y + .87, z + .05), (.16, .12, .2), CLEAN, .02); k.box((a - .5, y + .94, z - .02), (.1, .1, .004), "#f7f7f2")
+        # Bag scale beside the desk and the short belt that carries cases through.
+        b = cx + .68; rbox(k, (b, y + .14, z - .12), (.68, .26, 1.0), "#7d868a", .02); rbox(k, (b, y + .29, z - .12), (.58, .04, .94), "#1d2123", .01)
+        for j in range(9): k.box((b, y + .312, z - .54 + j * .105), (.56, .006, .02), "#343a3d", "soft")
+        for e in (-1, 1): rbox(k, (b + e * .33, y + .36, z - .12), (.03, .16, 1.0), "#c3cacc", .008, "gloss")
+        rbox(k, (b, y + .29, z + .75), (.58, .04, .8), "#1d2123", .01); rbox(k, (b, y + .14, z + .75), (.62, .26, .8), "#7d868a", .02); rbox(k, (b + .24, y + .75, z - .56), (.05, .8, .05), "#c3cacc", .01, "gloss"); rbox(k, (b + .18, y + 1.13, z - .57), (.22, .13, .05), FRAME, .01); lettering(Side(k, b + .18, z - .57, .22, .05, "F"), "%.1f" % (14.5 + (n * 3 + i) * 1.1 % 9), y + 1.13, .006, .085, "#9df0a8")
+    rbox(k, (x, y + .16, z + 1.35), (6.2, .3, .62), "#7d868a", .02); rbox(k, (x, y + .33, z + 1.35), (6.2, .04, .5), "#1d2123", .01); [rbox(k, (x, y + .42, z + 1.35 + e * .29), (6.2, .14, .04), "#c3cacc", .01, "gloss") for e in (-1, 1)]
+    for u, c in ((-1.9, "#a3482f"), (.6, "#2f5f8a"), (2.3, "#4f6b4a")): put(k, prop("Suitcase", c), x + u, y + .35, z + 1.35, .1)
+    # The sign stands on two posts and says where each desk flies to.
+    for e in (-1, 1): k.tube((x + e * 3.12, y, z + .5), .055, 3.3, "#b9c1c4", 10, mat="gloss"); k.tube((x + e * 3.12, y, z + .5), .14, .03, "#b9c1c4", 12, mat="gloss")
+    rbox(k, (x, y + 2.95, z + .5), (6.4, .62, .16), "#1b2a3a", .03, "gloss")
+    for i in range(3):
+        t, city, code, _ = FLIGHTS[(n * 3 + i) % 7]; cx = x + (i - 1) * 2.05
+        for q in "FB":
+            s = Side(k, x, z + .5, 6.4, .16, q); u = (cx - x); s.box(u, y + 2.95, .006, 1.9, .5, .012, SCREEN, "gloss"); d = -1 if q == "B" else 1
+            s.box(u - d * .72, y + 2.95, .016, .36, .4, .008, "#f2c14b", "soft"); lettering(s, str(n * 3 + i + 1), y + 2.95, .024, .3, "#1b1f22", u=u - d * .72); lettering(s, city, y + 3.05, .018, .2, "#ffffff", u=u + d * .2); lettering(s, code + "  " + t, y + 2.82, .018, .13, "#ffd27a", u=u + d * .2)
+    # Belts between posts lead the queue to the middle desk.
+    posts = [(-2.7, -2.0), (-2.7, -3.6), (-.9, -3.6), (.9, -3.6), (2.7, -3.6), (2.7, -2.0), (-1.35, -2.7), (0, -2.7), (1.35, -2.7)]
+    for u, w in posts: k.tube((x + u, y, z + w), .15, .025, "#30363a", 12, .13, "gloss"); k.tube((x + u, y + .02, z + w), .026, .93, "#b9c1c4", 8, mat="gloss"); k.tube((x + u, y + .9, z + w), .036, .09, "#30363a", 8)
+    for a, b in ((0, 1), (1, 2), (3, 4), (4, 5), (6, 7), (7, 8)):
+        (u0, w0_), (u1, w1_) = posts[a], posts[b]; rbox(k, (x + (u0 + u1) / 2, y + .9, z + (w0_ + w1_) / 2), (max(.008, abs(u1 - u0)), .05, max(.008, abs(w1_ - w0_))), "#2f6f8a", .002)
+def flight_board(k, x, z):
+    """The big departures board: a slim cabinet hung from the deck above, seven flights in columns."""
+    k.box((x, 4.5, z), (6.2, 2.7, .22), FRAME, "soft", bottom=True); [k.tube((x + e * 2.6, 5.85, z), .04, .5, "#b9c1c4", 8, mat="gloss") for e in (-1, 1)]
+    for q in "FB":
+        s = Side(k, x, z, 6.2, .22, q); d = -1 if q == "B" else 1; s.box(0, 4.5, .006, 6, 2.5, .01, SCREEN, "gloss"); s.box(0, 5.53, .014, 6, .36, .008, "#1f4e6b", "soft"); lettering(s, "DEPARTURES", 5.53, .022, .24, "#ffffff", u=-d * 1.9)
+        for i, (t, city, code, state) in enumerate(FLIGHTS):
+            y = 5.16 - i * .29
+            for text, u, c in ((t, -2.5, "#ffd27a"), (city, -1.25, "#ffffff"), (code, .35, "#cfe3ea"), (state, 2.0, "#ff8d6b" if state == "DELAYED" else "#9df0a8")): lettering(s, text, y, .014, .17, c, u=u * d)
+SHOPS = {"books": ("PAGE & PLANE", "#7a2f2a", "#cdb08a"), "cafe": ("RUNWAY CAFE", "#23493c", "#e8dcc4"), "gifts": ("EASTPORT GIFTS", "#3c2a55", "#ece6dd"), "duty": ("DUTY FREE", "#1c2024", "#f2efe8")}
+def bottle(k, x, y, z, c, h=.3): k.tube((x, y, z), .042, h * .62, c, 7, .04, "gloss"); k.tube((x, y + h * .62, z), .04, h * .16, c, 7, .015, "gloss"); k.tube((x, y + h * .78, z), .016, h * .22, "#d8b25a", 6, mat="gloss")
+def airside_shop(k, X, z, kind):
+    """An open shop: glazed front with a wide doorway, lit shelves full of goods, a till, and the name over the door."""
+    name, dark, wall_ = SHOPS[kind]; y = 6.475; b_, f_ = 467.35, 472.0; r = random.Random(kind); mid = (b_ + f_) / 2; deep = f_ - b_
+    k.box((X(mid), y + .012, z), (deep, .024, 9), {"books": "#8a6242", "cafe": "#6f7370", "gifts": "#cfc7ba", "duty": "#dedbd3"}[kind], "gloss" if kind == "duty" else "soft")
+    k.box((X(b_ - .06), y + 1.6, z), (.12, 3.2, 9), wall_, "soft"); [k.box((X(mid), y + 1.6, z + e * 4.44), (deep, 3.2, .12), wall_, "soft") for e in (-1, 1)]
+    k.box((X(mid + .05), y + 3.26, z), (deep + .3, .14, 9.2), "#e4e2dc", "soft", bottom=True); [k.box((X(b_ + .9 + i * 1.35), y + 3.15, z), (.12, .05, 8), "#fff1d4", "lit", bottom=True) for i in range(3)]
+    s = Side(k, X(mid), z, deep, 9, "L"); s.box(0, y + 2.86, 0, 9.1, .66, .16, dark, "gloss", bottom=True); lettering(s, name, y + 2.86, .09, .42, "#fff0cf"); s.box(0, y + 2.5, .02, 9.1, .04, .2, "#d8b25a", "gloss", bottom=True)
+    for e in (-1, 1):   # glazing each side of a three metre doorway
+        s.box(e * 3, y + .1, 0, 3, .2, .1, FRAME); s.pane(e * 3, y + 1.35, .01, 3, 2.3, "#a3c9d3", "clear"); [s.box(e * u, y + 1.3, .01, .06, 2.5, .1, FRAME) for u in (1.5, 3, 4.47)]
+    goods = lambda c, q=1: mul(rgb(c), r.uniform(.8, 1.1) * q); bright = ("#b8473a", "#2f6f8a", "#d9a441", "#4f8f6a", "#6a3550", "#e6e3da", "#24374a", "#c9703f")
+    def shelves(u0, u1, rows, fill, wood="#6d4f38"):   # along the back wall; o is measured from it into the room
+        w_, c_ = u1 - u0, (u0 + u1) / 2; B = lambda u, h, o, su, sh, so, col, mat="soft": k.box((X(b_ + o), y + h, z + u), (so, sh, su), col, mat, bottom=True)
+        for i in range(rows + 1): B(c_, .12 + i * 2.2 / rows, .2, w_, .035, .4, wood)
+        for i in range(int(w_ / 1.45) + 2): B(min(u1, u0 + i * w_ / (int(w_ / 1.45) + 1)), 1.22, .2, .04, 2.3, .4, wood)
+        for i in range(rows): B(c_, .10 + (i + 1) * 2.2 / rows, .37, w_, .015, .02, "#fff0cf", "lit"); fill(u0 + .06, u1 - .06, .14 + i * 2.2 / rows, B, i)
+    def till(wx, u):
+        k.box((X(wx), y + .5, z + u), (.62, 1, 1.7), dark, "soft"); rbox(k, (X(wx), y + 1.03, z + u), (.72, .06, 1.8), "#d9cfbf", .015, "gloss"); rbox(k, (X(wx - .05), y + 1.2, z + u + .35), (.06, .28, .36), FRAME, .012); rbox(k, (X(wx), y + 1.09, z + u + .35), (.2, .05, .2), FRAME, .01); rbox(k, (X(wx + .1), y + 1.1, z + u - .1), (.12, .06, .09), "#30363a", .01)
+    if kind == "books":
+        def fill(a, b, h, B, i):
+            u = a
+            while u < b - .05:
+                w_ = r.uniform(.035, .075); t = r.uniform(.24, .34)
+                if r.random() < .06: B(u + .12, h + .16, .28, .22, .32, .03, goods(r.choice(bright))); u += .27; continue
+                B(u + w_ / 2, h + t / 2, .23, w_ - .004, t, .24, goods(r.choice(bright), .85)); u += w_
+        shelves(-4.3, 4.3, 5, fill)
+        for u in (-1.2, 1.3):
+            rbox(k, (X(470), y + .38, z + u), (1.0, .76, 1.7), "#6d4f38", .03)
+            for a in range(3):
+                for b in range(5): n_ = r.randint(2, 6); [k.box((X(469.68 + a * .32), y + .775 + q * .032, z + u - .66 + b * .33), (.22, .028, .28), goods(r.choice(bright)), "soft") for q in range(n_)]
+        till(470.8, 3.5)
+    elif kind == "cafe":
+        k.box((X(468.95), y + .55, z), (.7, 1.1, 5.6), dark, "soft"); rbox(k, (X(468.95), y + 1.12, z), (.84, .06, 5.7), "#d9cfbf", .015, "gloss"); [rbox(k, (X(469.32), y + .56, z - 2.7 + j * .2), (.03, .98, .15), mul(rgb(OAK), r.uniform(.88, 1.1)), .006) for j in range(28)]
+        k.box((X(469.05), y + 1.5, z - 1.2), (.5, .02, 2.2), "#dfe6e6", "gloss"); k.poly([(X(469.32), y + 1.15, z - 2.3), (X(469.32), y + 1.15, z - .1), (X(469.3), y + 1.5, z - .1), (X(469.3), y + 1.5, z - 2.3)], "#a3c9d3", "clear", (X(468), y + 1.3, z - 1.2))
+        for a in range(2):
+            for b in range(11): c = ("#c98a4a", "#b5733a", "#e9d6b0", "#6b3d26", "#c0503f")[(a * 2 + b // 2) % 5]; lathe(k, (X(468.95 + a * .2), y + 1.16, z - 2.15 + b * .19), [(0, .05), (.03, .075), (.07, .05), (.085, 0)], goods(c), 8, "y")
+        rbox(k, (X(468.8), y + 1.42, z + 1.1), (.5, .5, .95), "#c9ced0", .05, "gloss"); rbox(k, (X(469.02), y + 1.33, z + 1.1), (.1, .06, .8), FRAME, .01); [k.tube((X(469.0), y + 1.15, z + .8 + j * .3), .035, .08, "#f7f4ec", 8, .045) for j in range(3)]; [k.tube((X(468.75), y + 1.67, z + .75 + j * .11), .035, .08, "#f7f4ec", 8, .045) for j in range(7)]
+        till(469.1, 2.4)
+        for j in range(3):
+            rbox(k, (X(467.42), y + 2.25, z - 2.6 + j * 2.6), (.04, .85, 2.3), "#20302a", .01); s2 = Side(k, X(467.42), z - 2.6 + j * 2.6, .04, 2.3, "L")
+            for i, t in enumerate((("COFFEE", "ESPRESSO  2.10", "LATTE  3.20", "MOCHA  3.60"), ("BAKERY", "CROISSANT  2.40", "MUFFIN  2.80", "BAGEL  3.50"), ("LUNCH", "SOUP  4.90", "WRAP  5.60", "SALAD  6.20"))[j]): lettering(s2, t, y + 2.53 - i * .2, .006, .15 if i else .18, "#f7f1df" if i else "#ffc96b")
+        shelves(-4.35, -3.1, 4, lambda a, b, h, B, i: [B(a + .1 + q * .16, h + .11, .2, .11, .22, .12, goods(r.choice(("#6b3d26", "#d9a441", "#23493c")))) for q in range(int((b - a) / .16))])
+        for u in (-3, -1.9, 3.1):
+            k.tube((X(471), y, z + u), .22, .03, FRAME, 14); k.tube((X(471), y, z + u), .035, .74, FRAME, 8); k.tube((X(471), y + .73, z + u), .36, .035, OAK, 18, mat="soft"); k.tube((X(471.1), y + .77, z + u), .035, .08, "#f7f4ec", 8, .045)
+            for e in (-1, 1): k.tube((X(471 + e * .62), y, z + u), .16, .02, FRAME, 10); k.tube((X(471 + e * .62), y, z + u), .025, .46, FRAME, 6); lathe(k, (X(471 + e * .62), y + .45, z + u), [(0, .15), (.03, .19), (.07, .17), (.08, 0)], "#8a4a34", 14, "y")
+    elif kind == "gifts":
+        def fill(a, b, h, B, i):
+            u = a + .08
+            while u < b - .1:
+                c = goods(r.choice(bright)); x_ = X(b_ + .22); q = (i + int(u * 3)) % 3
+                if q == 0: B(u, h + .1, .22, .16, .17, .16, c); B(u, h + .1, .22, .03, .175, .165, "#f3e3b8")
+                elif q == 1: k.tube((x_, y + h + .02, z + u), .05, .12, c, 9, mat="gloss"); B(u + .06, h + .08, .22, .02, .06, .02, c)
+                else: lathe(k, (x_, y + h + .02, z + u), [(0, .05), (.06, .085), (.13, .07), (.17, .075), (.24, .06), (.27, 0)], c, 9, "y")   # soft toys
+                u += .22
+        shelves(-4.3, 4.3, 5, fill, "#d9d3c7")
+        for u in (-1.6, 1.0): k.tube((X(470.1), y, z + u), .3, .04, FRAME, 14); k.tube((X(470.1), y, z + u), .04, 1.75, "#b9c1c4", 8, mat="gloss"); [k.box((X(470.1) + math.cos(a * .785 + t) * .2, y + .5 + t * .3, z + u + math.sin(a * .785 + t) * .2), (.015, .16, .11), goods(r.choice(bright)), "soft", turn=a * .785 + t) for a in range(8) for t in range(5)]
+        till(470.8, 3.5)
+    else:
+        tones = ("#7a4a1e", "#1f3b2c", "#b98232", "#2a1a14", "#c9d3cf", "#5b1f2a")
+        def fill(a, b, h, B, i):
+            n_ = int((b - a) / .125)
+            for q in range(n_):
+                u = a + .06 + q * .125; group = (q // 6 + i) % 6
+                if (q // 12) % 2: B(u, h + .09, .24, .085, .15 + .05 * (group % 3), .06, goods(("#d9b8c4", "#22262a", "#cdb06a", "#8fb1c0", "#efe9e0", "#5b4a78")[group]), "gloss")
+                else: bottle(k, X(b_ + .24), y + h + .02, z + u, goods(tones[group]))
+        shelves(-4.3, 4.3, 5, fill, "#cfcac0")
+        for u in (-1.7, 1.2):
+            rbox(k, (X(470), y + .4, z + u), (.9, .8, 1.5), "#22262a", .02, "gloss"); rbox(k, (X(470), y + .83, z + u), (.94, .05, 1.54), "#d8b25a", .01, "gloss")
+            [bottle(k, X(469.72 + a * .28), y + .855, z + u - .6 + b * .2, goods(tones[(a + u > 0) * 2 + b // 3]), .32) for a in range(3) for b in range(7)]
+        till(470.8, 3.5)
+
 def airport():
     k = Kit("Airport", 9); X = lambda wx: AX - wx; tar, pale, white, gold = "#50585c", "#a9aca6", "#f1f0e6", "#e3bd4a"
     F = lambda x0, z0, x1, z1, y, c, mat="marks", thick=0: flat(k, X(x0), z0, X(x1), z1, y, c, mat, thick)
@@ -128,11 +247,11 @@ def airport():
         for y in (3.7, 6.4, 9.2): k.box((X(481.5), y, z), (33, .1, .14), "#c3cccf", bottom=True)
     # Inside: check-in islands, security, shops, seats, baggage belts and departure boards.
     for n in range(6):
-        z = -82 + n * 8; rbox(k, (X(489.5), 1.5, z), (5.4, 1.1, .9), "#e6e3da", .1, "gloss"); rbox(k, (X(489.5), 2.1, z), (5.6, .1, 1.1), NAVY, .04, "gloss"); [rbox(k, (X(487.6 + i * 1.9), 1.55, z - .47), (1.4, .7, .05), "#2f6f8a", .02, "gloss") for i in range(3)]; k.box((X(489.5), 3.6, z), (6, .8, .16), NAVY, bottom=True); [k.box((X(487.6 + i * 1.9), 3.6, z - .1), (1.5, .5, .04), "#ffd98a", "lit", bottom=True) for i in range(3)]; [k.box((X(487.6 + i * 1.9), 2.4, z), (.6, .45, .08), "#8bd0dc", "lit") for i in range(3)]
+        z = -82 + n * 8; check_in(k, X(489.5), .95, z, n)
         for r in range(2): [put(k, prop("SeatRow", "#2f6f8a"), X(471.5 + r * 2.2), .95, z + e * 1.3) for e in (-1, 1)]
     for z in (-30, -18): k.tube((X(474), .95, z), 3, .55, "#8a9497", 20); k.tube((X(474), 1.5, z), 2.4, .1, "#33393c", 20); k.tube((X(474), 1.5, z), 1.3, .9, "#d9d6c9", 16); [put(k, prop("Suitcase", c), X(474) + math.cos(a) * 1.85, 1.6, z + math.sin(a) * 1.85, a + 1.57) for a, c in zip((0, 1.1, 2.3, 3.4, 4.6, 5.5), ("#a3482f", "#2f5f8a", "#4f6b4a", "#33393c", "#d9a441", "#6a3550"))]
-    k.box((X(480), 5, -8), (6, 3.4, .3), "#26292b", bottom=True); [k.box((X(480), 6 - i * .5, -8.17), (5.4, .28, .03), "#ffd98a" if i % 3 else "#9fe4a8", "lit", bottom=True) for i in range(5)]
-    for i, (c, t) in enumerate((("#c0503f", "BOOKS"), ("#2f7a5a", "CAFE"), ("#5b3a78", "GIFTS"), ("#d9a441", "DUTY FREE"))): z = -84 + i * 12; k.box((X(469), 8.1, z), (6, 3.2, 9), "#efe9dc"); s = Side(k, X(469), z, 6, 9, "L"); s.box(0, 9.3, .1, 8.6, .8, .2, c, bottom=True); lettering(s, t, 9.3, .22, .7, "#fff3d6"); s.pane(0, 7.8, .06, 8, 2, WARM, "lit")
+    flight_board(k, X(480), -8)
+    for i, kind in enumerate(("books", "cafe", "gifts", "duty")): airside_shop(k, X, -84 + i * 12, kind)
     for j in range(8): k.box((X(490), 9.8, z0 + 8 + j * 12), (.3, .1, 6), WARM, "lit", bottom=True)
     # Name over the forecourt, on both long sides, and a control-room style lift core.
     k.box((X(507.4), 14.2, cz), (.5, 3, 50), NAVY, bottom=True); k.box((X(507.4), 12.6, cz), (.6, .14, 50.2), "#f0d9a2", bottom=True); [k.box((X(506.6), 13, cz + i * 8), (1.6, .2, .2), WHITE) for i in range(-3, 4)]
@@ -160,8 +279,15 @@ def airport():
     # Public side: forecourt, lawns, taxi rank, bus stop and drop-off canopy.
     F(498.5, -103, 518, 7, .57, "#cdc7b8", "paving", .5); F(509, 6, 514, 46, .57, "#cdc7b8", "paving", .5); F(503, 41, 514, 45, .57, "#cdc7b8", "paving", .5)
     for z in (-73, -23):
-        k.tube((X(515), .57, z), 2.1, .6, "#a9a294", 24); k.tube((X(515), 1.15, z), 1.85, .06, "#5b7a45", 24)
-        for i in range(24): a = i * 2.4; q = .3 + (i % 6) * .27; shrub(k, (X(515) + math.cos(a) * q, 1.2, z + math.sin(a) * q), .42, None, 1, ("red", "white", "yellow", "violet", "pink", None)[i % 6])
+        cx = X(515); lathe(k, (cx, .57, z), [(0, 2.06), (.05, 2.1), (.46, 2.1), (.5, 2.17), (.58, 2.18), (.62, 2.13), (.62, 1.86), (.58, 1.82), (.48, 1.82)], "#b9b2a4", 56, "y", "masonry")
+        lathe(k, (cx, .57, z), [(.48, 1.83), (.54, 1.5), (.62, .8), (.66, .3), (.66, 0)], "#4a382a", 30, "y")   # bare earth, a little higher in the middle
+        height = lambda q: .57 + .66 - .1 * (q / 1.8) ** 2 - .06 * max(0, q - 1.4)
+        for i in range(260): a, q = i * 2.39996, 1.76 * math.sqrt((i + .5) / 260); k.box((cx + math.cos(a) * q, height(q) + .008, z + math.sin(a) * q), (.05, .03, .04), ("#5d4736", "#3f2f23", "#6d5340")[i % 3], turn=a * 3)
+        spots = []
+        for i in range(46):   # rings of one colour each, packed so the earth only shows between the stems
+            ring, n, q = (0, 1, 0) if i < 1 else (1, 6, .44) if i < 7 else (2, 12, .92) if i < 19 else (3, 27, 1.42)
+            a = math.tau * (i - (0, 1, 7, 19)[ring]) / n + ring * .3; q += k.rnd.uniform(-.05, .05); shrub(k, (cx + math.cos(a) * q, height(q) - .03, z + math.sin(a) * q), (.36, .34, .32, .25)[ring] * k.rnd.uniform(.9, 1.12), None, 2 if ring < 3 else 1, ("red", "red", "yellow" if i % 2 else "white", ("violet", "pink", "violet", "white")[i % 4])[ring])
+        groundcover(k, [(cx + math.cos(i * 2.4) * k.rnd.uniform(1.55, 1.78), height(1.66) - .02, z + math.sin(i * 2.4) * k.rnd.uniform(1.55, 1.78)) for i in range(90)], .1)
     for z in (-60, -36):   # canopies over the doors
         for wx in (501, 508.6): [k.box((X(wx), 2.6, z + e * 8), (.26, 4.2, .26), WHITE) for e in (-1, 1)]
         k.box((X(505), 4.9, z), (12, .3, 20), "#eef0ec", bottom=True); k.box((X(505), 5.08, z), (11, .06, 19), "#a9cdd6", "glass"); k.box((X(505), 4.7, z), (.3, .08, 17), WARM, "lit", bottom=True); k.box((X(511.1), 4.9, z), (.2, .9, 20), NAVY, bottom=True); lettering(Side(k, X(511.1), z, .2, 20, "L"), "DEPARTURES" if z < -50 else "ARRIVALS", 4.9, .02, .78, "#fff3d6")
@@ -284,7 +410,7 @@ def rails():
         n = int((z1 - z0) / 20)
         for i in range(n):   # ballast shoulders in short lengths so the shade varies
             a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n; c = mul(rgb(bed), k.rnd.uniform(.94, 1.06)); x = X(wx); k.poly([(x - 1.75, .2, a), (x + 1.75, .2, a), (x + 1.75, .2, b), (x - 1.75, .2, b)], c, center=(x, -9, a)); [k.poly([(x + e * 1.75, .2, a), (x + e * 1.75, .2, b), (x + e * 2.5, .02, b), (x + e * 2.5, .02, a)], mul(c, .85), center=(x, -9, a)) for e in (-1, 1)]
-        for i in range(int((z1 - z0) / 1.3)): z = z0 + .6 + i * 1.3; k.box((X(wx), .23, z), (2.4, .1, .3), "#a9a59b" if i % 3 else "#9c988d")
+        for i in range(int((z1 - z0) / .9)): z = z0 + .5 + i * .9; k.box((X(wx), .2, z), (2.5, .14, .26), ("#8f8a80", "#99948a", "#878278")[i * 7 % 3])
         for e in (-1, 1): k.box((X(wx) + e * .72, .31, (z0 + z1) / 2), (.07, .1, z1 - z0), "#8a5f48"); k.box((X(wx) + e * .72, .375, (z0 + z1) / 2), (.075, .03, z1 - z0), "#cfd6d8")
     F(268.6, -800, 287.4, 962, .035, "#8d8a7b", "solid"); track(274.5, -800, 962); track(281.5, -800, 962); track(288.5, -212, -127)
     for e in (-1, 1): branch(k, (X(281.5 + e * .72), .37, -226), (X(288.5 + e * .72), .37, -212), .045, "#cfd6d8", 6)
@@ -372,11 +498,8 @@ def rails():
     def container(x, y, z, c, turn=0): put(k, prop("Container", c), x, y, z)
     for r in range(3):
         for i in range(8):
-            for j in range(1 + (i * 5 + r * 3) % 3): container(X(299.6 + r * 4.2), .13 + j * 2.52, -206 + i * 10, cs[(i + r * 2 + j) % 6])
-    for z in (-172, -158):
-        for wx in (285.9, 296.6): [branch(k, (X(wx), .15, z + 0), (X(wx), 10, z), .24, "#e3bd4a", 6)]
-        k.box((X(291.2), 10, z), (13, .9, .8), "#e3bd4a", bottom=True)
-    [k.box((X(wx), 10, -165), (.6, .6, 14), "#e3bd4a", bottom=True) for wx in (285.9, 296.6)]; k.box((X(290), 10.7, -165), (2.6, .8, 14), "#c9962f", bottom=True); [k.box((X(290) + a, 7.4, -165 + b * 2), (.05, 5.2, .05), INK) for a in (-.8, .8) for b in (-1, 1)]; container(X(290), 3, -165, "#c0503f")
+            for j in range(1 if r == 0 and i == 4 else 1 + (i * 5 + r * 3) % 3): container(X(299.6 + r * 4.2), .13 + j * 2.52, -206 + i * 10, cs[(i + r * 2 + j) % 6])
+    # The travelling crane is its own model with moving parts (GantryCrane in street_kit.py).
     lift(k); bridge(k); return k
 def _planter(): p = Kit("p", 3); planter(p, 0, 0, .9, 1.6, .5, "#2f5f50", 0, ("red", "white", "pink", "yellow")); return p
 
@@ -392,14 +515,14 @@ def passenger():
             if not end: k.poly([(x, y, zz) for x, y in sec], "#8a9497", center=(0, 2, (a + b) / 2)); continue
             d = -1 if zz == a else 1; rows = [(0, sec)] + [(t, [(x * (1 - .34 * t * t), .75 + (y - .75) * (1 - .52 * t ** 1.6), 0)[:2] for x, y in sec]) for t in (.35, .7, 1)]
             for (t0, s0), (t1, s1) in zip(rows, rows[1:]):
-                for i in range(10): j = (i + 1) % 10; glassy = i in (3, 4, 5) and t0 > .01 or i in (2, 6) and .3 < t0 < .6; k.poly([(*s0[i], zz + d * t0 * 3), (*s0[j], zz + d * t0 * 3), (*s1[j], zz + d * t1 * 3), (*s1[i], zz + d * t1 * 3)], "#26343c" if glassy else line if i in (0, 8) else body_, "glass" if glassy else "solid", (0, 1.6, zz - d))
+                for i in range(10): j = (i + 1) % 10; glassy = i in (3, 4, 5) and t0 > .01; k.poly([(*s0[i], zz + d * t0 * 3), (*s0[j], zz + d * t0 * 3), (*s1[j], zz + d * t1 * 3), (*s1[i], zz + d * t1 * 3)], "#26343c" if glassy else line if i in (0, 8) else body_, "glass" if glassy else "solid", (0, 1.6, zz - d))
             k.poly([(x, y, zz + d * 3) for x, y in rows[-1][1]], line, center=(0, 1.5, zz)); [k.box((e * .55, 1.15, zz + d * 3.02), (.34, .2, .06), WARM if nose else RED, "lit") for e in (-1, 1)]; k.box((0, .75, zz + d * 2.9), (.5, .3, .7), "#33393c")
         for e in (-1, 1):
             m = int((b - a - 1.2) / 1.45)
             for i in range(m):
                 z = a + .6 + (i + .5) * (b - a - 1.2) / m; dr = i in (1, m - 2); w_ = (b - a - 1.2) / m
                 if dr: k.box((e * 1.375, 2, z), (.05, 2.3, w_ - .16), "#d9a441"); [k.box((e * 1.405, 2.35, z + q * w_ / 4.6), (.03, 1, .42), "#33454f", "glass") for q in (-1, 1)]; k.box((e * 1.41, 2, z), (.03, 2.3, .04), INK)
-                else: k.box((e * 1.375, 2.2, z), (.05, .95, w_ - .14), WARM if (i + c) % 3 == 0 else "#33454f", "lit" if (i + c) % 3 == 0 else "glass")
+                else: k.box((e * 1.375, 2.2, z), (.05, .95, w_ - .14), "#33454f", "glass")
             k.box((e * 1.38, 1.55, (a + b) / 2), (.04, .1, b - a), "#d9a441")
         k.box((0, .72, (z0 + z1) / 2), (2.2, .34, L - 1.4), "#33393c", bottom=True)
         for z in (z0 + 2.4, z1 - 2.4): k.box((0, .55, z), (2, .3, 2.6), "#474f52"); [branch(k, (e * .72 - .07, .78 - .0, z + q * .9), (e * .72 + .07, .78, z + q * .9), .4, "#26292b", 10) for e in (-1, 1) for q in (-1, 1)]
@@ -460,6 +583,7 @@ def train_objects(cars):
     """One object per vehicle and surface, named car<number>@<centre>, each turning about its own middle."""
     made = []
     for n, k in enumerate(cars):
+        k.shaded = True
         for o in k.objects(): o.name = o.data.name = f"car{n}@{k.at:.2f}@{o.data.materials[0].name.split('.')[0]}"; made.append(o)
     return made
 def split_cars(k, n, pitch):
@@ -473,6 +597,12 @@ def split_cars(k, n, pitch):
 
 if __name__ == "__main__":
     planes = [airliner("AirlinerTeal", TEAL, "#c3ccce"), airliner("AirlinerCoral", "#c8553d", "#c9ced0")]
+    if "railway" in sys.argv:   # "-- railway" builds only the line, station and yard
+        rl = rails(); clear(); export(rl.name, rl.objects("-base")); save_props(rl); print("RAILWAY_READY"); sys.exit(0)
+    if "airport" in sys.argv: ap = airport(); clear(); export(ap.name, ap.objects("-base")); save_props(ap); print("AIRPORT_READY"); sys.exit(0)
+    if "--" in sys.argv:   # "-- vehicles" builds only the planes and trains
+        for k in planes: clear(); export(k.name, k.objects("-base")); save_props(k)
+        clear(); export("PassengerTrain", train_objects(split_cars(passenger(), 5, 13.1))); clear(); export("FreightTrain", train_objects(freight())); print("VEHICLES_READY"); sys.exit(0)
     ap, rl, pt, ft = airport(), rails(), passenger(), freight(); built = planes + [ap, rl]
     for k in built: clear(); export(k.name, k.objects("-base")); save_props(k)
     clear(); export("PassengerTrain", train_objects(split_cars(pt, 5, 13.1))); clear(); export("FreightTrain", train_objects(ft))

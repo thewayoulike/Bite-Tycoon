@@ -3,6 +3,7 @@ import type {GameState,Customer,Order} from './hooks/useGameLoop';
 import type {Recipe} from './data/recipes';
 import {restaurantLevel} from './restaurantProgression';
 import {customerTravelTime} from './restaurantLayout';
+import {openTables} from './restaurantRooftop';
 
 export interface RestaurantServicePlan {
   pickup: boolean;
@@ -59,7 +60,7 @@ export function bookBistroTable(state:GameState,id:string):GameState {
   const offer=bistroOffers(state).find(o=>o.id===id);
   if(!offer||offer.time<=state.time||state.phase==='closing'||state.bookings?.some(b=>b.id===id))return state;
   // One table per evening sitting. Bookings do not charge money before service.
-  const table=state.tables.find(t=>!state.bookings?.some(b=>b.status==='accepted'&&b.tableId===t.id&&Math.abs(b.time-offer.time)<5));
+  const table=openTables(state).find(t=>!state.bookings?.some(b=>b.status==='accepted'&&b.tableId===t.id&&Math.abs(b.time-offer.time)<5));
   if(!table)return state;
   return {...state,bookings:[...(state.bookings??[]).filter(b=>b.week===state.week),{...offer,tableId:table.id,status:'accepted'}]};
 }
@@ -71,7 +72,7 @@ export function reservedTableIds(state:GameState){
 }
 export function walkInCapacity(state:GameState){
   const pace=state.restaurantType==='bistro'?servicePlan(state).pace:'busy';
-  return Math.max(1,Math.ceil(state.tables.length*(pace==='relaxed'?.5:pace==='balanced'?.75:1)));
+  return Math.max(1,Math.ceil(openTables(state).length*(pace==='relaxed'?.5:pace==='balanced'?.75:1)));
 }
 export function advanceBistroBookings(state:GameState):GameState {
   if(state.restaurantType!=='bistro'||!state.bookings?.some(b=>b.week===state.week&&b.status==='accepted'&&state.time>=b.time))return state;

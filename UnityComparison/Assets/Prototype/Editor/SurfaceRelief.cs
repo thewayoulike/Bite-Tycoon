@@ -2,6 +2,15 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
+// The height picture is data for the shader: no colour conversion, and full quality so depth has no steps.
+public sealed class SurfaceHeightsImport : AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.EndsWith("/SurfaceHeights.png")) return; var import = (TextureImporter)assetImporter;
+        import.sRGBTexture = false; import.alphaIsTransparency = false; import.mipmapEnabled = true; import.wrapMode = TextureWrapMode.Repeat; import.filterMode = FilterMode.Trilinear; import.maxTextureSize = 1024; import.textureCompression = TextureImporterCompression.CompressedHQ;
+    }
+}
 // Gives the city's walls and rocks their crack and chip maps. Safe to run again at any time.
 public static class SurfaceRelief
 {

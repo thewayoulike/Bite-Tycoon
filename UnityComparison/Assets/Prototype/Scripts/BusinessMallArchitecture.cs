@@ -108,7 +108,7 @@ public sealed partial class BusinessGameBridge
         // These two stand clear of the hall, so they stay when the player goes inside.
         if(mallSigns)Destroy(mallSigns.gameObject);
         mallSigns=new GameObject("Willow Galleria street signs").transform;
-        var link=Group(mallSigns,"Willow Galleria link sign");link.localPosition=new(12.2f,5,-57.62f);link.localRotation=Quaternion.Euler(0,180,0);
+        var link=Group(mallSigns,"Willow Galleria link sign");link.localPosition=new(12.6f,5.14f,-58.7f);link.localRotation=Quaternion.Euler(0,180,0);
         MallNameBoard(link,p.name.ToUpperInvariant(),Vector3.zero,5.6f,.7f);
         var east=Group(mallSigns,"Willow Galleria avenue sign");east.localPosition=new(33.05f,18.9f,-75.5f);east.localRotation=Quaternion.Euler(0,-90,0);
         MallNameBoard(east,p.name.ToUpperInvariant(),Vector3.zero,14,1.9f);

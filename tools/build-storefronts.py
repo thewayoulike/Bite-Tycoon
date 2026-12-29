@@ -89,9 +89,24 @@ def planter(k, x, z, w=1.6, d=.6, h=.55, colour="#7a5a40", y=.07, blooms=("pink"
     n = max(2, round(w / .5))
     for i in range(n): shrub(k, (x + ((i + .5) / n - .5) * w * .92, y + h, z), .3, None, 1, blooms[i % len(blooms)])
 
+def turned(k, x, y, z, rings, colour, n=20, mat="solid"):
+    """A smooth turned shape from (height, radius) pairs."""
+    for (h0, r0), (h1, r1) in zip(rings, rings[1:]):
+        for i in range(n):
+            a, b = math.tau * i / n, math.tau * (i + 1) / n; P = lambda t, h, r: (x + math.cos(t) * r, y + h, z + math.sin(t) * r); q = [P(a, h0, r0)] + ([P(b, h0, r0)] if r0 > .001 else []) + ([P(b, h1, r1)] if r1 > .001 else []) + [P(a, h1, r1)]
+            c = (x, y + (h0 + h1) / 2 - (r0 - r1 if abs(h1 - h0) < .02 else 0) * 0 - (9 if abs(h1 - h0) < .015 else 0), z); k.poly(q, colour, mat, c)
+
 def topiary(k, x, z, h=1.5, colour="#3f484c", y=.07):
-    k.tube((x, y, z), .26, .46, colour, 10, .34); k.tube((x, y + .4, z), .05, h - .7, "#6b5038", 6)
-    shrub(k, (x, y + h - .45, z), .42, None, 2)
+    """A clipped bay tree: glazed pot with a rolled rim on feet, soil, two twined stems and a dense round head of leaves."""
+    r = k.rnd; turned(k, x, y, z, [(0, .19), (.03, .21), (.30, .28), (.38, .29), (.385, .325), (.44, .335), (.455, .31), (.45, .285), (.40, .28)], colour); k.tube((x, y + .36, z), .275, .045, "#3d2c20", 14, .26)
+    for i in range(16): a = i * 2.4; q = .06 + (i % 5) * .045; k.box((x + math.cos(a) * q, y + .412, z + math.sin(a) * q), (.05, .02, .035), ("#6d5340", "#57422f", "#7d6049")[i % 3], turn=a)
+    stem = lambda t, s_: (x + math.sin(t * 5 + s_) * .032, y + .4 + t * (h - .72), z + math.cos(t * 5 + s_) * .032)
+    for s_ in (0, math.pi):
+        for i in range(7): p, q = Vector(stem(i / 7, s_)), Vector(stem((i + 1) / 7, s_)); ring = lambda c: [c + Vector((math.cos(v) * .019, 0, math.sin(v) * .019)) for v in (0, 1.257, 2.513, 3.77, 5.027)]; A, B = ring(p), ring(q); [k.poly([A[v], A[(v + 1) % 5], B[(v + 1) % 5], B[v]], "#5d4631", center=(p + q) / 2) for v in range(5)]
+    c, R_ = Vector((x, y + h - .12, z)), .33; turned(k, x, c.y, z, [(-.27, .02), (-.20, .19), (0, .27), (.20, .19), (.27, .02)], "#24391d", 12, "leaf")
+    for i in range(420):
+        v = 1 - 2 * (i + .5) / 420; a = i * 2.39996; o = Vector((math.cos(a) * math.sqrt(1 - v * v), v, math.sin(a) * math.sqrt(1 - v * v))); p = c + o * R_ * r.uniform(.8, .97); d = (o + Vector((r.uniform(-1, 1), r.uniform(-.5, .9), r.uniform(-1, 1))) * .8).normalized(); e = d.cross(o).normalized() * .017; L = r.uniform(.05, .085)
+        k.poly([p, p + d * L * .5 + e, p + d * L, p + d * L * .5 - e], mul(rgb(("#3c5e2b", "#4d7436", "#5f8842", "#456a31")[i % 4]), r.uniform(.8, 1.2) * (.82 + .25 * max(0, o.y))), "leaf", c)
 
 def ac(k, x, y, z, w=1.7, d=1.2, h=1.05, fans=2):
     """Rooftop unit: louvred casing, fans in rings, feet."""
@@ -182,13 +197,23 @@ def parasol(k, x, y, z, r=1.05):
         k.poly([P(a, y + 1.95), P(b, y + 1.95), (x, y + 2.45, z)], c, m, (x, y, z)); k.poly([P(a, y + 1.95), P(b, y + 1.95), P(b, y + 1.8), P(a, y + 1.8)], mul(rgb(c), .88), m, (x, y + 1.85, z))
         k.poly([P(a, y + 1.93), P(b, y + 1.93), (x, y + 2.4, z)], mul(rgb(c), .6), m, (x, y + 9, z))
 
+def rod(k, a, b, r, colour, n=6):
+    a, b = Vector(a), Vector(b); d = (b - a).normalized(); u = d.cross(Vector((0, 1, 0)) if abs(d.y) < .9 else Vector((1, 0, 0))).normalized(); v = d.cross(u); R_ = lambda c: [c + (u * math.cos(i * math.tau / n) + v * math.sin(i * math.tau / n)) * r for i in range(n)]; p, q = R_(a), R_(b)
+    for i in range(n): k.poly([p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]], colour, center=(a + b) / 2)
+
+def cafe_chair(k, x, y, z, a, wood="#a8784a"):
+    """A bentwood cafe chair: turned seat, splayed legs with a ring, and a curved back. a = the way the back stands."""
+    out, side = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a))); at = Vector((x, y, z)); P = lambda o, s_, h: at + out * o + side * s_ + Vector((0, h, 0)); dark = mul(rgb(wood), .8)
+    turned(k, x, y + .44, z, [(0, .17), (.012, .195), (.03, .2), (.042, .185), (.036, 0)], wood, 18)
+    for s_ in (-1, 1): rod(k, P(-.13, s_ * .13, .45), P(-.18, s_ * .18, 0), .014, dark); rod(k, P(.13, s_ * .13, .45), P(.21, s_ * .17, 0), .014, dark)
+    ring = [P(math.cos(t * math.tau / 12) * .155, math.sin(t * math.tau / 12) * .155, .2) for t in range(13)]; [rod(k, p, q, .008, dark, 4) for p, q in zip(ring, ring[1:])]
+    for w_, top, c in ((.17, .90, wood), (.095, .80, dark)):   # outer hoop and the smaller one inside it
+        bow = [P(.15 + .07 * min(1, math.sin(t * math.pi / 10) * 1.3), -math.cos(t * math.pi / 10) * w_, .46 + (top - .46) * min(1, math.sin(t * math.pi / 10) * 1.18) ** .8) for t in range(11)]; [rod(k, p, q, .013, c, 5) for p, q in zip(bow, bow[1:])]
+
 def table(k, x, y, z, top="#d8c3a0", seats=2):
-    k.tube((x, y, z), .24, .04, DARK, 10); k.tube((x, y, z), .035, .72, DARK, 6); k.tube((x, y + .72, z), .42, .045, top, 14); k.tube((x, y + .765, z), .05, .12, "#f5f0e4", 6)
-    for i in range(seats):
-        a = math.tau * i / seats; cx, cz = x + math.cos(a) * .72, z + math.sin(a) * .5
-        k.box((cx, y + .45, cz), (.38, .05, .38), "#b98a55"); k.box((cx + math.cos(a) * .18, y + .72, cz), (.05, .42, .36), "#b98a55")
-        for e in (-1, 1):
-            for f in (-1, 1): k.box((cx + e * .15, y + .22, cz + f * .15), (.035, .45, .035), DARK)
+    turned(k, x, y, z, [(0, .24), (.015, .24), (.03, .1), (.06, .034), (.66, .028), (.70, .09), (.71, .1)], DARK, 16); turned(k, x, y + .71, z, [(0, .39), (.012, .42), (.032, .42), (.04, .41), (.041, 0)], top, 26)
+    turned(k, x, y + .751, z, [(0, .065), (.008, .07), (.01, .03), (.012, .03), (.06, .042), (.062, .036), (.045, .03), (.045, 0)], "#f5f0e4", 14)
+    for i in range(seats): a = math.tau * i / seats; cafe_chair(k, x + math.cos(a) * .72, y, z + math.sin(a) * .5, a)
 
 def bay(s, u, y, w, h, frame, lit): pane(s, u, y, w, h, frame, lit, 2, 2, STONE)
 
@@ -214,15 +239,11 @@ def rooftop(wall, mat, frame, wood="#b08a5e", pergola=False, pot="#5a4636"):
     f = st["F"]; pane(f, -.2, y + 1.22, 3.2, 2.1, frame, True, 4, curtain=False)
     for e in (-1, 1): f.box(e * .2 - .2, y + 1.15, .17, .05, .6, .05, BRASS)
     f.box(-.2, y + 2.5, .6, 3.8, .12, 1.2, PAINT, "paint", bottom=True); lamp(f, 2.1, y + 1.7); pane(st["L"], 0, y + 1.5, 2, 1.1, frame, False, 2); pane(st["B"], 0, y + 1.6, 2.4, 1, frame, True, 2)
-    # A small bar beside the stairs, then dining tables.
+    # A small bar beside the stairs. The game places the tables the owner has bought (BusinessRooftops.cs).
     t.box((1.5, y + .65, 2.5), (4.4, 1.1, .7), wood); t.box((1.5, y + 1.23, 2.45), (4.7, .08, .95), STONE, bottom=True)
     for i in range(4): t.tube((-.1 + i * 1.05, y + .1, 1.75), .16, .62, frame, 8, .04); t.tube((-.1 + i * 1.05, y + .72, 1.75), .2, .07, "#b98a55", 10)
-    spots = [(a, b) for b in (-5.6, -2.6) for a in (-5.8, -2, 2, 5.8)] + [(-5.8, .4), (6.4, .3)]
-    for i, (a, b) in enumerate(spots):
-        table(t, a, y + .1, b, seats=4 if i % 3 else 3)
-        if not (pergola and abs(b + 2.6) < .1): parasol(t, a, y + .1, b, 1.3)
     if pergola:
-        for a in (-7.4, -2.5, 2.5, 7.4):
+        for a in (-7.9, 0, 7.9):
             for b in (-4.1, -.9): t.box((a, y + 1.4, b), (.15, 2.7, .15), "#8a6646")
         for b in (-4.1, -.9): t.box((0, y + 2.8, b), (15.6, .18, .15), "#8a6646", bottom=True)
         for i in range(22): t.box(((i - 10.5) * .72, y + 2.95, -2.5), (.08, .13, 4.1), "#9a7552", bottom=True)
@@ -394,7 +415,7 @@ def modern():
     f.box(0, 3.6, .7, 3.6, .16, 1.4, PAINT, "paint", bottom=True)
     for e in (-1, 1): f.box(e * 1.72, 1.8, .7, .12, 3.5, 1.4, PAINT, "paint")
     deck(k, 0, CZ, W + .1, D + .1, 5.28, "#f3f0e8", "#23292b", .5, "#a9aaa4")
-    plant(k); c = Kit("closed", 18); c.box((0, TOP + .08, -2.2), (W - 1, .16, 10.4), "#6f9150")
+    plant(k); c = Kit("closed", 18); c.box((0, TOP + .08, -2.2), (W - 1, .16, 10.4), "#5f8246", "leaf")
     for i in range(48): shrub(c, (c.rnd.uniform(-7.6, 7.6), TOP + .14, c.rnd.uniform(-6.8, 2.6)), c.rnd.uniform(.26, .5), None, 1, (None, None, "yellow", None, "violet", "white")[i % 6])
     for x in (-3.4, 3.4): skylight(c, x, TOP + .1, -2.2, 2.2, 3, x < 0)
     solar(c, -4, 6.4, TOP, 3, 2)

@@ -122,14 +122,21 @@ export function autoRetailStock(state:ExpansionState,id:string):ExpansionState {
 export function retailDailyDemand(b:Business,id:string,weather=1){
  const electronic=!!retailProductFloor(id),range=Math.max(1,b.retail?.shelves.filter(id=>!retailProductFloor(id)).length??1);
  // Expected store-wide basket demand is shared across the selected range.
- const baseline=electronic?1:60*6/7/range;
- return Math.max(electronic?.1:.5,(b.stockroom?.usage?.[id]?.rate??baseline)*Math.min(1.2,Math.max(.8,weather)));
+ const baseline=electronic?1:75*6/7/range,seen=b.stockroom?.usage?.[id]?.rate;
+ // An empty shelf sells nothing, which is no proof that nobody wants the product: never plan far below the usual share.
+ return Math.max(electronic?.1:.5,Math.max(seen??baseline,electronic?0:baseline*.6)*Math.min(1.2,Math.max(.8,weather)));
 }
-export const retailStockTarget=(id:string,dailyUse:number)=>retailProductFloor(id)?Math.min(3,Math.max(1,Math.ceil(dailyUse))):Math.max(3,Math.ceil(dailyUse*3));
+/** Food that spoils is kept to three days; everything else gets four and never fewer than six on hand. */
+export const retailStockTarget=(id:string,dailyUse:number)=>{
+ if(retailProductFloor(id))return Math.min(3,Math.max(1,Math.ceil(dailyUse)));
+ const p=retailProduct(id);return p&&retailStorage(p).shelfLife?Math.max(3,Math.ceil(dailyUse*3)):Math.max(6,Math.ceil(dailyUse*4));
+};
+/** Orders arrive the next morning, so a product is reordered long before its shelf is bare. */
+export const retailReorderPoint=(id:string,target:number)=>retailProductFloor(id)?Math.ceil(target/2):Math.ceil(target*.75);
 export function retailRestockNeeds(b:Business){
  return availableRetailProducts(b).filter(p=>b.retail?.shelves.includes(p.id)).flatMap(p=>{
   if(!b.stockroom){const count=b.retail!.stock[p.id]??0;return count<(retailProductFloor(p.id)?1:15)?[{id:p.id,name:p.name,quantity:(retailProductFloor(p.id)?3:30)-count}]:[];}
-  const demand=retailDailyDemand(b,p.id),target=retailStockTarget(p.id,demand),rule=b.stockroom.rules[p.id]??{minimum:Math.ceil(target/2),target,maximum:retailProductFloor(p.id)?10:100};
+  const demand=retailDailyDemand(b,p.id),target=retailStockTarget(p.id,demand),rule=b.stockroom.rules[p.id]??{minimum:retailReorderPoint(p.id,target),target,maximum:retailProductFloor(p.id)?10:100};
   const stock=b.retail!.stock[p.id]??0,ordered=incoming(b.stockroom,p.id),available=Math.max(0,stock-basketQuantity(b,p.id)),life=retailStorage(p).shelfLife;
   const limit=life?Math.max(1,Math.ceil(demand*Math.max(1,life-1))):rule.target;
   const quantity=Math.max(0,Math.floor(Math.min(Math.min(rule.target,limit)-available-ordered,rule.maximum-stock-ordered)));
@@ -142,7 +149,7 @@ export function recommendedRetailBudget(b:Business){
  return Math.min(SUPERMARKET_MAX_BUDGET,Math.max(b.retail?.electronicsUnlocked?1000:300,Math.ceil(Math.max(rangeCost,(b.manager?.spent??0)+remainingCost)/500)*500));
 }
 export function retailManagerStatus(b:Business):string{
- const manager=b.manager;if(!manager)return 'Hire a purchasing manager to reorder displayed products.';
+ const manager=b.manager;if(!manager)return b.retail?.store&&b.retail.store.autoOrder!==false?'Automatic restock is on: products running low are ordered every day.':'Automatic restock is off. Switch it on in Inventory, or hire a purchasing manager.';
  if(!manager.enabled)return 'Automatic purchasing is paused. Enable Manager auto-restock to resume.';
  const needs=retailRestockNeeds(b);if(!needs.length)return 'No displayed products need reordering. Products must be placed on shelves to be bought automatically.';
  const remaining=Math.max(0,manager.budget-manager.spent),cash=Math.max(0,b.cash-manager.reserve),minimum=Math.min(...needs.map(p=>retailOrderCost(p.id,1))),quote=needs.reduce((sum,p)=>sum+retailOrderCost(p.id,p.quantity),0);

@@ -170,6 +170,8 @@ def product(kind):
     elif kind == "recycle":
         for i in range(3):
             a, b = math.pi / 2 + i * math.tau / 3, math.pi / 2 + (i + 1) * math.tau / 3; P = lambda t, r=2.6: Vector((math.cos(t) * r, 3 + math.sin(t) * r, 0)); p, q = P(a + .35), P(b - .55); branch(k, p, q, .45, "#3a9a5a", 8); branch(k, q, q + (q - p).normalized() * 1.5, 1, "#3a9a5a", 8, r2=.02)
+        ring = [(math.cos(j * math.tau / 30) * 2.5, 3 + math.sin(j * math.tau / 30) * 2.5, .0) for j in range(31)]; [branch(k, a, b, .12, "#5c676b", 6) for a, b in zip(ring, ring[1:])]   # the hoop and stand that carry the arrows
+        k.box((0, .1, 0), (3.2, .24, 1.6), "#5c676b"); [branch(k, (e * 1.2, .1, 0), (e * .9, .7, 0), .14, "#5c676b", 6) for e in (-1, 1)]
     elif kind == "parcel":
         k.box((0, 1.9, 0), (4.6, 3.8, 3.6), "#c89a5e", bottom=True); k.box((0, 1.9, 0), (.8, 3.86, 3.66), "#e9d3a0", bottom=True); k.box((0, 3.82, 0), (4.62, .06, .7), "#e9d3a0"); k.box((-1.4, 4.7, 0), (2.4, 1.8, 2.2), "#b98549"); [k.box((1.4, 1.1, e * 1.82), (1.2, .8, .04), WHITE, bottom=True) for e in (-1, 1)]
     elif kind == "bread":
@@ -183,7 +185,7 @@ def product(kind):
     elif kind == "soap":
         k.box((0, 1, 0), (4.4, 1.8, 2.8), "#7cc4cf", bottom=True); [lettering(Side(k, 0, 0, 4.4, 2.8, q), "SOAP", 1, .02, 1, WHITE) for q in "FB"]; [ball(k, (x, y, z), r, c, n=12) for x, y, z, r, c in ((-1.2, 3, 0, 1.1, "#d6f0f4"), (.7, 3.4, .3, 1.4, "#e9f7f8"), (1.9, 2.5, -.4, .7, "#c3e6ee"), (-.3, 4.9, 0, .8, "#d6f0f4"))]
     elif kind == "robot":
-        c = "#d9a441"; k.box((0, 2.6, 0), (2.6, 2.4, 1.8), c, bottom=True); k.box((0, 4.9, 0), (2, 1.6, 1.6), "#c0503f"); [k.box((a * .7, .7, 0), (.8, 1.5, 1), "#7d868a") for a in (-1, 1)]; [k.box((a * 1.8, 2.7, 0), (.6, 2, .7), "#7d868a", bottom=True) for a in (-1, 1)]; k.tube((0, 5.7, 0), .08, .8, STEEL, 6); ball(k, (0, 6.6, 0), .25, RED)
+        c = "#d9a441"; k.box((0, 2.6, 0), (2.6, 2.4, 1.8), c, bottom=True); k.box((0, 4.9, 0), (2, 1.6, 1.6), "#c0503f"); [k.box((a * .7, .7, 0), (.8, 1.5, 1), "#7d868a") for a in (-1, 1)]; [k.box((a * 1.8, 2.7, 0), (.6, 2, .7), "#7d868a", bottom=True) for a in (-1, 1)]; k.tube((0, 5.7, 0), .08, .8, STEEL, 6); ball(k, (0, 6.6, 0), .25, RED); k.tube((0, 3.75, 0), .42, .4, STEEL, 12); k.box((0, 3.3, 0), (3.3, .34, .4), STEEL)
         for z in (-1, 1): [k.box((a * .45, 5.1, z * .82), (.4, .4, .06), "#9fe4f0", "lit", bottom=True) for a in (-1, 1)]; k.box((0, 4.5, z * .82), (1, .18, .06), WHITE); k.box((0, 2.8, z * .92), (1.3, .9, .06), "#3fb39a", "lit", bottom=True)
     elif kind == "paint":
         for x, c in ((-2.2, "#2f7fc0"), (0, "#e0b03a"), (2.2, "#c0407a")): k.tube((x, 0, 0), 1, 2.4, STEEL, 16); k.tube((x, .7, 0), 1.03, 1.1, c, 16); k.tube((x, 2.35, 0), .9, .1, c, 16); k.box((x + .5, 1.9, -1.02), (.4, 1.1, .1), c)
@@ -217,7 +219,7 @@ def steel():
     k.box((x, 2, z - 3.35), (1.8, 2, .3), "#ffb34d", "lit"); [silo(k, 11 + i * 3.4, 15.5, 1.4, 9, "#9a9f9f", n=12) for i in range(3)]; branch(k, (x, 16, z), (11, 11.4, 15.5), .5, "#7a8488"); branch(k, (11, 11, 15.5), (17.8, 11, 15.5), .45, "#7a8488"); conveyor(k, (18.6, .6, 6), (15.6, 14, 21.6), "#7a5a46"); k.smoke.append((x, 17.2, z, 1.1))
     # Gantry crane over the finished steel.
     for zz in (-9, 2): [k.box((e, 4, zz), (.5, 7.8, .5), YELLOW) for e in (9, 20.4)]; k.box((14.7, 8, zz), (12.4, .8, .7), YELLOW, bottom=True)
-    k.box((14.7, 8.7, -3.5), (1, .7, 12), "#c9962f", bottom=True); k.box((14.7, 6.6, -3.5), (.1, 3, .1), INK)
+    k.box((14.7, 8.7, -3.5), (1, .7, 12), "#c9962f", bottom=True); k.box((14.7, 6.9, -3.5), (.1, 3.1, .1), INK); k.box((14.7, 5.3, -3.5), (.7, .5, .5), YELLOW, bottom=True); k.box((14.7, 4.95, -3.5), (.16, .3, .16), INK)
     for i in range(6): k.box((10.6 + i * 1.5, .5 + (i % 3) * .1, -3.5), (.9, .7 + (i % 3) * .3, 9), "#8295a0" if i % 2 else "#a5705a")
     for i in range(4): branch(k, (11 + i * 2.4, 1, 7), (12.6 + i * 2.4, 1, 7), .9, "#a7b1b5", 12)
     docks(k, s["B"], (), "#3f4c52"); stack(k, -19.4, 32.4 - .6, 26, 1); stack(k, -15.4, 32.4 - .6, 22, 1); put(k, lorry("#3f4c52", "#8295a0", "STEEL"), 11.5, .12, -21, .0); bays(k, 15, -23, 2, 2.6, 4.6, staff(2, 2)); return k

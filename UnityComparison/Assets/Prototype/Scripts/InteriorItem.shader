@@ -46,6 +46,7 @@ Shader "Business Simulator/Interior Item" {
    #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
    #pragma multi_compile_fog
+   #include "CityAir.hlsl"
    struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 color:COLOR; float2 uv:TEXCOORD0; };
    struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; half4 color:COLOR; float2 uv:TEXCOORD2; half4 fogAndVertex:TEXCOORD3; };
    Varyings vert(Attributes v){
@@ -65,7 +66,7 @@ Shader "Business Simulator/Interior Item" {
     SurfaceData s=(SurfaceData)0;s.albedo=base;s.occlusion=1;s.alpha=1;s.normalTS=half3(0,0,1);
     s.metallic=finish==2?.5:0;s.smoothness=finish==2?.68:finish==1?.62:finish==3?.34:finish==4?.3:_TextureMix>.1?.32:.12;
     s.emission=finish==5?base*.9:0;
-    half4 color=UniversalFragmentPBR(light,s);color.rgb=MixFog(color.rgb,i.fogAndVertex.x);return half4(color.rgb,1);
+    half4 color=UniversalFragmentPBR(light,s);color.rgb=CityFog(color.rgb,i.fogAndVertex.x,i.positionWS);return half4(color.rgb,1);
    }
    ENDHLSL
   }

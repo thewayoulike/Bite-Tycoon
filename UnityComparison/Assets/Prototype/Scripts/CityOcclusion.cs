@@ -23,7 +23,7 @@ public class CityOcclusion : ScriptableRendererFeature
     public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData data)
     {
         var camera = data.cameraData.camera;
-        if (!On || !material || camera.orthographic || data.cameraData.cameraType is CameraType.Preview or CameraType.Reflection) return;
+        if (!On || !material || camera.targetTexture && camera.name == "Sea mirror" || camera.orthographic || data.cameraData.cameraType is CameraType.Preview or CameraType.Reflection) return;
         // From high above, nothing is near enough to show it, so the city overview pays nothing.
         float level = strength * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(fadeOut * .45f, fadeOut * .8f, camera.transform.position.y)));
         if (level < .01f) return;

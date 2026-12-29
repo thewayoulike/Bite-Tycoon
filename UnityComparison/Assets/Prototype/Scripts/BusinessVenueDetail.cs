@@ -25,10 +25,10 @@ public sealed partial class BusinessGameBridge
         {
             string id="visitor-lobby-"+visitor.id; live.Add(id); bool exists=people.ContainsKey(id); int row=Math.Abs(visitor.seed)%5;
             var actor=Actor(id,exists?people[id].transform.localPosition:new Vector3(0,.44f,-8),false,0,row,visitor.cast);
-            actor.Follow(visitor.state,new[]{new Vector3(0,.44f,-8),new Vector3(0,.44f,0),new Vector3((row%2)*1.1f-.55f,.44f,2.7f-row*.6f)},visitor.state=="leaving",false);
+            actor.Follow(visitor.state,new[]{new Vector3(0,.44f,-8),new Vector3(0,.44f,0),new Vector3((row%2)*1.1f-.55f,.44f,2.7f-row*.6f)},visitor.state=="leaving",false);actor.vanishAtEnd=visitor.state=="leaving";
         }
         int service=frame.crew?.FirstOrDefault(c=>c.role=="service")?.count??0;
-        for(int n=0;n<Math.Min(2,service);n++){string id="reception-"+n;live.Add(id);Actor(id,new Vector3(-1+n*2,.44f,6.1f),false,180,n);}
+        for(int n=0;n<Math.Min(2,service);n++){string id="reception-"+n;live.Add(id);Actor(id,new Vector3(-1+n*2,.44f,6.1f),false,180,n,BusinessCast.Named(n==0?"clara":"alex"));}
     }
     void DecorateLobby(Transform root, BusinessProperty p)
     {
@@ -84,7 +84,7 @@ public sealed partial class BusinessGameBridge
             if(v.unit>=0&&v.unit/4!=frame.floor)continue;
             string id="visitor-mall-"+v.id;live.Add(id);bool exists=people.ContainsKey(id);float z=(v.unit>=0?v.unit%2:Math.Abs(v.seed)%2)==0?-7f:7f,lane=v.seed%2==0?-3.3f:3.3f;
             var actor=Actor(id,exists?people[id].transform.localPosition:new Vector3(0,.44f,-13),false,0,v.seed,v.cast);
-            actor.Follow(v.state,new[]{new Vector3(0,.44f,-13),new Vector3(lane,.44f,-13),new Vector3(lane,.44f,z)},v.state=="leaving",false);
+            actor.Follow(v.state,new[]{new Vector3(0,.44f,-13),new Vector3(lane,.44f,-13),new Vector3(lane,.44f,z)},v.state=="leaving",false);actor.vanishAtEnd=v.state=="leaving";
         }
         MallTenantPeople(p,live);
         RemovePeople(live);

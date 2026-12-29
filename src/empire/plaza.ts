@@ -79,8 +79,8 @@ export function ensurePlaza(p:Property,b:Business):Business{
 export const mallFloorUpkeep=(perFloor:number)=>perFloor>SHOPS_PER_FLOOR?perFloor*40:18;
 export const mallWeeklyUpkeep=(b:Business)=>(b.plaza?.openFloors??1)*mallFloorUpkeep(shopsPerFloor(b))+MALL_FACILITIES.filter(f=>b.plaza?.facilities.includes(f.id)).reduce((n,f)=>n+f.weekly*(b.plaza?.depth?.paused.includes(f.id)?.25:1),0);
 export const mallAppeal=(b:Business)=>1+MALL_FACILITIES.filter(f=>b.plaza?.facilities.includes(f.id)).reduce((n,f)=>n+f.appeal*mallFacilityCoverage(b,f.id),0);
-/** A larger floor plan costs more to build: sixteen shops cost ten times the price of four. */
-export const mallFloorPrice=(openFloors:number,perFloor:number)=>Math.round((4000+2500*openFloors)*(perFloor>SHOPS_PER_FLOOR?perFloor/SHOPS_PER_FLOOR*2.5:1));
+/** A larger floor plan costs more to build, in step with the shops it adds, so a floor pays for itself in about two months. */
+export const mallFloorPrice=(openFloors:number,perFloor:number)=>Math.round((4000+2500*openFloors)*(perFloor>SHOPS_PER_FLOOR?perFloor/SHOPS_PER_FLOOR:1));
 export const plazaFloorCost=(b:Business)=>mallFloorPrice(b.plaza?.openFloors??1,shopsPerFloor(b));
 export const plazaFloorMilestone=(b:Business)=>SHOPS_PER_FLOOR*(b.plaza?.openFloors??1);
 const now=(b:Business,week:number)=>(week-1)*180+(b.venue?.clock??0);

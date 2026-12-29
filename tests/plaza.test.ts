@@ -7,7 +7,7 @@ import {INITIAL_STATE,advanceGame} from '../src/hooks/useGameLoop';
 import {createEmpire,unlockTestDistrict,parseEmpireSave,applyDistrictUpdate,startEmpireWeek,advanceEmpire} from '../src/empire/empire';
 import {PROPERTIES,PUBLIC_GARDEN,propertyById,lendCash} from '../src/prototype/expansionModel';
 import {CITY_LOTS} from '../src/graphics/cityDistrictLayout';
-import {ensurePlaza,managePlaza,advancePlaza,startPlazaWeek,SHOP_TYPES,plazaFloorCost,mallWeeklyUpkeep,mallAppeal,MALL_FACILITIES,MALL_FLOORS,PLAZA_FLOORS,GALLERIA_SHOPS_PER_FLOOR,newPlazaUnit,plazaUnitName,unitFloor,unitSlot} from '../src/empire/plaza';
+import {mallFloorPrice,mallFloorUpkeep,ensurePlaza,managePlaza,advancePlaza,startPlazaWeek,SHOP_TYPES,plazaFloorCost,mallWeeklyUpkeep,mallAppeal,MALL_FACILITIES,MALL_FLOORS,PLAZA_FLOORS,GALLERIA_SHOPS_PER_FLOOR,newPlazaUnit,plazaUnitName,unitFloor,unitSlot} from '../src/empire/plaza';
 import {plazaInteriorGeometry,plazaShopRoute,mallPlayRoute,MALL_SIZE,mallExteriorGeometry} from '../src/components/ShoppingPlaza3D';
 import {propertyInteriorPlacement} from '../src/graphics/propertyArchitecture';
 import {venueFinancials} from '../src/empire/venueFinance';
@@ -142,4 +142,10 @@ test('the enlarged Galleria adds shops to every open floor of an old save withou
  assert.equal(new Set(units.map((u,i)=>plazaUnitName(i,u))).size,units.length);assert.equal(plazaUnitName(5,units[5]),'Shop 202');
  assert.equal(ensurePlaza(p,grown),grown);
  const other={...p,id:'built-large-plaza'},small=ensurePlaza(other,old);assert.equal(small.venue!.units.length,12,'other malls keep their own size');
+});
+
+test('a new mall floor pays for itself in a few months',()=>{
+ const rent=MALL_FLOORS.map(f=>f.shops.slice(0,GALLERIA_SHOPS_PER_FLOOR).reduce((n,id)=>n+SHOP_TYPES.find(t=>t.id===id)!.rent,0));
+ for(let open=1;open<PLAZA_FLOORS;open++){const weeks=mallFloorPrice(open,GALLERIA_SHOPS_PER_FLOOR)/(rent[open]-mallFloorUpkeep(GALLERIA_SHOPS_PER_FLOOR));assert.ok(weeks>4&&weeks<20,`floor ${open+1}: ${weeks.toFixed(1)} weeks`);}
+ assert.ok(mallFloorPrice(1,GALLERIA_SHOPS_PER_FLOOR)/(rent[1]-mallFloorUpkeep(GALLERIA_SHOPS_PER_FLOOR))<12);
 });

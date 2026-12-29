@@ -61,6 +61,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Away: 0
     - _Foliage: 0
     - _Glow: 1
     - _GrassSurface: 0
@@ -68,11 +69,13 @@ Material:
     - _PavingJoints: 0
     - _RoadMarkings: 0
     - _RoadSurface: 0
+    - _Sand: 0
     - _Smoothness: 0.16
     - _TextureMix: 0
     - _Vehicle: 0
     - _WallRelief: 0
     - _WildGround: 0
+    - _Window: 2
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

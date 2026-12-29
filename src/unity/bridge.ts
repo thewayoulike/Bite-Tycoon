@@ -6,7 +6,7 @@ import {LAND_PLOTS,siteOffer,corePropertyOffer,listedPropertyIdentity} from '../
 import {commercialArchitecture} from '../graphics/commercialBuildingProfiles';
 import {worldTime} from '../empire/worldTime';
 import {weatherForDay} from '../empire/weather';
-import {mapPos,customerSeatPath} from '../restaurantLayout';
+import {onFloor,mapPos,customerSeatPath} from '../restaurantLayout';
 import {retailStockLevel,retailProductFloor,retailProduct} from '../empire/retail';
 import {shelfQuantity,shelfCapacity} from '../empire/supermarket';
 import {ensureCrew,crewPower} from '../career/crew';
@@ -16,7 +16,11 @@ import {characterSeed,diningCastId,gameCastMember,type GameCharacterRole} from '
 import {CAST_BY_ID} from '../people-preview/cast';
 import {dishVisual,retailVisual} from './itemVisuals';
 
-export type UnityView={floor:number;detail:string;area:string;cutaway:boolean;revision?:number;fast?:boolean;meter?:boolean};
+/** Colour recipes for the whole 3D picture. */
+export const PICTURE_LOOKS={natural:'Natural',sunset:'Warm sunset',night:'Cold night',film:'Faded film'} as const;
+export type PictureLook=keyof typeof PICTURE_LOOKS;
+export const savedLook=(value:unknown):PictureLook=>typeof value==='string'&&Object.hasOwn(PICTURE_LOOKS,value)?value as PictureLook:'natural';
+export type UnityView={floor:number;detail:string;area:string;cutaway:boolean;revision?:number;fast?:boolean;meter?:boolean;look?:PictureLook};
 export type UnityWorldInput={state:GameState;restaurants:Record<string,GameState>;district:ExpansionState;worldProgress:number;focus:string|null;selected:string|null};
 export const UNITY_PROTOCOL=1;
 const cast=(role:GameCharacterRole,seed:string|number,id?:string)=>{const member=gameCastMember(role,characterSeed(seed),id);return {id:member.id,height:member.heightMetres};};
@@ -30,7 +34,7 @@ function structureSignature(district:ExpansionState,restaurants:Record<string,Ga
  const bizKeys=Object.keys(district.businesses).sort().map(id=>{
   const b=district.businesses[id],r=restaurants[id];
   const f=b?.lodging?.openFloors??b?.plaza?.openFloors??(b?.retail?.electronicsUnlocked?2:1);
-  return `${id}:${f}:${b.design??''}:${r?.tables.map(t=>`${t.x},${t.y}`).join(';')??''}`;
+  return `${id}:${f}:${b.design??''}:${r?.tables.map(t=>`${t.x},${t.y},${t.floor??0}`).join(';')??''}`;
  }).join('|');
  return `${!!district.market}:${district.week}:${Object.keys(district.market?.parcels??{}).sort().join(',')}:${focus??''}:${bizKeys}`;
 }
@@ -62,8 +66,20 @@ export function unityFrame(input:UnityWorldInput,view:UnityView){
  const properties=cachedProperties;
  const time=worldTime(input.worldProgress),weather=weatherForDay(district.week,district.day,district.weatherSeed);
  const restaurant=focus?restaurants[focus]:undefined,business=focus?district.businesses[focus]:undefined;
- return {version:UNITY_PROTOCOL,simTime:Number(input.worldProgress.toFixed(4)),layoutVersion:currentLayoutVersion,market:!!district.market,focus:focus??'',selected:input.selected??'',...view,week:district.week,day:district.day,hours:time.hours,night:time.isNight,weather:weather.kind,wind:weather.wind,snow:weather.snow,rain:weather.wet,speed:(restaurant?restaurant.phase!=='planning':business?.venue?.running)?input.state.gameSpeed:0,
+ return {version:UNITY_PROTOCOL,simTime:Number(input.worldProgress.toFixed(4)),layoutVersion:currentLayoutVersion,market:!!district.market,focus:focus??'',selected:input.selected??'',...view,week:district.week,day:district.day,hours:time.hours,night:time.isNight,weather:weather.kind,wind:weather.wind,snow:weather.snow,rain:weather.wet,citySpeed:input.state.gameSpeed,speed:(restaurant?restaurant.phase!=='planning':business?.venue?.running)?input.state.gameSpeed:0,
   properties,...unityContents(input,focus,view),frontages:Object.keys(district.businesses).filter(id=>!district.businesses[id].mallCompany).map(id=>({id,...unityContents(input,id,{...view,floor:0}),speed:(restaurants[id]?restaurants[id].phase!=='planning':district.businesses[id]?.venue?.running)?input.state.gameSpeed:0}))};
+}
+
+/** One dining floor as the picture needs it: 0 is the room beside the kitchen, 1 the rooftop. */
+function restaurantFloor(restaurant:GameState|undefined,floor:0|1){
+ const tables=restaurant?onFloor(restaurant.tables,floor):[];
+ return {
+  tables:tables.map(t=>({id:t.id,x:mapPos(t.x),z:mapPos(t.y),dirty:t.isDirty,customer:t.customerId??'',
+   meals:t.isDirty?[]:(restaurant!.customers.find(c=>c.id===t.customerId&&c.tableId===t.id&&c.state==='eating')?.servedRecipeIds??[])
+    .flatMap(id=>{const recipe=restaurant!.recipes.find(r=>r.id===id);return recipe?[dishVisual(recipe)]:[];})})),
+  customers:(restaurant?.customers??[]).filter(c=>floor?tables.some(t=>t.id===c.tableId):!restaurant!.tables.some(t=>t.id===c.tableId&&t.floor)).map(c=>({id:c.id,table:c.tableId,state:c.state,party:c.partySize,patience:c.patience,cast:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const member=CAST_BY_ID.get(diningCastId(characterSeed(c.id),seat,c.partySize))!;return {id:member.id,height:member.heightMetres};}),routes:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const table=restaurant!.tables.find(t=>t.id===c.tableId);return {points:table?customerSeatPath(table,seat,restaurant!.tables):[]};})})),
+  staff:[...(restaurant?.waiterEntities.filter(w=>!!w.floor===!!floor).map(w=>({id:w.id,role:'waiter',state:w.state,x:w.x,z:w.y,cast:cast('waiter',w.id)}))??[]),...(restaurant?.cleanerEntities.filter(w=>!!w.floor===!!floor).map(w=>({id:w.id,role:'cleaner',state:w.state,x:w.x,z:w.y,cast:cast('cleaner',w.id)}))??[]),...((floor?[]:restaurant?.chefEntities)?.map((w,index)=>({id:w.id,role:'chef',state:w.state,x:-5+index*4,z:-12.5,cast:cast('chef',w.id)}))??[])],
+ };
 }
 
 function unityContents(input:UnityWorldInput,focus:string|null,view:UnityView){
@@ -71,11 +87,7 @@ function unityContents(input:UnityWorldInput,focus:string|null,view:UnityView){
  const time=worldTime(input.worldProgress),property=focus?propertyById(focus,business):undefined;
  const crew=business&&property?ensureCrew(property,business):undefined;
  return {facilities:business?.lodging?.facilities??business?.plaza?.facilities??[],restaurantType:restaurant?.restaurantType??'',interiorStyle:business?.interiorStyle??defaultInterior(restaurant?.restaurantType),
-  tables:restaurant?.tables.map(t=>({id:t.id,x:mapPos(t.x),z:mapPos(t.y),dirty:t.isDirty,customer:t.customerId??'',
-   meals:t.isDirty?[]:(restaurant.customers.find(c=>c.id===t.customerId&&c.tableId===t.id&&c.state==='eating')?.servedRecipeIds??[])
-    .flatMap(id=>{const recipe=restaurant.recipes.find(r=>r.id===id);return recipe?[dishVisual(recipe)]:[];})}))??[],
-  customers:restaurant?.customers.map(c=>({id:c.id,table:c.tableId,state:c.state,party:c.partySize,patience:c.patience,cast:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const member=CAST_BY_ID.get(diningCastId(characterSeed(c.id),seat,c.partySize))!;return {id:member.id,height:member.heightMetres};}),routes:Array.from({length:Math.min(4,c.partySize)},(_,seat)=>{const table=restaurant.tables.find(t=>t.id===c.tableId);return {points:table?customerSeatPath(table,seat,restaurant.tables):[]};})}))??[],
-  staff:[...(restaurant?.waiterEntities.map(w=>({id:w.id,role:'waiter',state:w.state,x:w.x,z:w.y,cast:cast('waiter',w.id)}))??[]),...(restaurant?.cleanerEntities.map(w=>({id:w.id,role:'cleaner',state:w.state,x:w.x,z:w.y,cast:cast('cleaner',w.id)}))??[]),...(restaurant?.chefEntities.map((w,index)=>({id:w.id,role:'chef',state:w.state,x:-5+index*4,z:-12.5,cast:cast('chef',w.id)}))??[])],
+  ...restaurantFloor(restaurant,0),roof:restaurantFloor(restaurant,1),
   units:business?.venue?.units.map((u,index)=>({index,floor:business.plaza?unitFloor(u,index):0,slot:business.plaza?unitSlot(u,index):0,type:u.type??u.shopType??'',occupied:u.occupied,dirty:u.dirty,condition:u.condition??100,cleanliness:u.cleanliness??100,tenant:u.tenantName??'',cast:cast('customer',u.seed)}))??[],
   visitors:business?.venue?.visitors.filter(v=>!business.retail||retailProductFloor(v.productId??'')===view.floor).map(v=>({id:String(v.id),state:v.state,unit:v.unit??-1,seed:v.seed,basket:!!v.basket,cast:cast('customer',v.seed)}))??[],
   crew:crew?['service','care','cleaner','maintenance','receiving','electronics','handling'].map(role=>({role,count:Math.ceil(crewPower(crew,role,time.hours,0,view.floor))})):[],

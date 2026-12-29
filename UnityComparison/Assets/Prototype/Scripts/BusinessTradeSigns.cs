@@ -75,5 +75,6 @@ public sealed partial class BusinessGameBridge
             icon.transform.localPosition=new(0,2.35f,0);icon.transform.localRotation=Quaternion.identity;icon.transform.localScale=Vector3.one;
         }
         foreach(var renderer in sign.GetComponentsInChildren<Renderer>())renderer.shadowCastingMode=ShadowCastingMode.Off;
+        MergeBoxes(sign);
     }
 }

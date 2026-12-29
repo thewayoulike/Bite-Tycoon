@@ -3,3 +3,4 @@ The original character identities, materials, clothing, face geometry and rig ar
 Blender removes body faces hidden underneath full-length outfits to prevent
 skin/clothing intersections during animation. No source browser-game asset is overwritten.
 Rebuild: tools/refine-unity-assets.py using Blender 4.5.9 LTS.
+Faces, skin tones, eyes, hair and outfits are then made individual by tools/individual-unity-cast.py.

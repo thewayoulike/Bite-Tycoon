@@ -1,6 +1,6 @@
 import type {Business,ExpansionState} from '../prototype/expansionModel';
 import type {VenueVisitor,BasketItem} from './venueSimulation';
-import {RETAIL_PRODUCTS,retailProduct,retailProductFloor,retailPrice,retailBatches,retailItemValue,consumeRetailStock} from './retail';
+import {recommendedRetailBudget,RETAIL_PRODUCTS,retailProduct,retailProductFloor,retailPrice,retailBatches,retailItemValue,consumeRetailStock} from './retail';
 import {batchValue,consumeBatches,stockDay} from '../inventory/stockroom';
 import {SUPERMARKET_STARTER_IDS} from './retailRange';
 import {retailStorage} from './retailRange';
@@ -25,7 +25,7 @@ export function storeLossSummary(b:Business){
  if(unknown)parts.push(`${unknown} earlier departures (reason not recorded)`);
  return parts.join(' · ');
 }
-export type StoreState={version:1;losses?:Partial<Record<StoreLossReason,number>>;level:number;legacy?:boolean;shelf:Record<string,number>;fixtures:{dry:number;cold:number};budgets?:{grocery:number;electronics:number};spent:{grocery:number;electronics:number};budgetWeek:number;returnBuffer:number;serviceDue:number;replenishTimer:number;receivingTimer:number;deliveryTimer:number;job?:string;jobProgress?:number;week:number;metrics:Partial<Record<Department,DepartmentResult>>;lastMetrics?:Partial<Record<Department,DepartmentResult>>;sales:StoreSale[];deliveries:StoreDelivery[];events:StoreEvent[];lastEventDay:number;serial:number;lastSale:Record<string,number>;receiving:Record<string,number>};
+export type StoreState={version:1;/** Shelves are reordered every day unless the owner switches it off; no manager needed. */autoOrder?:boolean;limitsChecked?:boolean;losses?:Partial<Record<StoreLossReason,number>>;level:number;legacy?:boolean;shelf:Record<string,number>;fixtures:{dry:number;cold:number};budgets?:{grocery:number;electronics:number};spent:{grocery:number;electronics:number};budgetWeek:number;returnBuffer:number;serviceDue:number;replenishTimer:number;receivingTimer:number;deliveryTimer:number;job?:string;jobProgress?:number;week:number;metrics:Partial<Record<Department,DepartmentResult>>;lastMetrics?:Partial<Record<Department,DepartmentResult>>;sales:StoreSale[];deliveries:StoreDelivery[];events:StoreEvent[];lastEventDay:number;serial:number;lastSale:Record<string,number>;receiving:Record<string,number>};
 export const STORE_LEVELS=[
  {level:1,name:'Complete everyday supermarket',shoppers:0,cost:0,upkeep:0,visible:'All ground-floor products available: food, fresh and frozen goods, household, personal care, baby and pet care, homeware, stationery and clothing. Twenty opening products are stocked.',needs:'Opening cashier and stock assistant included. Choose products, pay for any extra display capacity and order stock.',stock:0,wages:0},
  {level:2,name:'Electronics & appliances upstairs',shoppers:50,cost:5000,upkeep:10,visible:'The second sales floor opens with every electronic product and appliance, including TVs, phones, computers, fridges and washing machines.',needs:'Hire an electronics adviser and appliance handler as needed. Reserve a separate purchasing allowance; start with 1–3 sealed units per item.',stock:1200,wages:70},
@@ -51,8 +51,11 @@ export function startStoreWeek(b:Business,week:number):Business{
  if(st.week===week)return b;
  // Stores still on the old untouched limits move to the automatic budget; chosen limits are kept.
  if(b.manager&&b.manager.auto===undefined&&st.budgets?.grocery===1000&&st.budgets.electronics===1500)b={...b,manager:{...b.manager,auto:true}};
+ // Once per store: a department limit that starves the shelves while the overall budget has room gives way to the automatic one.
+ const m=b.manager,starved=!st.limitsChecked&&!!m&&m.enabled&&!m.auto&&!!st.budgets&&st.budgets.grocery<m.budget&&(st.spent.grocery>=st.budgets.grocery*.7||st.budgets.grocery<recommendedRetailBudget(b)&&m.budget>=recommendedRetailBudget(b));
+ if(starved)b={...b,manager:{...m!,auto:true}};
  const metrics:StoreState['metrics']={};for(const p of RETAIL_PRODUCTS){const d=department(p.id);metrics[d]??=emptyDepartment();metrics[d]!.opening+=b.retail.stock[p.id]??0;}
- return {...b,retail:{...b.retail,store:{...st,week,metrics,losses:{},lastMetrics:st.week?st.metrics:st.lastMetrics,spent:st.budgetWeek===week?st.spent:{grocery:0,electronics:0},budgetWeek:week}}};
+ return {...b,retail:{...b.retail,store:{...st,limitsChecked:true,week,metrics,losses:{},lastMetrics:st.week?st.metrics:st.lastMetrics,spent:st.budgetWeek===week?st.spent:{grocery:0,electronics:0},budgetWeek:week}}};
 }
 export function metric(b:Business,id:string,changes:Partial<DepartmentResult>):Business{
  if(!b.retail?.store)return b;const st=b.retail.store,d=department(id),m={...(st.metrics[d]??emptyDepartment())};for(const [k,n]of Object.entries(changes))m[k as keyof DepartmentResult]+=n;

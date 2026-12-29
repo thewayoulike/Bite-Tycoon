@@ -7,7 +7,7 @@ export type SetupStep={role:SetupRole;title:string;detail:string;cost:number;don
 /** The smallest team that lets a supermarket run without the owner clicking anything. */
 export function storeSetup(b:Business):SetupStep[]{
  return [
-  {role:'manager',title:'Purchasing manager',detail:'Orders stock every day and sets the weekly budget from what is on the shelves.',cost:250,done:!!b.manager},
+  {role:'manager',title:'Purchasing manager',detail:'Optional: stock is reordered without one. A manager lets you set your own budget and limits.',cost:250,done:!!b.manager},
   {role:'service',title:'Second cashier',detail:'Keeps the checkout queue moving at busy hours.',cost:120,done:!!b.hires?.service},
   {role:'cleaner',title:'Store cleaner',detail:'Keeps the store clean, so shoppers keep coming.',cost:120,done:!!b.hires?.cleaner},
   {role:'maintenance',title:'Maintenance worker',detail:'Repairs fridges before cold food is lost.',cost:120,done:!!b.hires?.maintenance},
@@ -26,5 +26,5 @@ export function setUpStore(state:ExpansionState,id:string):ExpansionState{
  const b=next.businesses[id];
  if(b.manager&&!b.manager.enabled)next={...next,businesses:{...next.businesses,[id]:{...b,manager:{...b.manager,enabled:true}}}};
  next=manageBusinessStockroom(next,id,true);
- return next===state?state:{...next,notice:'The store team is ready. Your manager orders stock each day.'};
+ return next===state?state:{...next,notice:'The store team is ready. Stock is ordered for you each day.'};
 }

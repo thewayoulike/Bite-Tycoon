@@ -111,7 +111,7 @@ export function advanceLodging(p:Property,b:Business,delta:number,week:number,da
  }
  if(v.arrivalTimer<=0){
   // Hotel demand grows with available rooms; residential applicants keep their slower pace.
-  v.arrivalTimer=isHotel?Math.max(1,6/(1+l.facilities.length*.1+l.reputation/200)/Math.max(1,v.units.length/4)):Math.max(4,12/(1+l.facilities.length*.1+l.reputation/200));
+  v.arrivalTimer=isHotel?Math.max(.45,6/(1+l.facilities.length*.1+l.reputation/200)/Math.max(1,v.units.length/4)):Math.max(4,12/(1+l.facilities.length*.1+l.reputation/200));
   if(clock.hours>=12&&clock.hours<21&&v.clock<174&&v.visitors.filter(v=>v.state==='waiting').length<6){
    const candidates=v.units.map((u,i)=>({u,i})).filter(({u,i})=>unitReady(u)&&!l.bookings.some(v=>v.unit===i&&['reserved','waiting'].includes(v.status)));
    const item=candidates[(v.serial+1)%Math.max(1,candidates.length)];if(item){const base=roomTypes(p).find(t=>t.id===item.u.type)!;v.serial++;if((v.serial*37%100)/100<Math.exp(-2.5*Math.max(0,(item.u.rate??base.rate)/(isHotel?base.rate:apartmentRentBase(b,item.i,base.rate))-1))){v.visitors.push({id:v.serial,seed:v.serial*17,state:'waiting',patience:32,remaining:0,unit:null,offerId:item.u.type,agreedRate:item.u.rate});}}

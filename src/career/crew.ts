@@ -25,13 +25,20 @@ export function crewPower(crew:Employee[]|undefined,role:string,hour:number,fall
  if(!crew)return fallback;
  return crew.filter(e=>e.role===role&&available(e,hour)&&(zone<0||e.zone<0||e.zone===zone)).reduce((n,e)=>n+(1+(e.skill-1)*.1)*(e.energy<40?.7:1),0);
 }
+/** Everybody has slept before a new trading week opens. */
+export const restedCrew=(crew:Employee[])=>crew.map(e=>({...e,energy:100,task:e.task==='On break'?'Ready':e.task}));
 export function advanceCrew(crew:Employee[],dt:number,hour:number,tasks:Record<string,string>):Employee[]{
+ // Breaks are taken in turns: never the whole team at once, and the most tired person first.
+ const team:Record<string,number>={},resting:Record<string,number>={};
+ for(const e of crew)if(e.training<=0&&onShift(e,hour)){team[e.role]=(team[e.role]??0)+1;if(e.task==='On break'&&e.energy<90)resting[e.role]=(resting[e.role]??0)+1;}
+ const mayRest=(e:Employee)=>{const n=team[e.role]??1;if((resting[e.role]??0)>=Math.max(1,Math.floor(n/2)))return false;resting[e.role]=(resting[e.role]??0)+1;return true;};
+ const off=new Set([...crew].sort((a,b)=>a.energy-b.energy).filter(e=>e.training<=0&&onShift(e,hour)&&(e.task==='On break'&&e.energy<90||e.energy<((team[e.role]??1)>1?45:20)&&mayRest(e))).map(e=>e.id));
  return crew.map(e=>{
   if(e.training>0){const remaining=Math.max(0,e.training-dt);return {...e,training:remaining,skill:remaining===0?Math.min(5,e.skill+1):e.skill,task:remaining?'Training':'Ready'};}
-  const active=onShift(e,hour),rest=e.task==='On break'&&e.energy<90||e.energy<20;
+  const active=onShift(e,hour),rest=off.has(e.id);
   const task=!active?'Off shift':rest?'On break':tasks[e.role]??'Ready';
   const working=active&&!rest&&task!=='Ready';
-  return {...e,task,energy:Math.max(0,Math.min(100,e.energy+dt*(working?-.28/(1+(e.skill-1)*.1):1.6)))};
+  return {...e,task,energy:Math.max(active&&!rest&&working?20:0,Math.min(100,e.energy+dt*(working?-.28/(1+(e.skill-1)*.1):1.6)))};
  });
 }
 export function editCrew(crew:Employee[],cash:number,action:CrewAction,maxFloor=0){

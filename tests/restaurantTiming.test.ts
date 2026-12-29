@@ -4,6 +4,7 @@ import {INITIAL_STATE,advanceGame,type GameState} from '../src/hooks/useGameLoop
 import {chooseRestaurantType} from '../src/restaurantTypes';
 import {createEmpire,advanceEmpire,setEmpireSpeed} from '../src/empire/empire';
 
+import {hireStaff} from '../src/gameplay';
 import {basePreparationSeconds} from '../src/restaurantTiming';
 import {RESTAURANT_TYPES,type RestaurantType} from '../src/data/restaurantCatalogs';
 import {recipeStation} from '../src/career/restaurant';
@@ -73,4 +74,24 @@ test('faster preparation still shares finite chef capacity and respects damaged 
  const fire=structuredClone(r);fire.orders[0].isOnFire=true;
  assert.equal(advanceGame(fire,1).orders[0].progress,0);
  assert.equal(r.orders[0].progress,0,'previous state remains unchanged');
+});
+
+test('the cleaner clears the last tables after the final guests leave',()=>{
+ let g:GameState={...structuredClone(INITIAL_STATE),testingUnlocked:true,money:50_000};g=hireStaff(g,'cleaner');
+ g={...g,phase:'closing',time:100,isRestaurantOpen:false,customers:[],orders:[],tables:g.tables.map((t,i)=>({...t,isDirty:i===0}))};
+ const week=g.week;let seconds=0,cleaned=false;
+ while(g.week===week&&seconds<60){g=advanceGame(g,.1);seconds+=.1;if(g.week===week&&g.cleanerEntities[0].state==='cleaning')cleaned=true;}
+ assert.ok(cleaned,'the cleaner works the table before the shift ends');assert.ok(seconds<40);assert.equal(g.phase,'planning');
+ // Nobody to clear up: the shift ends at once, as before.
+ let alone:GameState={...structuredClone(INITIAL_STATE),phase:'closing',time:100,isRestaurantOpen:false,customers:[],orders:[]};alone={...alone,tables:alone.tables.map(t=>({...t,isDirty:true}))};
+ assert.equal(advanceGame(alone,.1).phase,'planning');
+});
+
+test('a waiter clears tables while no cleaner is on duty, and leaves them to a cleaner otherwise',()=>{
+ const start=(cleaner:boolean)=>{let g:GameState={...structuredClone(INITIAL_STATE),testingUnlocked:true,money:50_000};g=hireStaff(g,'waiter');if(cleaner)g=hireStaff(g,'cleaner');
+  return {...g,phase:'service' as const,week:3,time:20,isRestaurantOpen:false,customers:[],orders:[],tables:g.tables.map((t,i)=>({...t,isDirty:i===0}))};};
+ let g:GameState=start(false),worked=false;
+ for(let s=0;s<30&&g.tables[0].isDirty;s+=.1){g=advanceGame(g,.1);worked||=g.waiterEntities[0].state==='cleaning';}
+ assert.ok(worked);assert.equal(g.tables[0].isDirty,false);
+ g=start(true);for(let s=0;s<10;s+=.1){g=advanceGame(g,.1);assert.ok(!['walking_to_table','cleaning'].includes(g.waiterEntities[0].state));}
 });

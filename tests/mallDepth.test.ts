@@ -32,7 +32,8 @@ test('mall floors require service readiness, completed occupancy/profit history 
  s=managePlaza(s,'park',{type:'floor',floor:2});assert.equal(s.businesses.park.plaza!.openFloors,2);assert.equal(s.businesses.park.plaza!.depth!.zones.length,2);assert.equal(managePlaza(s,'park',{type:'floor',floor:2}),s);
  b=s.businesses.park;s=put(s,{...b,plaza:{...b.plaza!,leasesSigned:8},venue:{...b.venue!,units:b.venue!.units.map((u,i)=>({...u,occupied:i<24}))}});assert.ok(mallFloorChecks(p,s.businesses.park,s).every(c=>c.met));
  s=managePlaza(s,'park',{type:'floor',floor:3});b=s.businesses.park;s=put(s,{...b,plaza:{...b.plaza!,leasesSigned:12}});assert.ok(mallFloorChecks(p,s.businesses.park,s).some(c=>!c.met&&c.label.includes('coverage')));
- s=hireBusinessStaff(s,'park','security');s=hireBusinessStaff(s,'park','cleaner');s=put(s,{...s.businesses.park,plaza:{...s.businesses.park.plaza!,depth:{...s.businesses.park.plaza!.depth!,satisfaction:80}}});assert.ok(mallFloorChecks(p,s.businesses.park,s).some(c=>!c.met&&c.label.includes('Cash')));
+ s=hireBusinessStaff(s,'park','security');s=hireBusinessStaff(s,'park','cleaner');s=put(s,{...s.businesses.park,plaza:{...s.businesses.park.plaza!,depth:{...s.businesses.park.plaza!.depth!,satisfaction:80}}});
+ const short=put(s,{...s.businesses.park,cash:6500});assert.ok(mallFloorChecks(p,short.businesses.park,short).some(c=>!c.met&&c.label.includes('Cash')));
  balanced(s);
 });
 

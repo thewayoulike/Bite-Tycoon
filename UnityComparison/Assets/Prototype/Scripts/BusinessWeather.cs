@@ -2,7 +2,7 @@ using UnityEngine;
 
 public sealed partial class BusinessGameBridge
 {
-    ParticleSystem rainDrops,snowflakes; string lightKey;
+    ParticleSystem rainDrops,snowflakes;
     void CreateWeather()
     {
         rainDrops=Precipitation("City rain",false);snowflakes=Precipitation("City snow",true);
@@ -27,9 +27,14 @@ public sealed partial class BusinessGameBridge
         var rain=rainDrops.emission;rain.rateOverTime=inside?0:Mathf.Clamp01(frame.rain)*(frame.fast?160:400);
         var snow=snowflakes.emission;snow.rateOverTime=inside?0:Mathf.Clamp01(frame.snow)*(frame.fast?35:100);
         if(inside){rainDrops.Clear();snowflakes.Clear();}
-        float cloud=Mathf.Max(frame.rain,frame.snow)*.25f;
-        lighting.sun.intensity=(frame.night?.7f:2.5f)*(1-cloud);
-        string key=frame.night+":"+frame.weather;
-        if(lightKey!=key){lightKey=key;var probe=new UnityEngine.Rendering.SphericalHarmonicsL2();probe.AddAmbientLight(frame.night?new Color(.17f,.22f,.29f):new Color(.51f,.57f,.62f)*(1-cloud));RenderSettings.ambientProbe=probe;if(RenderSettings.skybox)RenderSettings.skybox.SetColor("_GroundColor",RenderSettings.fogColor);}
+        // Clouds draw over within a few seconds: hardly any direct sun, faint soft shadows and cooler light. Then the sun comes back.
+        cloudCover=skyShown==""?WantedCover():Mathf.MoveTowards(cloudCover,WantedCover(),Time.unscaledDeltaTime/3.5f);
+        var sun=lighting.sun;if(sunShade<0)sunShade=sun.shadowStrength;
+        sun.intensity=(frame.night?.7f:2.5f)*(1-(inside?.45f:frame.night?.6f:.87f)*cloudCover);
+        sun.shadowStrength=sunShade*(1-(inside?.4f:.85f)*cloudCover);
+        sun.color=Color.Lerp(frame.night?new Color(1,.65f,.36f):new Color(1,.93f,.82f),frame.night?new Color(.62f,.68f,.8f):new Color(.84f,.9f,1),cloudCover);
     }
+    // 0 = open sky, 1 = closed grey cloud, as while it rains or snows.
+    float cloudCover,sunShade=-1;
+    float WantedCover()=>Mathf.Max(Mathf.Clamp01(Mathf.Max(frame.rain,frame.snow)*1.2f),frame.weather=="cloudy"?.6f:frame.weather=="wind"?.2f:0);
 }

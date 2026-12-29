@@ -13,6 +13,9 @@ export const MENU_LIMIT = 6;
 export const STARTING_MONEY = 1200;
 export const STAFF_LIMITS = { waiter: 4, chef: 4, cleaner: 3, manager: 1 };
 export const STAFF_UNLOCKS = { waiter: 6, chef: 6, cleaner: 16, manager: 40 };
+/** The rooftop team comes on top of the dining-room limits. */
+export const ROOF_STAFF_LIMITS = { waiter: 3, cleaner: 2 };
+export const roofStaffCount=(state:Pick<GameState,'waiterEntities'|'cleanerEntities'>,role:'waiter'|'cleaner')=>(role==='waiter'?state.waiterEntities:state.cleanerEntities).filter(e=>e.floor).length;
 export const MANAGER_COST = 300;
 export const RESTAURANT_MANAGER_BUDGETS=[0,75,150,300,600,1200,2500,5000,10000];
 export const SALARIES = { waiter: 24, chef: 35, cleaner: 15, manager: 45 };
@@ -57,7 +60,7 @@ export function weeklyWages(staff: GameState['staff']) {
 
 export function canHire(state: GameState, type: keyof typeof STAFF_UNLOCKS) {
   const count = type === 'manager' ? Number(state.staff.hasManager) : state.staff[`${type}s`];
-  return (state.testingUnlocked || state.stats.customersServed >= STAFF_UNLOCKS[type]) && count < STAFF_LIMITS[type];
+  return (state.testingUnlocked || state.stats.customersServed >= STAFF_UNLOCKS[type]) && count-(type==='waiter'||type==='cleaner'?roofStaffCount(state,type):0) < STAFF_LIMITS[type];
 }
 
 export function shiftLabel(state: Pick<GameState, 'phase' | 'time' | 'isRestaurantOpen' | 'restaurantType'>) {
@@ -176,7 +179,7 @@ export function finishShift(state: GameState): GameState {
     week: state.week + 1, time: 0, weekSummary: summary, priorityTableId: null,
     stats: { ...state.stats, salaryCosts: state.stats.salaryCosts + wages, spoilageCosts: state.stats.spoilageCosts + (state.stockroom?0:endOfWeekSpoiled), totalExpenses: state.stats.totalExpenses + wages + (state.stockroom?0:endOfWeekSpoiled) },
     weekStats: { revenue: 0, tips: 0, served: 0, lost: 0, itemsSold: {}, foodCost: 0, wages: 0, fees: 0 },
-    manager: { ...state.manager, spent: 0 },
+    manager: { ...state.manager, spent: 0, ...(managerFollowsSales(state)?{budget:managerBudget(state),auto:true}:{}) },
     tables: state.tables.map(t => ({ ...t, customerId: null, isDirty: false })),
     waiterEntities: state.waiterEntities.map(w => ({ ...w, state: 'idle', stamina: 100, targetTableId: null })),
     chefEntities: state.chefEntities.map(c => ({ ...c, state: 'idle', stamina: 100 })),
@@ -190,8 +193,8 @@ export function startOrPauseArrivals(state: GameState): GameState {
   return { ...state, phase: 'service', isRestaurantOpen: !state.isRestaurantOpen };
 }
 
-export function hireStaff(state: GameState, type: keyof typeof STAFF_UNLOCKS): GameState {
-  if (!canHire(state, type)) return state;
+export function hireStaff(state: GameState, type: keyof typeof STAFF_UNLOCKS, roof=false): GameState {
+  if (!roof&&!canHire(state, type)) return state;
   const count = type === 'manager' ? Number(state.staff.hasManager) : state.staff[`${type}s`];
   const cost = type === 'manager' ? MANAGER_COST : UPGRADE_COSTS[type](count);
   if (state.money < cost) return state;
@@ -199,25 +202,35 @@ export function hireStaff(state: GameState, type: keyof typeof STAFF_UNLOCKS): G
   const next = { ...state, nextEntityId: seq + 1, money: state.money - cost, staff: { ...state.staff },
     stats: { ...state.stats, managerCosts: state.stats.managerCosts + cost, totalExpenses: state.stats.totalExpenses + cost } };
   const id = `${type}_${seq}_${count}`;
-  if (type === 'manager') next.staff.hasManager = true;
+  if (type === 'manager') {
+    next.staff.hasManager = true;
+    // Only what sells is bought, but $150 a week cannot feed a busy room. Until the player sets a budget it follows the sales.
+    if (state.manager.budget === 150) next.manager = { ...state.manager, budget: 2000, auto: true };
+  }
   if (type === 'chef') {
     next.staff.chefs++;
     next.chefEntities = [...state.chefEntities, { id, state: 'idle', stamina: 100 }];
   }
   if (type === 'waiter') {
     next.staff.waiters++;
-    next.waiterEntities = [...state.waiterEntities, { id, state: 'idle', targetCustomerId: null, targetOrderId: null, targetTableId: null, x: -5 + count * 2, y: -8, stamina: 100 }];
+    next.waiterEntities = [...state.waiterEntities, { id, state: 'idle', targetCustomerId: null, targetOrderId: null, targetTableId: null, ...(roof?{floor:1 as const,x:-6,y:-1.5}:{x:-5+count*2,y:-8}), stamina: 100 }];
   }
   if (type === 'cleaner') {
     next.staff.cleaners++;
-    next.cleanerEntities = [...state.cleanerEntities, { id, state: 'idle', targetTableId: null, x: -18 + count * 1.1, y: -7, stamina: 100 }];
+    next.cleanerEntities = [...state.cleanerEntities, { id, state: 'idle', targetTableId: null, ...(roof?{floor:1 as const,x:14,y:-1.5}:{x:-18+count*1.1,y:-7}), stamina: 100 }];
   }
   return next;
 }
 
+/** Older saves kept the old $150 limit unless the player chose another one. */
+const managerFollowsSales=(state:GameState)=>state.manager.auto??(state.staff.hasManager&&[150,1200].includes(state.manager.budget));
+/** Room for twice last week's purchases, in steps of $100. Only what sells is bought, so a larger limit costs nothing. */
+export const managerBudget=(state:GameState)=>Math.min(20000,Math.max(2000,state.manager.budget,Math.ceil(state.manager.spent*2/100)*100));
+
 export function changeManagerSettings(state: GameState, changes: Partial<GameState['manager']>): GameState {
   return { ...state, manager: {
     ...state.manager,
+    ...(changes.budget!==undefined?{auto:false}:{}),
     enabled: typeof changes.enabled === 'boolean' ? changes.enabled : state.manager.enabled,
     target: [20, 30, 50].includes(changes.target) ? changes.target : state.manager.target,
     budget: Number.isInteger(changes.budget)&&changes.budget!>=0&&changes.budget!<=20000 ? changes.budget! : state.manager.budget,

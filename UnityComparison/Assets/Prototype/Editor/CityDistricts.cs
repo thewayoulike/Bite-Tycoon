@@ -29,7 +29,7 @@ public static class CityDistricts
   var root=new GameObject(label??"City look / "+model).transform;root.SetParent(parent,false);
   var body=Object.Instantiate(source,root).transform;
   foreach(var r in body.GetComponentsInChildren<MeshRenderer>()){
-   string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=Skin(key);
+   string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=model=="Airport"&&key=="solid"?CityLookSetup.Surface("clean"):model.StartsWith("Airliner")&&key is not "tint"?VehicleSkin(model,key):Skin(key);
    r.shadowCastingMode=key is "clear" or "road" or "paving" or "marks"?ShadowCastingMode.Off:ShadowCastingMode.On;
    // Avoid the words that mark walkable ground: those meshes get colliders at runtime.
    r.name=root.name+" "+(key=="road"?"tarmac":key=="paving"?"slabs":key=="glass"?"windows":key);
@@ -43,18 +43,38 @@ public static class CityDistricts
  [Serializable] sealed class PropPlan{public PropPlace[] items;}
  [Serializable] sealed class PropPlace{public string model,tint;public float x,y,z,yaw,scale;}
  // One shared vehicle or piece of furniture from tools/build-props.py, with its own paint and three detail levels.
- static readonly HashSet<string> Driven=new(){"CarSedan","CarHatch","CarVan","Lorry","Tanker","FireEngine","Bus","BaggageTug","BaggageTrolley","Pushback","BeltLoader","AircraftStairs"};
- static Transform Prop(string model,string tint,float turn){
-  bool drives=Driven.Contains(model);
+ static readonly HashSet<string> Driven=new(){"CarSedan","CarHatch","CarVan","CarTaxi","CarLuxury","CarSuv","CarPickup","CarSport","CarCoupe","BoxTruck","Tipper","Lorry","Tanker","FireEngine","Bus","BaggageTug","BaggageTrolley","Pushback","BeltLoader","AircraftStairs"};
+ static readonly HashSet<string> Floating=new(){"Motorboat","FishingBoat","Yacht","Sailboat","Rowboat"};
+ // What each part of a vehicle is made of. Far away one plain surface is enough.
+ static Material VehicleSkin(string model,string key)=>key switch{
+  "glass"=>CityLookSetup.Surface("vehicle-glass-"+(Floating.Contains(model)?"boat":model switch{"CarSedan" or "CarTaxi"=>"car","CarHatch"=>"car-1","CarLuxury"=>"car-2","CarSuv"=>"car-3","CarPickup"=>"car-4","CarSport"=>"car-5","CarCoupe"=>"car-6","CarVan"=>"van","BoxTruck" or "Tipper"=>"cab-1","Bus" or "PassengerTrain"=>"coach","AirlinerTeal" or "AirlinerCoral"=>"air",_=>"cab"})),
+  "solid"=>model=="PassengerTrain"?CityLookSetup.Surface("vehicle-coach"):model.StartsWith("Airliner")?CityLookSetup.Surface("vehicle-air"):Skin("solid"),
+  "gloss"=>CityLookSetup.Surface(Floating.Contains(model)?"vehicle-gel":"vehicle-gloss"),
+  "soft" or "lit" or "deck"=>CityLookSetup.Surface("vehicle-"+key),_=>Skin(key)};
+ // A soft dark patch on the road, as wide as the vehicle, so it stands on the asphalt instead of hovering over it.
+ static Renderer Contact(Transform root,Bounds b){
+  string path=Art+"Prepared/ContactShadow.mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);if(!m){m=new Material(Shader.Find("Business Simulator/Contact Shadow")){enableInstancing=true};AssetDatabase.CreateAsset(m,path);}
+  var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);quad.name="Scenery contact shadow";Object.DestroyImmediate(quad.GetComponent<Collider>());quad.transform.SetParent(root,false);quad.transform.SetPositionAndRotation(new(b.center.x,b.min.y+.014f,b.center.z),Quaternion.Euler(90,0,0));quad.transform.localScale=new(b.size.x,b.size.z,1);
+  var draw=quad.GetComponent<MeshRenderer>();draw.sharedMaterial=m;draw.shadowCastingMode=ShadowCastingMode.Off;draw.receiveShadows=false;return draw;
+ }
+ // Boats sail towards +Z and float at the height the game gives them.
+ internal static GameObject[] Boats()=>new[]{Boat("OldRowboat","Rowboat","8a5f3c"),Boat("MotorboatBlue","Motorboat","24507a"),Boat("MotorboatWhite","Motorboat","9c2f2b")};
+ static GameObject Boat(string name,string model,string tint){
+  var root=new GameObject(name);Afloat(root.transform,model,tint);Directory.CreateDirectory(Art+"Prepared");var saved=PrefabUtility.SaveAsPrefabAsset(root,Art+"Prepared/"+name+".prefab");Object.DestroyImmediate(root);return saved;
+ }
+ static void Afloat(Transform root,string model,string tint){var hull=Prop(model,tint,180);hull.SetParent(root,false);hull.localPosition=new(0,-.10f,0);}
+ internal static Transform Prop(string model,string tint,float turn){
+  bool floats=Floating.Contains(model),drives=floats||Driven.Contains(model);
   var source=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"Prop"+model+".glb");if(!source)throw new InvalidOperationException("Prop missing: "+model+". Run tools/build-props.py.");
   var root=new GameObject("Scenery "+model).transform;var body=Object.Instantiate(source).transform;var levels=new List<Renderer>[]{new(),new(),new()};
   foreach(var r in body.GetComponentsInChildren<MeshRenderer>()){
    string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];int level=r.name[r.name.IndexOf("LOD")+3]-'0';
    var piece=new GameObject("Scenery "+model+" "+level+" "+key);piece.transform.SetParent(root,false);piece.transform.localRotation=Quaternion.Euler(0,turn,0)*r.transform.rotation;
-   piece.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.AddComponent<MeshRenderer>();draw.sharedMaterial=key=="tint"?CityLookSetup.Painted(tint,drives?"vehicle-paint":"tint"):Skin(drives&&(key is "gloss" or "soft")?"vehicle-"+key:key);
+   piece.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.AddComponent<MeshRenderer>();draw.sharedMaterial=key=="tint"?CityLookSetup.Painted(tint,floats?"vehicle-gel":drives?"vehicle-paint":"tint"):drives?VehicleSkin(model,key):Skin(key);
    draw.shadowCastingMode=level==2||key is "lit" or "glass"?ShadowCastingMode.Off:ShadowCastingMode.On;levels[level].Add(draw);
   }
   Object.DestroyImmediate(body.gameObject);if(levels.Any(l=>l.Count==0))throw new InvalidOperationException("Prop detail level missing: "+model);
+  if(drives&&!floats){var patch=Contact(root,Extent(root));levels[0].Add(patch);levels[1].Add(patch);}
   var lod=root.gameObject.AddComponent<LODGroup>();float[] heights=model is "SeatRow" or "Suitcase" or "ParkBench" or "Drum" or "Pallet"?new[]{.16f,.05f,.012f}:new[]{.15f,.045f,.004f};
   lod.SetLODs(levels.Select((l,n)=>new LOD(heights[n],l.ToArray())).ToArray());lod.RecalculateBounds();return root;
  }
@@ -63,7 +83,15 @@ public static class CityDistricts
   var root=new GameObject(model+"-"+tint);var body=Prop(model,tint,180);body.SetParent(root.transform,false);body.localScale=Vector3.one*size;
   Directory.CreateDirectory(Art+"Prepared");var saved=PrefabUtility.SaveAsPrefabAsset(root,Art+"Prepared/"+root.name+".prefab");Object.DestroyImmediate(root);return saved;
  }
- internal static GameObject[] Traffic()=>new[]{("CarSedan","b8bec0"),("CarHatch","2f6fa8"),("CarVan","e6e3da"),("CarSedan","9c2f2b"),("CarHatch","e2e2dc"),("CarSedan","2b3338"),("CarHatch","4f7a5a"),("CarSedan","24507a"),("CarHatch","c9862f"),("CarVan","3f6f8a"),("CarSedan","e9e8e2")}.Select(c=>Vehicle(c.Item1,c.Item2)).ToArray();
+ // Neighbours in this list drive near each other, so bodies and colours alternate.
+ internal static GameObject[] Traffic()=>new[]{("CarSedan","b8bec0"),("CarSport","c4161c"),("CarSuv","e6e3da"),("CarHatch","2f6fa8"),("BoxTruck","2f6f8a"),("CarLuxury","1d2226"),("CarPickup","7a3a2c"),("CarTaxi","e8b01c"),("CarCoupe","8d979c"),("CarVan","e6e3da"),("CarHatch","4f7a5a"),("CarSuv","22384a"),("Tipper","d9862f"),
+  ("CarSport","e6b81e"),("CarSedan","9c2f2b"),("CarPickup","e2e2dc"),("CarLuxury","5a2230"),("CarHatch","c9862f"),("CarCoupe","1f4a38"),("CarTaxi","e8b01c"),("BoxTruck","b8473a"),("CarSuv","5b6468"),("CarSedan","24507a"),("CarSport","1f4f9a"),("CarVan","3f6f8a"),("CarLuxury","d9d6cc")}.Select(c=>Car(c.Item1,c.Item2)).ToArray();
+ static GameObject Car(string model,string tint){
+  if(model.StartsWith("Car"))return Vehicle(model,tint);
+  // Lorries turn about their middle, a little smaller than life like the one at the factories.
+  var root=new GameObject(model+"-"+tint);var body=Prop(model,tint,180);body.SetParent(root.transform,false);body.localScale=Vector3.one*.82f;body.localPosition=new(0,0,-.92f);
+  Directory.CreateDirectory(Art+"Prepared");var saved=PrefabUtility.SaveAsPrefabAsset(root,Art+"Prepared/"+root.name+".prefab");Object.DestroyImmediate(root);return saved;
+ }
  // Removes background scenery inside a rectangle, keeping everything around it.
  static int Clear(Transform city,Rect[] cuts,Func<string,bool> wanted){
   int changed=0;
@@ -86,12 +114,12 @@ public static class CityDistricts
 
  public static void Apply(Transform city,SharedCityData data,List<CityFootprint> prints){
   Directory.CreateDirectory(Folder);AssetDatabase.Refresh();report.Clear();
-  Town(city,prints);CivicStreet(city,prints);var land=Factories(city,data,prints);Airport(city,prints);Railway(city,prints);Wilds(city);
+  Town(city,prints);CivicStreet(city,prints);var land=Factories(city,data,prints);Airport(city,prints);Railway(city,prints);Coast(city,prints);Wilds(city);
   land.Add(Rect.MinMaxRect(326,-243,528,143));land.Add(Rect.MinMaxRect(266,54,314,142));land.Add(Rect.MinMaxRect(266,-218,314,-122));
   bool Built(float x,float z)=>land.Any(r=>x>r.xMin-.4f&&x<r.xMax+.4f&&z>r.yMin-.4f&&z<r.yMax+.4f);
   int trees=data.trees.Length;data.trees=data.trees.Where(t=>!Built(t.x,t.z)).ToArray();
   foreach(var grass in city.GetComponentsInChildren<NaturalGrassPatches>(true))foreach(var tile in grass.tiles){tile.points=tile.points.Where(p=>!Built(p.x,p.z)).ToArray();tile.matrices=null;}
-  report.Add($"{trees-data.trees.Length} trees moved out of the way");
+  report.Add($"{trees-data.trees.Length} trees moved out of the way");report.Add(StreetFurniture.Apply(city,data));
   File.WriteAllLines("../artifacts/city-look/districts.txt",report);Debug.Log("CITY_DISTRICTS "+string.Join("; ",report));
  }
  static void Town(Transform city,List<CityFootprint> prints){
@@ -177,6 +205,11 @@ public static class CityDistricts
    foreach(var c in template.GetComponents<Component>())if(c is Renderer or MeshFilter)Object.DestroyImmediate(c);
    template.gameObject.SetActive(true);Carriages(template,name);var t=Extent(template);if(t.max.z>1||t.size.x>3.3f)throw new InvalidOperationException(name+" faces the wrong way: "+t);template.gameObject.SetActive(false);
   }
+  foreach(var (name,tint) in new[]{("FishingBoat","2f5f7a"),("Yacht","f3f2ec"),("Sailboat","f3f2ec")}){
+   var template=city.Find(name);foreach(var child in template.Cast<Transform>().ToArray())Object.DestroyImmediate(child.gameObject);
+   foreach(var c in template.GetComponents<Component>())if(c is Renderer or MeshFilter)Object.DestroyImmediate(c);
+   template.localScale=Vector3.one;Afloat(template,name,tint);template.gameObject.SetActive(false);
+  }
   report.Add("railway "+b.size+", "+slabs+" waterfront meshes cleared of old piers");
  }
  // One child per carriage, standing at its own middle, so the game can lay each on the rails.
@@ -186,9 +219,40 @@ public static class CityDistricts
    var note=r.name.Split('@');float at=float.Parse(note[1],System.Globalization.CultureInfo.InvariantCulture);
    if(!cars.TryGetValue(note[0],out var car)){car=new GameObject(name+" "+note[0]).transform;car.SetParent(template,false);car.localPosition=new(0,0,-at);cars[note[0]]=car;}
    string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];var piece=new GameObject(name+" "+key).transform;piece.SetParent(car,false);piece.localRotation=Quaternion.Euler(0,180,0)*r.transform.rotation;
-   piece.gameObject.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.gameObject.AddComponent<MeshRenderer>();draw.sharedMaterial=Skin(key);draw.shadowCastingMode=ShadowCastingMode.On;
+   piece.gameObject.AddComponent<MeshFilter>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;var draw=piece.gameObject.AddComponent<MeshRenderer>();draw.sharedMaterial=VehicleSkin(name,key);draw.shadowCastingMode=ShadowCastingMode.On;
   }
   Object.DestroyImmediate(source);if(cars.Count!=(name=="FreightTrain"?9:5))throw new InvalidOperationException(name+" has "+cars.Count+" carriages");
+ }
+ [Serializable] sealed class BeachPlan{public BeachPlace[] places;public BeachPalm[] palms;}
+ [Serializable] sealed class BeachPlace{public string kind;public float x,y,z,yaw;}
+ [Serializable] sealed class BeachPalm{public float x,y,z,scale;}
+ // tools/build-beach.py: natural sand all along the coast, the bay with its bar and huts, and the planked pier and marina.
+ static void Coast(Transform city,List<CityFootprint> prints){
+  foreach(var r in city.GetComponentsInChildren<MeshRenderer>(true).Where(r=>r.name=="Seabright Waterfront beach").ToArray())Object.DestroyImmediate(r.gameObject);
+  // Piers, jetties and the three huts give way; the promenade, breakwater, lighthouse and street lamps stay.
+  int cut=Clear(city,new[]{Rect.MinMaxRect(-91,287.2f,-50,402),Rect.MinMaxRect(-9,289.2f,86,369),Rect.MinMaxRect(-41,289.2f,-23,306),Rect.MinMaxRect(83,299,99,314),Rect.MinMaxRect(-157,289.2f,-137,306)},n=>n.StartsWith("Seabright Waterfront ")&&!n.EndsWith(" stone"));
+  Breakwater(city);var root=Group(city,"Seabright beach");var model=Place(root,"Beach",Vector3.zero,0,"Beach");
+  // People and falling leaves ask this mesh how high the sand is; "promenade" marks ground that can be walked on.
+  var sand=model.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name.EndsWith(" sand"));sand.name="Beach promenade sand";sand.shadowCastingMode=ShadowCastingMode.Off;
+  var turf=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-ground.mat");foreach(var map in new[]{"_GrassMap","_GrassNormal"})sand.sharedMaterial.SetTexture(map,turf.GetTexture(map));EditorUtility.SetDirty(sand.sharedMaterial);
+  var plan=JsonUtility.FromJson<BeachPlan>(File.ReadAllText(Art+"beach.json"));
+  foreach(var p in plan.places){var spot=new GameObject("Beach place "+p.kind).transform;spot.SetParent(root,false);spot.SetPositionAndRotation(new(p.x,p.y,p.z),Quaternion.Euler(0,p.yaw,0));}
+  prints.RemoveAll(f=>f.owner==root.name);foreach(var (x,z,w,d) in new[]{(-132f,300.5f,9f,7f),(-160,313,5,5),(-197.8f,292.4f,24,2.4f),(-32,295.4f,11,8),(91,305,10,8)})prints.Add(new CityFootprint{owner=root.name,bounds=new(new(x,2,z),new(w,4,d))});
+  report.Add("beach "+Extent(model).size+", "+plan.places.Length+" people, "+cut+" old waterfront meshes trimmed");
+ }
+ [Serializable] sealed class StonePlan{public CityStone[] stones;}
+ // The smooth balls along the breakwater give way to broken rock (CityStones.cs), in the same places.
+ static void Breakwater(Transform city){
+  city.GetComponent<CityOccupancy>().stones=JsonUtility.FromJson<StonePlan>(File.ReadAllText(Art+"breakwater.json")).stones;
+  foreach(var filter in city.GetComponentsInChildren<MeshFilter>(true).Where(f=>f.name=="Seabright Waterfront stone"&&f.sharedMesh)){
+   var mesh=filter.sharedMesh;var points=mesh.vertices;var order=mesh.triangles;var root=new Dictionary<Vector3Int,int>();var at=new int[points.Length];var up=new List<int>();
+   int Find(int n){while(up[n]!=n)n=up[n]=up[up[n]];return n;}
+   for(int n=0;n<points.Length;n++){var key=Vector3Int.RoundToInt(points[n]*500);if(!root.TryGetValue(key,out at[n])){at[n]=up.Count;root[key]=at[n];up.Add(up.Count);}}
+   for(int n=0;n<order.Length;n+=3){int a=Find(at[order[n]]);up[Find(at[order[n+1]])]=a;up[Find(at[order[n+2]])]=a;}
+   var size=new Dictionary<int,int>();for(int n=0;n<order.Length;n+=3){int a=Find(at[order[n]]);size[a]=size.GetValueOrDefault(a)+1;}
+   var keep=new List<int>();for(int n=0;n<order.Length;n+=3)if(size[Find(at[order[n]])]!=144)keep.AddRange(new[]{order[n],order[n+1],order[n+2]});
+   if(keep.Count==order.Length)continue;var next=Object.Instantiate(mesh);next.name=mesh.name;next.triangles=keep.ToArray();next.RecalculateBounds();EditorUtility.CopySerialized(next,mesh);EditorUtility.SetDirty(mesh);Object.DestroyImmediate(next);report.Add("breakwater: "+(order.Length-keep.Count)/432+" smooth stones removed");
+  }
  }
  static void Wilds(Transform city){
   var root=Group(city,"Mountains and forest");var model=Place(root,"Wilds",Vector3.zero,0,"Wilds");bool land=false;
@@ -198,7 +262,22 @@ public static class CityDistricts
    // The camera reads this surface so it never sinks into a hillside. Clicks pass through it.
    land=true;r.name=BusinessGameBridge.MountainLand;r.sharedMaterial=WildLand();r.gameObject.layer=2;r.gameObject.AddComponent<MeshCollider>().sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;
   }
-  if(!land)throw new InvalidOperationException("Mountain land missing.");Forest(root);report.Add("mountains "+Extent(model).size);
+  if(!land)throw new InvalidOperationException("Mountain land missing.");Lake(root);Forest(root);report.Add("mountains "+Extent(model).size);
+ }
+ // The lake: a sheet that knows how deep it is everywhere, so the banks turn clear and the middle dark. Place and level are LAKE in tools/build-wilds.py.
+ static void Lake(Transform root){
+  const float x0=-240,z0=-512,level=4,cell=3;const int w=71,h=59;var land=root.GetComponentInChildren<MeshCollider>();Physics.SyncTransforms();
+  var points=new Vector3[w*h];var deep=new Vector2[w*h];
+  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+   var p=new Vector3(x0+i*cell,level,z0+j*cell);points[j*w+i]=p;float ground=land.Raycast(new Ray(p+Vector3.up*200,Vector3.down),out var hit,400)?hit.point.y:level+5;deep[j*w+i]=new(level-ground,0);
+  }
+  var faces=new List<int>();for(int j=0;j<h-1;j++)for(int i=0;i<w-1;i++){int a=j*w+i;if(Mathf.Max(deep[a].x,deep[a+1].x,deep[a+w].x,deep[a+w+1].x)<-.6f)continue;faces.AddRange(new[]{a,a+w,a+1,a+1,a+w,a+w+1});}
+  if(faces.Count<2000||deep.Max(d=>d.x)<1.5f)throw new InvalidOperationException("The lake has no bed: "+faces.Count+" "+deep.Max(d=>d.x));
+  string path=Folder+"/Lake-water.asset",skin="Assets/ComparisonPrepared/Districts/City-lake.mat";var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);if(!mesh){mesh=new Mesh();AssetDatabase.CreateAsset(mesh,path);}
+  mesh.Clear();mesh.name="Lake water";mesh.vertices=points;mesh.uv=deep;mesh.triangles=faces.ToArray();mesh.RecalculateNormals();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
+  var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Prototype/Scripts/LakeWater.shader");var m=AssetDatabase.LoadAssetAtPath<Material>(skin);if(!m){m=new Material(shader);AssetDatabase.CreateAsset(m,skin);}m.shader=shader;m.SetTexture("_RippleMap",AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Prototype/Detailed/Textures/CoastalRipples.png"));EditorUtility.SetDirty(m);
+  var o=new GameObject("Lake water",typeof(MeshFilter),typeof(MeshRenderer));o.layer=2;o.transform.SetParent(root,false);o.GetComponent<MeshFilter>().sharedMesh=mesh;var r=o.GetComponent<MeshRenderer>();r.sharedMaterial=m;r.shadowCastingMode=ShadowCastingMode.Off;
+  report.Add("lake "+faces.Count/3+" triangles, "+deep.Max(d=>d.x).ToString("0.0")+" m deep");
  }
  // The open land has its own material so the layered ground noise covers it and nothing else.
  internal static Material WildLand(){
@@ -209,8 +288,21 @@ public static class CityDistricts
   EditorUtility.SetDirty(m);return m;
  }
  [Serializable] sealed class ForestPlan{public string[] kinds;public float[] far,trees;}
+ // Poisson disc spacing: natural, but no two trunks share a spot. Tall trees choose first; ferns may still crowd round them.
+ static bool[] Spaced(ForestPlan plan){
+  float Gap(int kind)=>plan.kinds[kind] is "Fern" or "Bush" or "Taro"?.8f:plan.kinds[kind] is "Banana" or "PalmLow"?1.6f:3;
+  int count=plan.trees.Length/5;var keep=new bool[count];var cells=new Dictionary<(int,int),List<(float x,float z,float gap)>>();
+  foreach(int n in Enumerable.Range(0,count).OrderByDescending(n=>Gap((int)plan.trees[n*5]))){
+   float x=plan.trees[n*5+1],z=plan.trees[n*5+3],gap=Gap((int)plan.trees[n*5]);int cx=Mathf.FloorToInt(x/3),cz=Mathf.FloorToInt(z/3);bool free=true;
+   for(int a=-1;a<=1&&free;a++)for(int b=-1;b<=1&&free;b++)if(cells.TryGetValue((cx+a,cz+b),out var near))foreach(var o in near){float need=Mathf.Min(gap,o.gap);if((o.x-x)*(o.x-x)+(o.z-z)*(o.z-z)<need*need){free=false;break;}}
+   if(!free)continue;keep[n]=true;if(!cells.TryGetValue((cx,cz),out var list))cells[(cx,cz)]=list=new();list.Add((x,z,gap));
+  }
+  return keep;
+ }
  static void Forest(Transform root){
   var plan=JsonUtility.FromJson<ForestPlan>(File.ReadAllText(Art+"forest.json"));
+  // The palms on the beach use the forest's instancing and detail levels.
+  var beach=JsonUtility.FromJson<BeachPlan>(File.ReadAllText(Art+"beach.json"));int palm=Array.IndexOf(plan.kinds,"Palm");plan.trees=plan.trees.Concat(beach.palms.SelectMany(p=>new[]{palm,p.x,p.y,p.z,p.scale*.62f})).ToArray();
   string path="Assets/ComparisonPrepared/Districts/City-forest.mat";var leaf=Skin("leaf");var material=AssetDatabase.LoadAssetAtPath<Material>(path);
   if(!material){material=new Material(leaf);AssetDatabase.CreateAsset(material,path);}else material.CopyPropertiesFromMaterial(leaf);
   material.name="City-forest";material.enableInstancing=true;EditorUtility.SetDirty(material);
@@ -220,10 +312,11 @@ public static class CityDistricts
     var found=source.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f=>f.name.Contains("LOD"+level));if(found)return found.sharedMesh;}
    throw new InvalidOperationException("Forest tree missing: "+k+" level "+level);}).ToArray()}).ToArray();
   var tiles=new Dictionary<(int,int,int),List<Vector4>>();
-  for(int i=0;i<plan.trees.Length;i+=5){float x=plan.trees[i+1],z=plan.trees[i+3];var key=(Mathf.FloorToInt(x/110),Mathf.FloorToInt(z/110),(int)plan.trees[i]);
+  var standing=Spaced(plan);
+  for(int i=0;i<plan.trees.Length;i+=5){if(!standing[i/5])continue;float x=plan.trees[i+1],z=plan.trees[i+3];var key=(Mathf.FloorToInt(x/110),Mathf.FloorToInt(z/110),(int)plan.trees[i]);
    if(!tiles.TryGetValue(key,out var list))tiles[key]=list=new();list.Add(new Vector4(x,plan.trees[i+2],z,plan.trees[i+4]));}
   forest.tiles=tiles.Select(t=>{var box=new Bounds(t.Value[0],Vector3.zero);foreach(var p in t.Value){box.Encapsulate(new Bounds((Vector3)p+Vector3.up*10*p.w,new Vector3(18,21,18)*p.w));}return new ForestTrees.Tile{kind=t.Key.Item3,trees=t.Value.ToArray(),bounds=box};}).ToArray();
-  report.Add("forest trees "+plan.trees.Length/5+" in "+forest.tiles.Length+" tiles");
+  report.Add("forest trees "+standing.Count(s=>s)+" of "+plan.trees.Length/5+" kept apart, in "+forest.tiles.Length+" tiles");
  }
  // The runtime template expects a nose along -X; tools/build-transport.py builds it along -Z.
  internal static GameObject Airliner(string name){

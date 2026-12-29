@@ -108,14 +108,7 @@ public sealed partial class BusinessGameBridge
                 ShowShelfStock(room.stock,stock.Where(s=>s.category!="Produce").ToArray());
                 ShowShelfStock(room.fresh,stock.Where(s=>s.category=="Produce").ToArray());
                 var live=new HashSet<string>();
-                foreach(var visitor in (state?.visitors??Array.Empty<BusinessVisitor>()).Take(12)){
-                    string id="visitor-"+visitor.id;live.Add(id);
-                    int slot=Math.Abs(visitor.seed)%6;
-                    var at=new Vector3(-5.7f+(slot%3)*6.1f,.44f,-2+slot/3*3);
-                    if(visitor.basket)at=new(-7.1f+slot%2*4,.44f,-5.3f);
-                    var actor=Actor(id,at,false,180,slot,visitor.cast,room.root.transform,room.people,state.speed);
-                    actor.Direct(at);
-                }
+                Shoppers((state?.visitors??Array.Empty<BusinessVisitor>()).Take(12).ToArray(),2,0,live,room.root.transform,room.people,state?.speed??0);
                 RemovePeople(live,room.people);
             }
         }

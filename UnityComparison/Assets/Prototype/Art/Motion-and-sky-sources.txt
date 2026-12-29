@@ -1,0 +1,19 @@
+Bite Tycoon recorded movement and photographed skies
+
+MOVEMENT (Resources/PeopleMotion.bytes)
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+Free for use in research and commercial projects worldwide.
+Clips: 07_01 08_01 08_04 13_23 18_08 40_10 69_72 70_01 75_17 77_02 79_12 79_38 126_03 126_10
+BVH versions: https://github.com/meshula/cmu-mocap
+Rebuild: python -I tools/build-motion.py <folder with the clips> <output> <preview picture>
+
+SKIES (Resources/Sky-*.jpg.bytes, Resources/Skies.json)
+Poly Haven, CC0. https://polyhaven.com
+day kloofendal_48d_partly_cloudy_puresky, evening belfast_sunset_puresky,
+rain kloofendal_overcast_puresky, night qwantani_night_puresky
+Rebuild: tools/build-sky.py
+
+VEHICLES AND BOATS
+Original, unbranded models and part pictures made for this project:
+tools/props_kit.py, build-props.py, build-transport.py, build-vehicle-finish.py, build-vehicle-details.py

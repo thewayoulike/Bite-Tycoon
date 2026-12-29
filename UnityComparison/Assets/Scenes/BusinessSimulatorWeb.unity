@@ -151,6 +151,7 @@ MonoBehaviour:
   seaShader: {fileID: 4800000, guid: eb8033116ffeb2340944b5e2974c104a, type: 3}
   hazeShader: {fileID: 4800000, guid: 7807a8bd76c742e409aa48fa5a6ab1df, type: 3}
   seaNormals: {fileID: 2800000, guid: f5615c57796c9334b8d6a945ed3c85c1, type: 3}
+  signalModel: {fileID: 165366900911668582, guid: 0c7f94d85b022974fab4e20f97a721fd, type: 3}
   viewCamera: {fileID: 1672632993}
   restaurantExterior: {fileID: 0}
   restaurantInterior: {fileID: 6789788916940355437, guid: 320d7bda6b42eb04f99a7adce036e68c, type: 3}
@@ -168,16 +169,31 @@ MonoBehaviour:
   treePrefab: {fileID: 2750903758641383746, guid: cb888c367342dfc4f849ee64e977a3ea, type: 3}
   vehiclePrefabs:
   - {fileID: 1698136700920436729, guid: 54a5886e9e3146b4b9804afa7b211478, type: 3}
+  - {fileID: 3008639625124655744, guid: 39f60a9864b081e428d5046048931e6a, type: 3}
+  - {fileID: 3185083010195919975, guid: 85987b676b3be584e859d72bfc861aec, type: 3}
   - {fileID: 2872701055944013306, guid: 6533be00ca3a6974ebf53494e1cb6faa, type: 3}
+  - {fileID: 7385951920512258468, guid: de0a27ed14091c0488a12a585607239c, type: 3}
+  - {fileID: 283201853348754881, guid: e1a6c8be2fd2e8041b59e4459fe8b06e, type: 3}
+  - {fileID: 1336679705397895737, guid: ac2a6e22f95234e42b3a537c36cf2bcb, type: 3}
+  - {fileID: 974632240085182733, guid: 969c7eb763fda064893babf019ea89a0, type: 3}
+  - {fileID: 5711017935394376479, guid: 6c3572b43f3102e4eb190dc9237accac, type: 3}
   - {fileID: 1738165688756127990, guid: e3adf08cf69eee64995cddef3e333c22, type: 3}
-  - {fileID: 1988016226320281206, guid: 92415bcc0791c7546bf40abde4f454d7, type: 3}
-  - {fileID: 3934686118316829069, guid: 15ad44dea63bf1b4c987aaa20294f616, type: 3}
-  - {fileID: 4878991307307175760, guid: ed3fd3c25d8581e459d8fd919c265cc6, type: 3}
   - {fileID: 7699031089677333996, guid: 5d8049bd0bd98994d94b9600aec8c17e, type: 3}
-  - {fileID: 337570238376208506, guid: c08ac9876fcf7aa46ad81b313ddb8c41, type: 3}
+  - {fileID: 7233807946346489669, guid: 946be77bc6937ed4bac748b06c9d0aa9, type: 3}
+  - {fileID: 5448725261052922472, guid: a9d2c23bfcd613a4c90ec1be15f5f041, type: 3}
+  - {fileID: 1832931323726582273, guid: 4b7804ed5e7ea8843bcc4f0c5d5e3313, type: 3}
+  - {fileID: 1988016226320281206, guid: 92415bcc0791c7546bf40abde4f454d7, type: 3}
+  - {fileID: 678565018580660503, guid: 0989e85ea58a6524291a93f6fd72715a, type: 3}
+  - {fileID: 433952779402741161, guid: f0fea8a699b0a1143afff91b820c4a4e, type: 3}
   - {fileID: 4800672847393053009, guid: 6b78416c986a54349bd95ab59c6e940a, type: 3}
+  - {fileID: 1471349693420785125, guid: fd08b136ee9d7ae489bbc68dba355a5d, type: 3}
+  - {fileID: 974632240085182733, guid: 969c7eb763fda064893babf019ea89a0, type: 3}
+  - {fileID: 201124523622029853, guid: 6e50749311a736947a66795944a6fa97, type: 3}
+  - {fileID: 1804108409001859447, guid: 1d61b5bbd7aacaa45bf9876e18ea4e1b, type: 3}
+  - {fileID: 337570238376208506, guid: c08ac9876fcf7aa46ad81b313ddb8c41, type: 3}
+  - {fileID: 4078514984588879709, guid: f3aed6293a360794d85ed8db687b14bf, type: 3}
   - {fileID: 8348100573805205502, guid: b096148337cef704e9999911672f65bd, type: 3}
-  - {fileID: 3842405811773059248, guid: 210b213ef8185334d959e4b324113326, type: 3}
+  - {fileID: 4925057730772018947, guid: 4dd1cdd16ee27a941b2256d31564fe87, type: 3}
   plaster: {fileID: 2100000, guid: 6081c955a4c8859488913444feda1e14, type: 2}
   brick: {fileID: 2100000, guid: 0ecbba8f12f75c444939eb993ccd61db, type: 2}
   wood: {fileID: 2100000, guid: 5c2cbb0479e8b6c4ba01ed5a9d88c18e, type: 2}
@@ -252,9 +268,9 @@ MonoBehaviour:
   - {fileID: 3058366150218574732, guid: 09939b849e1cdbd499d27b6ad6d20edd, type: 3}
   - {fileID: 3244581802703244902, guid: d945a4bda28c4ab4ea5f0ddbf37f2038, type: 3}
   comparisonBoats:
-  - {fileID: 4787639537105511760, guid: 0ce88fc3af1a3374ba8515290f2e8a1a, type: 3}
-  - {fileID: 5673201110446431906, guid: aa9e4f81a1696fb4484e54fe250168c6, type: 3}
-  - {fileID: 2875878065242913229, guid: 2f6ca4575dffecb49a1a8bc3dd494418, type: 3}
+  - {fileID: 3650748044893583786, guid: 88a641f527a2ae846aada29383fa1f1d, type: 3}
+  - {fileID: 2270865501167394700, guid: 0b917503daa4a67408df5490a6c99036, type: 3}
+  - {fileID: 9056258547112947700, guid: 23490cd123f463b46b5d81ae2a086afa, type: 3}
   comparisonPlane: {fileID: 1952738990972616973, guid: b94edfbd033e96e46852755e9b54c6d1, type: 3}
   secondPlane: {fileID: 3483264379645521739, guid: e21811152e345c14db559ac30602d4a4, type: 3}
   comparisonTruck: {fileID: 1969651490443947831, guid: d3542788d35157f4d915d82b3158bdbf, type: 3}

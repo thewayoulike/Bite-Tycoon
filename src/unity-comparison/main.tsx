@@ -1,4 +1,4 @@
-import {StrictMode,useEffect,useState} from 'react';
+import {Fragment,useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from '../App';
 import {newGame} from '../empire/newGame';
@@ -65,7 +65,8 @@ if(play&&!preview&&!legacy){
   if(result==='invalid')problem='Your current save could not be read. It has been preserved; no replacement game was created.';
  }catch{problem='Saving is unavailable or browser storage is full. Allow local storage or free some space, then reload.';}
 }
-if(!legacy)createRoot(document.getElementById('root')!).render(<StrictMode>{!play?<Dashboard/>:problem?<main className="comparison-page"><h1>Your save needs attention.</h1><p role="alert">{problem}</p><button onClick={()=>location.reload()}>Try again</button><a href="/?saves=1">Saved games</a></main>:<>
+// Not in StrictMode: it runs every game step and every screen update twice, ten times a second.
+if(!legacy)createRoot(document.getElementById('root')!).render(<Fragment>{!play?<Dashboard/>:problem?<main className="comparison-page"><h1>Your save needs attention.</h1><p role="alert">{problem}</p><button onClick={()=>location.reload()}>Try again</button><a href="/?saves=1">Saved games</a></main>:<>
  <App prototype={preview} WorldComponent={UnityGameWorld} gameOptions={{saveKey:comparisonSaveKey(mode),startingEmpire:newGame(mode),persist:!preview}} startScreen={{
   sandboxHref:'/?mode=sandbox',
   savedGamesHref:'/?saves=1',
@@ -73,4 +74,4 @@ if(!legacy)createRoot(document.getElementById('root')!).render(<StrictMode>{!pla
   onNewCareer:()=>{try{replaceComparisonSave(localStorage,'fast-track',JSON.stringify(newGame('fast-track')));location.assign('/?mode=fast-track');}catch(e){alert(e instanceof Error?e.message:'Could not save the new career.');}},
  }}/>
  <a className="comparison-game-badge" href="/?saves=1">{saveMessage} · Saved games ↗</a>
- </>}</StrictMode>);
+ </>}</Fragment>);

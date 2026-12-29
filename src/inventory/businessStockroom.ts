@@ -3,7 +3,7 @@ import {expandedStorage} from '../career/storage';
 import {productUnlocked,storageCapacity,envelopeRemaining,markEnvelopeSpent,reconcileStoreStock,storeLevel,basketQuantity} from '../empire/supermarket';
 import {advanceHotelLaundry} from '../empire/hotelLaundry';
 import {Business,Property,ExpansionState,businessSupplies,propertyById} from '../prototype/expansionModel';
-import {RETAIL_PRODUCTS,retailProductFloor,retailPrice,retailStockLevel,retailDailyDemand,retailStockTarget,recommendedRetailBudget} from '../empire/retail';
+import {RETAIL_PRODUCTS,retailProductFloor,retailPrice,retailStockLevel,retailDailyDemand,retailStockTarget,retailReorderPoint,SUPERMARKET_MAX_BUDGET,recommendedRetailBudget} from '../empire/retail';
 import {retailStorage} from '../empire/retailRange';
 import {protectedObligations} from '../empire/cashProtection';
 import {weatherForDay,weatherDemand} from '../empire/weather';
@@ -23,7 +23,7 @@ export function ensureBusinessStockroom(p:Property,b:Business,week:number,day:nu
 export function businessStockViews(p:Property,b:Business,s:ExpansionState){
  const defs=businessStockDefinitions(p,b),supplies=businessSupplies(p,b),inventory=b.retail?.stock??Object.fromEntries(supplies.map(i=>[i.id,i.quantity])),weather=weatherDemand(p.kind,weatherForDay(s.week,s.day,s.weatherSeed).kind).visits;
  const units=b.venue?.units??[],committed=b.lodging?.bookings.filter(v=>['reserved','waiting'].includes(v.status)).length??0,occupied=units.filter(u=>u.occupied).length,dirtyRooms=units.filter(u=>u.dirty).length;
- const protectedCash=protectedObligations(p,b,s).total,freeCash=Math.max(0,b.cash-protectedCash-(b.manager?.reserve??0)),budget=Math.max(0,(b.manager?.budget??0)-(b.manager?.spent??0));
+ const protectedCash=protectedObligations(p,b,s).total,freeCash=Math.max(0,b.cash-protectedCash-(b.manager?.reserve??(autoOrders(b)?AUTO_ORDER_RESERVE:0))),budget=Math.max(0,(b.manager?.budget??0)-(b.manager?.spent??0));
  return defs.map(def=>{
    let reserved=0,dailyUse=1;
    if(b.retail){
@@ -35,7 +35,7 @@ export function businessStockViews(p:Property,b:Business,s:ExpansionState){
      dailyUse=Math.max(1,(occupied+committed+units.length*.2)*(def.id==='stock-2'?2:def.id==='stock-5'?.15:1));
    }else if(p.kind==='apartments'){reserved=b.lodging?.issues.filter(i=>i.kind==='repair'&&!i.resolved&&i.supplyId===def.id).length??0;dailyUse=def.id==='stock-5'?Math.max(.1,occupied*.03):def.id==='stock-3'||def.id==='stock-4'?Math.max(.3,occupied*.1):Math.max(1,units.length*.4+occupied*.25);if(def.id==='stock-1')reserved+=dirtyRooms*2;}else{reserved=def.name.includes('Cleaning')?dirtyRooms*2:def.name.includes('Repair')?units.filter(u=>(u.condition??100)<65).length*2:committed;dailyUse=Math.max(1,units.length*.4+occupied*.25);}
    const target=b.retail?retailStockTarget(def.id,dailyUse):Math.ceil(dailyUse*2),legacyMin=b.lodging?.targets[def.id];
-   return stockView({def,room:b.stockroom,stock:inventory[def.id]??0,batches:b.retail?.batches?.[def.id]??b.stockroom?.batches?.[def.id]??((inventory[def.id]??0)>0?[{qty:inventory[def.id],costPerUnit:def.cost}]:[]),reserved,dailyUse,target:legacyMin===undefined?target:Math.max(target,legacyMin+1),minimum:legacyMin,approved:!b.retail||b.retail.shelves.includes(def.id),manager:!!b.manager,enabled:!!b.manager?.enabled,budget:b.retail?Math.min(budget,envelopeRemaining(b,def.id,s.week)):budget,freeCash});
+   return stockView({def,room:b.stockroom,stock:inventory[def.id]??0,batches:b.retail?.batches?.[def.id]??b.stockroom?.batches?.[def.id]??((inventory[def.id]??0)>0?[{qty:inventory[def.id],costPerUnit:def.cost}]:[]),reserved,dailyUse,target:legacyMin===undefined?target:Math.max(target,legacyMin+1),minimum:b.retail?retailReorderPoint(def.id,target):legacyMin,approved:!b.retail||b.retail.shelves.includes(def.id),manager:!!b.manager||autoOrders(b),enabled:!!b.manager?.enabled||autoOrders(b),budget:autoOrders(b)?Infinity:b.retail?Math.min(budget,envelopeRemaining(b,def.id,s.week)):budget,freeCash});
  });
 }
 export function orderBusinessStock(s:ExpansionState,id:string,itemId:string,qty:number,mode:DeliveryMode='standard',automatic=false):ExpansionState{
@@ -78,6 +78,22 @@ export function setBusinessReorder(s:ExpansionState,id:string,itemId:string,rule
  let room=b.stockroom!;if(rule)room=changeRule(room,def,rule);else{const rules={...room.rules};delete rules[itemId];room={...room,rules};}
  return {...s,businesses:{...s.businesses,[id]:{...b,stockroom:room}}};
 }
+export const AUTO_ORDER_RESERVE=150;
+/** A supermarket without a purchasing manager still reorders its shelves every day, unless that is switched off. */
+export const autoOrders=(b:Business)=>!!b.retail?.store&&!b.manager&&b.retail.store.autoOrder!==false;
+export function setAutoOrders(s:ExpansionState,id:string,on:boolean):ExpansionState{
+ const b=s.businesses[id];if(!b?.retail?.store)return s;
+ return manageBusinessStockroom({...s,businesses:{...s.businesses,[id]:{...b,retail:{...b.retail,store:{...b.retail.store,autoOrder:on}}}}},id,true);
+}
+function orderWithoutManager(s:ExpansionState,id:string,force:boolean):ExpansionState{
+ const p=propertyById(id)!,b=ensureBusinessStockroom(p,s.businesses[id],s.week,s.day);
+ if(!force&&b.stockroom!.lastManagerDay===stockDay(s.week,s.day))return s;
+ // The same careful buying as a manager's, on borrowed rules: bills and a cash buffer stay protected.
+ const store=b.retail!.store!,spent=store.budgetWeek===s.week?store.spent.grocery+store.spent.electronics:0;
+ const ordered=manageBusinessStockroom({...s,businesses:{...s.businesses,[id]:{...b,manager:{enabled:true,auto:true,budget:SUPERMARKET_MAX_BUDGET,spent,reserve:AUTO_ORDER_RESERVE}}}},id,force);
+ const {manager,...done}=ordered.businesses[id];
+ return {...ordered,businesses:{...ordered.businesses,[id]:{...done,ledger:done.ledger.map(e=>e.label.startsWith('Manager: ')&&!b.ledger.includes(e)?{...e,label:'Auto-restock: '+e.label.slice(9)}:e),retail:{...done.retail!,store:{...done.retail!.store!,budgets:store.budgets}}}}};
+}
 /** With the automatic budget, buying follows the products on the shelves; bills and the cash buffer stay protected. */
 function autoBudget(b:Business):Business{
  if(!b.retail?.store||!b.manager?.auto)return b;
@@ -86,6 +102,7 @@ function autoBudget(b:Business):Business{
  return {...b,manager:{...b.manager,budget},retail:{...b.retail,store:{...b.retail.store,budgets:{grocery:budget,electronics:budget}}}};
 }
 export function manageBusinessStockroom(s:ExpansionState,id:string,force=false):ExpansionState{
+ if(s.businesses[id]&&autoOrders(s.businesses[id]))return orderWithoutManager(s,id,force);
  const p=propertyById(id)!,b=s.businesses[id]&&autoBudget(s.businesses[id]);if(!b?.stockroom||!b.manager?.enabled||crewPower(ensureCrew(p,b),'manager',(8+(b.venue?.clock??0)*7*24/180)%24,1)<=0)return s;
  const day=stockDay(s.week,s.day);if(!force&&b.stockroom.lastManagerDay===day)return s;
  let next={...s,businesses:{...s.businesses,[id]:{...b,stockroom:{...b.stockroom,lastManagerDay:day}}}};

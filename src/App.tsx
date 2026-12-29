@@ -250,7 +250,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                   {nonFood?(shownProperty.kind==='shop'?`Level ${district.businesses[shownId].retail?.store?.level??1} · ${district.businesses[shownId].retail?.shelves.length??0} selected products · ${district.businesses[shownId].retail?.electronicsUnlocked?'2 floors':'ground floor'}`:`${district.businesses[shownId].venue?.units.length || shownProperty.capacity} ${shownProperty.kind==='plaza'?'shops':shownProperty.unit}`):`Tables: ${occupiedTables} / ${state.tables.length}`}
                 </span>
                 <span>
-                  {nonFood?'Own staff · own inventory':`• ${state.staff.chefs} Chefs • ${state.staff.waiters} Waiters`}
+                  {nonFood?'Own staff · own inventory':`• ${state.staff.chefs} ${state.staff.chefs===1?'Chef':'Chefs'} • ${state.staff.waiters} ${state.staff.waiters===1?'Waiter':'Waiters'}`}
                 </span>
               </div>
             </div>

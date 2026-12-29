@@ -148,6 +148,7 @@ public sealed partial class BusinessGameBridge
             }
         }
         foreach(var renderer in sign.GetComponentsInChildren<Renderer>()){renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;}
+        MergeBoxes(sign);var loose=root.Find("Neon window badge");if(loose)MergeBoxes(loose);
     }
     void NeonHalo(Transform parent,float width,float height,string hex,float z=-.1f){
         string key=hex+":"+width.ToString("F2")+":"+height;

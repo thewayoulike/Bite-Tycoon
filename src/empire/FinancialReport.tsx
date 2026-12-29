@@ -26,9 +26,11 @@ const End=({label,value}:Line)=><div className="pc-end"><span>{label}</span><str
 /** The financial screen of every building: headline figures, wages, the same three statements side by side,
  * the same key figures, and then whatever only this kind of business has. */
 export function FinancialReport({p,b,state,restaurant}:Props){
- const[chosen,setPeriod]=useState<Period>('week');
+ const[chosen,setPeriod]=useState<Period|null>(null);
  const st=businessStatement(p,b,state,restaurant),week=weeklyProfitLoss(p,b,state,restaurant?.state),last=state.closedWeek?.reports.find(r=>r.id===p.id);
- const period=chosen==='last'&&!last?'week':chosen,report=period==='last'?last!:week;
+ // Before a week starts its page is all zeros; open on the week that just ended.
+ const quiet=Math.abs(week.revenue)<.005&&Math.abs(week.profit)<.005,wanted=chosen??(quiet?'last':'week');
+ const period=wanted==='last'&&!last?'week':wanted,report=period==='last'?last!:week;
  const all=period==='all',revenue=all?st.totalRevenue:report.revenue,profit=all?st.profit:report.profit;
  const heading=all?'Since opening':`Week ${report.week}`;
  const due=restaurant?restaurant.state.pendingPayroll.filter(pay=>restaurant.state.week>pay.dueWeek||(restaurant.state.week===pay.dueWeek&&restaurant.state.time>=300/7)).reduce((n,pay)=>n+pay.amount,0)

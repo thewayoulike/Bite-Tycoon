@@ -51,8 +51,8 @@ public static class MallCampusSetup
    var model=Object.Instantiate(source,root);
    foreach(var r in model.GetComponentsInChildren<MeshRenderer>()){
     string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];
-    r.sharedMaterial=key is "paving" or "road" or "marks"?Shared(key):CityLookSetup.Surface(key);
-    r.shadowCastingMode=key is "paving" or "road" or "marks"?ShadowCastingMode.Off:ShadowCastingMode.On;
+    r.sharedMaterial=key is "paving" or "road" or "marks"?Shared(key):key=="clear"?ClearGlass():CityLookSetup.Surface(key=="solid"?"clean":key);
+    r.shadowCastingMode=key is "paving" or "road" or "marks" or "clear"?ShadowCastingMode.Off:ShadowCastingMode.On;
     // BusinessWalkSurface finds walkable ground by these names.
     r.name=key=="paving"?"Mall campus paving":key=="road"?"Mall campus roads road":"Mall campus "+key;
    }
@@ -63,11 +63,11 @@ public static class MallCampusSetup
     var file=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prototype/Art/CityLook/Mall"+part+".glb");if(!file)throw new InvalidOperationException("Run tools/build-mall-building.py first.");
     var building=new GameObject(part=="Hall"?"Mall hall":"Mall wing").transform;building.SetParent(city.transform,false);var body=Object.Instantiate(file,building);
     foreach(var r in body.GetComponentsInChildren<MeshRenderer>()){
-     string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=key=="clear"?ClearGlass():CityLookSetup.Surface(key);
+     string key=r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0];r.sharedMaterial=key=="clear"?ClearGlass():CityLookSetup.Surface(key=="solid"?"clean":key); // New, well-kept walls: no cracks.
      r.shadowCastingMode=key=="clear"?ShadowCastingMode.Off:ShadowCastingMode.On;r.name=building.name+" "+key;
     }
     var parts=building.GetComponentsInChildren<Renderer>();var extent=parts[0].bounds;foreach(var r in parts)extent.Encapsulate(r.bounds);
-    if(part=="Wing"?extent.min.x<10||extent.max.x>34.3f:extent.min.x< -34.3f||extent.max.x>17.5f||extent.max.z> -57)throw new InvalidOperationException("Mall "+part+" is misplaced: "+extent);
+    if(part=="Wing"?extent.min.x<10||extent.max.x>34.3f:extent.min.x< -34.3f||extent.max.x>18.2f||extent.max.z> -57)throw new InvalidOperationException("Mall "+part+" is misplaced: "+extent);
    }
    void Sign(string text,Vector3 at,float width,float height,float yaw,Color colour){
     var sign=new GameObject("Mall sign / "+text).transform;sign.SetParent(root,false);

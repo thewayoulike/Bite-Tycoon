@@ -24,6 +24,9 @@ def rgb(h):
 
 def mul(c, k): return tuple(min(1, x * k) for x in c)
 
+# Real edges are never knife sharp: boxes get a small bevel that catches the light. Heavy scenes set this to 0.
+CHAMFER = .05
+
 class Kit:
     def __init__(self, name, seed=1):
         self.name, self.parts, self.rnd = name, {}, random.Random(seed)
@@ -39,18 +42,32 @@ class Kit:
         a, b = [(2, 1), (0, 2), (0, 1)][ax]
         base = len(verts)
         for i in order:
-            verts.append(v[i]); cols.append(mul(c, shades[i] if shades else 1)); uvs.append((v[i][a] / 2, v[i][b] / 2))
+            verts.append(v[i]); cols.append(mul(c, shades[i] if shades else 1)); uvs.append(uv[i] if uv else (v[i][a] / 2, v[i][b] / 2))
         faces.append(tuple(range(base, base + len(v))))
 
     def box(self, at, size, color, mat="solid", ground=1, bottom=False, turn=0):
         """ground < 1 darkens the lower edge, giving soft contact shading."""
         x, y, z = at; w, h, d = (s / 2 for s in size)
         ca, sa = math.cos(turn), math.sin(turn)
+        if CHAMFER and min(size) >= .09 and max(size) >= .45 and mat in ("solid", "masonry", "soft", "paint", "tint"): return self.bevelled(at, size, color, mat, ground, bottom, ca, sa)
         P = lambda i, j, k: (x + i * w * ca - k * d * sa, y + j * h, z + i * w * sa + k * d * ca)
         for f in (((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)), ((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)),
                   ((-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)), ((1, -1, -1), (1, -1, 1), (1, 1, 1), (1, 1, -1)),
                   ((-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1))) + ((((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)),) if bottom else ()):
             self.poly([P(*p) for p in f], color, mat, at, [ground if p[1] < 0 else 1 for p in f])
+
+    def bevelled(self, at, size, color, mat, ground, bottom, ca, sa):
+        x, y, z = at; w, h, d = (s / 2 for s in size); c = min(CHAMFER, min(size) * .2)
+        P = lambda i, j, k: (x + i * ca - k * sa, y + j, z + i * sa + k * ca); lo = -h + (c if bottom else 0)
+        def face(pts): self.poly([P(*p) for p in pts], color, mat, at, [ground if p[1] < 0 else 1 for p in pts])
+        for s in (-1, 1):
+            face([(-w + c, lo, s * d), (w - c, lo, s * d), (w - c, h - c, s * d), (-w + c, h - c, s * d)]); face([(s * w, lo, -d + c), (s * w, lo, d - c), (s * w, h - c, d - c), (s * w, h - c, -d + c)])
+            for t in (-1, 1): face([(s * w, lo, t * (d - c)), (s * (w - c), lo, t * d), (s * (w - c), h - c, t * d), (s * w, h - c, t * (d - c))])
+        for e in (1, -1) if bottom else (1,):
+            face([(-w + c, e * h, -d + c), (w - c, e * h, -d + c), (w - c, e * h, d - c), (-w + c, e * h, d - c)])
+            for s in (-1, 1):
+                face([(-w + c, e * (h - c), s * d), (w - c, e * (h - c), s * d), (w - c, e * h, s * (d - c)), (-w + c, e * h, s * (d - c))]); face([(s * w, e * (h - c), -d + c), (s * w, e * (h - c), d - c), (s * (w - c), e * h, d - c), (s * (w - c), e * h, -d + c)])
+                for t in (-1, 1): face([(s * w, e * (h - c), t * (d - c)), (s * (w - c), e * (h - c), t * d), (s * (w - c), e * h, t * (d - c))])
 
     def tube(self, at, r, h, color, n=8, top=None, mat="solid"):
         x, y, z = at; t = r if top is None else top
@@ -103,14 +120,24 @@ class Side:
     def box(self, u, y, o, su, sy, so, color, mat="solid", **kw):
         self.k.box(self.p(u, y, o), (su, sy, so) if self.which in "FB" else (so, sy, su), color, mat, **kw)
     def pane(self, u, y, o, su, sy, color, mat="glass"):
-        a, b = su / 2, sy / 2
+        a, b = su / 2, sy / 2; uv = None
+        if mat in ("glass", "lit"):
+            # Each pane knows its width, height and a number of its own, so the shader can put a room behind it (BuildingGlass.hlsl).
+            tag = int(abs(math.sin(u * 12.9 + y * 78.2 + self.o[0] * 3.7 + self.o[1] * 9.1)) * 997) % 16 + 16 * min(40, round(sy * 4)); across = min(60, max(1, round(su * 4)))
+            uv = [(40 * (tag + 1) + x, 40 * (across + 1) + v) for x, v in ((-a, -b), (a, -b), (a, b), (-a, b))]
         self.k.poly([self.p(u - a, y - b, o), self.p(u + a, y - b, o), self.p(u + a, y + b, o), self.p(u - a, y + b, o)],
-                    color, mat, self.p(u, y, o - 1), [.82, .82, 1.12, 1.12])
+                    color, mat, self.p(u, y, o - 1), [.82, .82, 1.12, 1.12], uv)
     def awning(self, u, y, width, color, reach=1.15, drop=.55):
-        a = width / 2; q = [self.p(u - a, y, .02), self.p(u + a, y, .02), self.p(u + a, y - drop, reach), self.p(u - a, y - drop, reach)]
-        low = [self.p(u - a, y - drop - .2, reach), self.p(u + a, y - drop - .2, reach)]
-        c = self.p(u, y - 1.5, 0)
-        self.k.poly(q, color, center=c); self.k.poly([q[3], q[2], low[1], low[0]], mul(rgb(color), .86), center=c)
+        """Striped canvas over a frame: it sags a little, has thickness, closed ends and a scalloped edge."""
+        n = max(4, round(width / .34)); n += n % 2; c = self.p(u, y - 1.6, .3); main = rgb(color) if isinstance(color, str) else color; pale = rgb("#f3ead6") if sum(main) < 1.5 else mul(main, .72)
+        rows = [(0, 0), (.5, .56), (1, 1)]; at = lambda x, r, low=0: self.p(x, y - drop * r[1] - low, .02 + (reach - .02) * r[0])
+        for i in range(n):
+            a, b = u - width / 2 + width * i / n, u - width / 2 + width * (i + 1) / n; tone = main if i % 2 == 0 else pale
+            for r, q in zip(rows, rows[1:]): self.k.poly([at(a, r), at(b, r), at(b, q), at(a, q)], tone, center=c); self.k.poly([at(a, r, .035), at(b, r, .035), at(b, q, .035), at(a, q, .035)], mul(tone, .5), center=self.p(u, y + 9, .3))
+            m = (a + b) / 2; e = rows[-1]; self.k.poly([at(a, e), at(b, e), at(b, e, .15), at(b - (b - a) * .22, e, .22), at(m, e, .245), at(a + (b - a) * .22, e, .22), at(a, e, .15)], mul(tone, .88), center=c)
+        for s in (-1, 1):
+            x = u + s * width / 2; self.k.poly([at(x, rows[0]), at(x, rows[1]), at(x, rows[2]), at(x, rows[2], .15), at(x, rows[0], drop + .1)], mul(main, .78), center=c)
+            self.box(x - s * .03, y - drop - .06, reach / 2, .035, .035, reach, "#3a3f41")
 
 GLASS, LIT = "#48626e", "#b9a679"
 def window(s, u, y, w, h, trim, sill=True, bars=1, frame=.12):
@@ -171,25 +198,34 @@ def tank(k, x, y, z):
 BLOOMS = {"pink": (["#e58aa6", "#f0a9bd", "#d66c90"], "#f2cf5b", 6), "yellow": (["#f2c23e", "#f6d566", "#e9a92f"], "#8a5a2b", 8), "white": (["#fbf8ef", "#f1efe6"], "#f0bf3c", 9),
           "red": (["#d2453f", "#e2604f", "#b93538"], "#5a2a24", 5), "violet": (["#8d6fc4", "#a58ad6", "#7557ad"], "#f3dd7a", 5)}
 def shrub(k, at, r, color=None, detail=1, kind=None):
-    """A leafy clump; with a colour (or kind) it carries stems and open flowers with real petals."""
+    """A leafy clump of many small folded leaves; with a colour (or kind) it carries stems and open flowers with layered, cupped petals."""
     rnd, (x, y, z) = k.rnd, at; under = (x, y - 3 * r, z)
     if color and not kind: red, green, blue = rgb(color); kind = None if green > red else "yellow" if green > blue * 1.6 and green > red * .5 else rnd.choice(["pink", "violet", "red"]) if detail == 1 else "pink"
-    greens = ["#5b7f42", "#6d9150", "#4c7040", "#7a9d57"]
-    k.tube((x, y, z), r * .3, r * .45, "#46683b", 6, r * .5, "leaf"); k.tube((x, y + r * .45, z), r * .5, r * .35, "#4c7040", 6, r * .15, "leaf")
-    for i in range((46 if detail > 1 else 24)):
-        a = i * 2.39996 + rnd.uniform(-.3, .3); lift = rnd.uniform(-.25, 1.15); d = Vector((math.cos(a) * math.cos(lift), math.sin(lift), math.sin(a) * math.cos(lift))); side = Vector((-math.sin(a), 0, math.cos(a))) * r * rnd.uniform(.13, .2)
-        root = Vector((x, y + r * .3, z)) + d * r * .5; tip = root + d * r * rnd.uniform(.5, .78) - Vector((0, r * .1, 0)); mid = root.lerp(tip, .45) + Vector((0, r * .06, 0))
-        k.poly([root, mid + side, tip, mid - side], mul(rgb(rnd.choice(greens)), rnd.uniform(.8, 1.15)), "leaf", under, [.75, 1, 1.12, 1])
+    greens = ["#4a6f36", "#5a7f3e", "#3f6231", "#6b8e49", "#547a3f"]; count = 84 if detail > 1 else 32
+    k.tube((x, y, z), r * .5, r * .38, "#2f4a26", 7, r * .42, "leaf"); k.tube((x, y + r * .38, z), r * .42, r * .3, "#35542b", 7, r * .1, "leaf")
+    for i in range(count):
+        a = i * 2.39996 + rnd.uniform(-.3, .3); lift = -.2 + 1.65 * ((i + .5) / count) ** 1.25; d = Vector((math.cos(a) * math.cos(lift), math.sin(lift), math.sin(a) * math.cos(lift))); side = Vector((-math.sin(a), 0, math.cos(a))) * r * rnd.uniform(.085, .13)
+        root = Vector((x, y + r * .28, z)) + d * r * rnd.uniform(.38, .5); reach = r * rnd.uniform(.3, .46); mid = root + d * reach * .5 + Vector((0, r * .05, 0)); tip = root + d * reach - Vector((0, reach * rnd.uniform(.05, .3), 0)); c = mul(rgb(greens[i % 5]), rnd.uniform(.78, 1.2)); low = Vector((0, r * .035, 0))
+        k.poly([root, mid + side, tip], c, "leaf", under, [.6, 1, 1.15]); k.poly([root, tip, mid - side - low], c, "leaf", under, [.6, 1.1, .86])   # folded along the middle
     if not kind: return
-    petals, eye, n = BLOOMS[kind]; heads = 9 if detail > 1 else 5
+    petals, eye, _ = BLOOMS[kind]; heads = 13 if detail > 1 else 6; n = {"white": 8, "yellow": 8}.get(kind, 5); layers = 2 if detail > 1 else 1
     for i in range(heads):
-        a = i * 2.39996 + rnd.uniform(-.4, .4); out = r * (.12 + .78 * math.sqrt(i / heads)); up = r * rnd.uniform(1.05, 1.4) - out * .35; c = Vector((x + math.cos(a) * out, y + up, z + math.sin(a) * out)); size = r * rnd.uniform(.27, .37)
-        lean = Vector((math.cos(a) * out / r * .75, 1, math.sin(a) * out / r * .75)).normalized(); u = lean.cross(Vector((.2, .1, 1))).normalized(); w = lean.cross(u); hue = mul(rgb(rnd.choice(petals)), rnd.uniform(.92, 1.08))
-        foot = Vector((x + math.cos(a) * out * .5, y + r * .4, z + math.sin(a) * out * .5)); s = u * r * .035; k.poly([foot - s, foot + s, c + s, c - s], "#4f7a3c", "leaf", c - lean * 9)
-        for j in range(n):
-            t = math.tau * j / n + i; d = u * math.cos(t) + w * math.sin(t); e = (w * math.cos(t) - u * math.sin(t)) * size * (2.1 / n + .06)
-            k.poly([c, c + d * size * .62 + e + lean * size * .12, c + d * size + lean * size * .02, c + d * size * .62 - e + lean * size * .12], mul(hue, 1 if j % 2 else .93), "solid", under, [.72, 1, 1.08, 1])
-        ring = [c + (u * math.cos(q) + w * math.sin(q)) * size * .24 + lean * size * .1 for q in (0, 1.257, 2.513, 3.77, 5.027)]; k.poly(ring, eye, "solid", under)
+        a = i * 2.39996 + rnd.uniform(-.4, .4); out = r * (.10 + .74 * math.sqrt(i / heads)); up = r * rnd.uniform(.98, 1.3) - out * .42; c = Vector((x + math.cos(a) * out, y + up, z + math.sin(a) * out)); size = r * rnd.uniform(.19, .29)
+        lean = Vector((math.cos(a) * out / r * .8 + rnd.uniform(-.25, .25), 1, math.sin(a) * out / r * .8 + rnd.uniform(-.25, .25))).normalized(); u = lean.cross(Vector((.2, .1, 1))).normalized(); w = lean.cross(u); hue = mul(rgb(rnd.choice(petals)), rnd.uniform(.86, 1.06))
+        foot = Vector((x + math.cos(a) * out * .5, y + r * .4, z + math.sin(a) * out * .5)); s = u * r * .022; k.poly([foot - s, foot + s, c + s, c - s], "#4f7a3c", "leaf", c - lean * 9)
+        for layer in range(layers):
+            z_, turn = (1, .72)[layer], i + layer * math.pi / n; wide = math.tan(math.pi / n) * (.62 if n > 6 else .95)
+            for j in range(n):   # round-ended petals, darker at the heart, cupped and drooping at the rim
+                t = math.tau * j / n + turn; d = u * math.cos(t) + w * math.sin(t); e = w * math.cos(t) - u * math.sin(t); L = size * z_ * rnd.uniform(.9, 1.08); cup = lean * L * (.16 + layer * .3); tone = rnd.uniform(.92, 1.06)
+                k.poly([c + d * L * .08, c + d * L * .5 + e * L * wide * .52 + cup * .8, c + d * L * .88 + e * L * wide * .46 + cup, c + d * L + cup * .72, c + d * L * .88 - e * L * wide * .46 + cup, c + d * L * .5 - e * L * wide * .52 + cup * .8], mul(hue, tone), "solid", under, [.42, .84, 1.04, 1.1, 1.04, .84])
+        q = [c + (u * math.cos(v) + w * math.sin(v)) * size * .17 + lean * size * .10 for v in (0, 1.257, 2.513, 3.77, 5.027)]; top = c + lean * size * .24
+        for v in range(5): k.poly([q[v], q[(v + 1) % 5], top], eye, "solid", under, [.7, .7, 1.1])
+def groundcover(k, spots, size=.1):
+    """Low leaves over soil. spots = where they stand, as (x, y, z)."""
+    for x, y, z in spots:
+        a = k.rnd.uniform(0, math.tau)
+        for i in range(3):
+            b = a + i * 2.1; d = Vector((math.cos(b), .55, math.sin(b))) * size * k.rnd.uniform(.7, 1.3); e = Vector((-math.sin(b), 0, math.cos(b))) * size * .34; p = Vector((x, y, z)); k.poly([p, p + d * .55 + e, p + d, p + d * .55 - e], mul(rgb(("#4a6f36", "#5f8441", "#6d8f4a")[i]), k.rnd.uniform(.8, 1.15)), "leaf", (x, y - 5, z), [.55, 1, 1.12, 1])
 
 def body(k, cx, cz, w, d, y, h, color, mat="masonry", ground=.8):
     k.box((cx, y + h / 2, cz), (w, h, d), color, mat, ground)

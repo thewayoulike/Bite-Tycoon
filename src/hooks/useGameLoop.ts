@@ -1,6 +1,6 @@
 import {addDeparture} from '../empire/customerDepartures';
 import {saveRevision,canWriteSave} from '../empire/saveSlots';
-import {advanceRestaurantDepth,restaurantDepth,recipeStation} from '../career/restaurant';
+import {buildTerrace,advanceRestaurantDepth,restaurantDepth,recipeStation} from '../career/restaurant';
 import {advanceCrew,crewPremium,available} from '../career/crew';
 import {ensureRestaurantStockroom,advanceRestaurantStockroom,orderRestaurantStock,setRestaurantReorder} from '../inventory/restaurantStockroom';
 import type {Stockroom,StockBatch,DeliveryMode,ReorderRule} from '../inventory/stockroom';
@@ -13,8 +13,9 @@ import {restaurantRush,serviceProfile,preparationBoost} from '../restaurantPerso
 import {COOKING_WORK_PER_SECOND,RESTAURANT_STEP_SECONDS} from '../restaurantTiming';
 import {RestaurantServicePlan,BistroBooking,servicePlan,changeServicePlan,isPickup,isCoffee,preparationTime,freshnessModifier,chooseServiceRecipe,bookBistroTable,cancelBistroBooking,reservedTableIds,walkInCapacity,advanceBistroBookings} from '../restaurantOperations';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import {TABLE_POSITIONS,mapPos,ROOM,nextTablePosition,applyTableLayout,normalizeTableLayout,servicePoint,walkStaff,customerTravelTime,separateAgents} from '../restaurantLayout';
+import {TABLE_POSITIONS,mapPos,ROOM,nextTablePosition,applyTableLayout,normalizeTableLayout,servicePoint,roofStation,walkStaff,customerTravelTime,separateAgents} from '../restaurantLayout';
 export {TABLE_POSITIONS,mapPos} from '../restaurantLayout';
+import {buyRoofTable,hireRoofStaff,moveRoofStaff,roofDemand,roofOpen,type RoofRole} from '../restaurantRooftop';
 import { RECIPES, INGREDIENTS, Recipe, Ingredient } from '../data/recipes';
 import { sounds } from '../utils/audio';
 import {advanceEmpire, applyDistrictUpdate, createEmpire, districtView, EmpireState, parseEmpireSave, SAVE_KEY, setEmpireSpeed, startEmpireWeek, unlockTestDistrict, updateRestaurant} from '../empire/empire';
@@ -83,6 +84,8 @@ export interface Table {
   x: number;
   y: number;
   isDirty: boolean;
+  /** 1 = rooftop terrace. */
+  floor?: 1;
 }
 
 export const ONLINE_APPS = {
@@ -106,8 +109,9 @@ export interface Order {
 }
 
 export interface WaiterEntity {
+  floor?: 1;
   id: string;
-  state: 'idle' | 'walking_to_order' | 'taking_order' | 'walking_to_counter_with_order' | 'walking_to_serve' | 'walking_to_counter_empty' | 'on_break';
+  state: 'idle' | 'walking_to_order' | 'taking_order' | 'walking_to_counter_with_order' | 'walking_to_serve' | 'walking_to_counter_empty' | 'walking_to_table' | 'cleaning' | 'on_break';
   targetCustomerId: string | null;
   targetOrderId: string | null;
   targetTableId?: string | null;
@@ -127,6 +131,7 @@ export interface ChefEntity {
 }
 
 export interface CleanerEntity {
+  floor?: 1;
   id: string;
   state: 'idle' | 'walking_to_table' | 'cleaning' | 'walking_to_counter' | 'on_break';
   targetTableId: string | null;
@@ -158,6 +163,8 @@ export interface GameState {
   time: number;
   serviceClock?: number;
   phase: 'planning' | 'service' | 'closing';
+  /** Seconds spent clearing up after the last guest left. */
+  closingFor?: number;
   activeMenu: string[];
   testingUnlocked?: boolean;
   identityVersion?: number;
@@ -165,7 +172,7 @@ export interface GameState {
   restaurantIdentity?: 'diner'|'cafe'|'bistro'|'italian'|'fastfood'|'indian'|'japanese';
   priorityTableId: string | null;
   pendingPayroll: { amount: number; dueWeek: number }[];
-  manager: { enabled: boolean; target: number; budget: number; reserve: number; spent: number };
+  manager: { enabled: boolean; target: number; budget: number; reserve: number; spent: number; auto?: boolean };
   tables: Table[];
   customers: Customer[];
   orders: Order[];
@@ -426,16 +433,16 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
 
   // --- SPAWN DINE-IN CUSTOMERS ---
   const reserved=reservedTableIds(newState);
-  const emptyTables = tables.filter((t) => t.customerId === null && !t.isDirty&&!reserved.includes(t.id));
+  const emptyTables = tables.filter((t) => t.customerId === null && !t.isDirty&&!reserved.includes(t.id)&&(!t.floor||roofOpen(newState)));
   if (newState.isRestaurantOpen && emptyTables.length > 0&&tables.filter(t=>t.customerId).length<walkInCapacity(newState)) {
     const rush = newState.restaurantType?restaurantRush(newState):(newState.time >= 40 && newState.time < 70 ? 2 : 1);
     const reputationDemand=1+Math.max(0,(newState.restaurantLevel??1)-1)*.15;
-    // Cafés seat ones and twos, so they need more separate visits to fill the same room.
-    const footfall = newState.restaurantType==='cafe'?2:1;
-    const spawnChance = (0.1 + upgrades.spawnRate * 0.02) * footfall * reputationDemand * rush * menuDemand(newState) * weather.visits * delta;
+    // Cafés seat ones and twos, now and then three, so they need more separate visits to fill the same room.
+    const footfall = newState.restaurantType==='cafe'?3:1;
+    const spawnChance = (0.1 + upgrades.spawnRate * 0.02) * footfall * reputationDemand * rush * menuDemand(newState) * roofDemand(newState) * weather.visits * delta;
     if (Math.random() < spawnChance || (newState.week === 1 && newState.time >= 2 && customers.length === 0 && newState.stats.customersServed + newState.stats.customersLost === 0)) {
       const table = emptyTables[Math.floor(Math.random() * emptyTables.length)];
-      const partySize = newState.restaurantType==='cafe'?1+Math.floor(Math.random()*2):newState.restaurantType==='diner'?2+Math.floor(Math.random()*3):Math.floor(Math.random() * 4) + 1;
+      const partySize = newState.restaurantType==='cafe'?[1,1,2,2,3][Math.floor(Math.random()*5)]:newState.restaurantType==='diner'?2+Math.floor(Math.random()*3):Math.floor(Math.random() * 4) + 1;
       const walkTime = customerTravelTime(table,partySize,tables);
       const isVIP = Math.random() < 0.10;
       const cid = allocateEntityId(newState);
@@ -641,9 +648,10 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     const serving=w.state==='walking_to_counter_with_order'||w.state==='walking_to_serve';
     const guest=customers.find(c=>c.tableId===w.targetTableId&&c.state===(taking?'waiting_order':'waiting_food')&&(!w.targetCustomerId||c.id===w.targetCustomerId));
     const tickets=orders.filter(o=>o.tableId===w.targetTableId);
-    const valid=(taking||serving)&&crewReady('waiter',i)&&guest&&tables.some(t=>t.id===w.targetTableId)&&
+    const valid=(taking||serving)&&crewReady('waiter',i)&&guest&&tables.some(t=>t.id===w.targetTableId&&t.floor===w.floor)&&
       (taking||tickets.length>0&&tickets.every(o=>o.state==='ready'))&&!claimedTables.has(w.targetTableId!);
     if(valid){w.targetCustomerId=guest.id;claimedTables.add(w.targetTableId!);}
+    else if((w.state==='walking_to_table'||w.state==='cleaning')&&crewReady('waiter',i)&&!claimedTables.has(w.targetTableId!)&&tables.some(t=>t.id===w.targetTableId&&t.floor===w.floor&&t.isDirty))claimedTables.add(w.targetTableId!);
     else if(taking||serving||w.targetTableId||w.targetCustomerId||w.targetOrderId)releaseWaiter(w);
   }
   for (let i = 0; i < waiterEntities.length; i++) {
@@ -661,20 +669,42 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     if (w.state === 'idle' || w.state === 'walking_to_counter_empty') {
       const tablesWithReadyOrders = [...new Set(orders.filter(o => o.state === 'ready' && !o.tableId.startsWith('online_')).map(o => o.tableId))];
       let tableToServe = null;
+      const mine=(tableId:string)=>tables.some(t=>t.id===tableId&&t.floor===w.floor);
       for (const tId of tablesWithReadyOrders) {
-        if (tables.some(t=>t.id===tId)&&customers.some(c=>c.tableId===tId&&c.state==='waiting_food')&&orders.filter(o => o.tableId === tId).every(o => o.state === 'ready') && !claimedTables.has(tId)) {
+        if (mine(tId)&&customers.some(c=>c.tableId===tId&&c.state==='waiting_food')&&orders.filter(o => o.tableId === tId).every(o => o.state === 'ready') && !claimedTables.has(tId)) {
           tableToServe = tId; break;
         }
       }
       if (tableToServe) { w.state = 'walking_to_counter_with_order'; w.targetTableId = tableToServe; }
       else {
-        const waitingCustomer = customers.find(c => c.state === 'waiting_order' && tables.some(t=>t.id===c.tableId) && !claimedTables.has(c.tableId));
+        const waitingCustomer = customers.find(c => c.state === 'waiting_order' && mine(c.tableId) && !claimedTables.has(c.tableId));
         if (waitingCustomer) { w.state = 'walking_to_order'; w.targetTableId = waitingCustomer.tableId; }
       }
       if(w.targetTableId){
         w.targetCustomerId=customers.find(c=>c.tableId===w.targetTableId&&c.state===(w.state==='walking_to_order'?'waiting_order':'waiting_food'))!.id;
         claimedTables.add(w.targetTableId);
-      }else w.state='walking_to_counter_empty';
+      }else{
+        // A small team shares the work: with no cleaner on duty here, a free waiter clears the table.
+        const cleanerHere=cleanerEntities.some((c,n)=>c.floor===w.floor&&crewReady('cleaner',n));
+        const dirty=cleanerHere?undefined:tables.find(t=>t.isDirty&&t.floor===w.floor&&!claimedTables.has(t.id)&&!cleanerEntities.some(c=>c.targetTableId===t.id));
+        if(dirty){w.state='walking_to_table';w.targetTableId=dirty.id;claimedTables.add(dirty.id);}
+        else w.state='walking_to_counter_empty';
+      }
+    }
+
+    if (w.state === 'walking_to_table' || w.state === 'cleaning') {
+      const table = tables.find(t => t.id === w.targetTableId)!;
+      const {x,z} = servicePoint(table);
+      if (w.state === 'walking_to_table') {
+        if (Math.hypot(x - w.x, z - w.y) < 0.5) { w.state = 'cleaning'; w.actionTimer = 3; }
+        else { walkStaff(w,{x,z},tables,WAITER_SPEED*delta); moving = true; }
+      } else {
+        w.actionTimer = (w.actionTimer || 0) - delta*crewSkill('waiter',i);
+        if (w.actionTimer <= 0) {
+          tables = tables.map(t => t.id === w.targetTableId ? { ...t, isDirty: false } : t);
+          w.state = 'walking_to_counter_empty'; w.targetTableId = null;
+        }
+      }
     }
 
     if (w.state === 'walking_to_order' || w.state === 'walking_to_serve') {
@@ -764,8 +794,9 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     }
 
     if (w.state === 'walking_to_counter_empty' || w.state === 'walking_to_counter_with_order') {
-      const counterStationX = -6 + (i * 2.2);
-      const counterStationY = -8;
+      const place=waiterEntities.slice(0,i).filter(o=>o.floor===w.floor).length,lift=roofStation('waiter',place);
+      const counterStationX = w.floor?lift.x:-6 + (place * 2.2);
+      const counterStationY = w.floor?lift.z:-8;
       const dist = Math.sqrt(Math.pow(counterStationX - w.x, 2) + Math.pow(counterStationY - w.y, 2));
       if (dist < 0.5) {
         if (w.state === 'walking_to_counter_empty') w.state = 'idle';
@@ -788,14 +819,15 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
         if (c.stamina >= 100) c.state = 'idle';
         continue;
     }
-    const CLEANER_SPEED = 4 * crewSkill('cleaner',i) * (c.stamina <= 20 ? 0.4 : 1);
+    const home=c.floor?roofStation('cleaner',cleanerEntities.slice(0,i).filter(o=>o.floor).length):{x:-18+i*1.1,z:-7};
+    const CLEANER_SPEED = 5 * crewSkill('cleaner',i) * (c.stamina <= 20 ? 0.4 : 1);
     let moving = false;
 
     if (c.state === 'idle') {
-        const dirtyTable = tables.find(t => t.isDirty && !cleanerEntities.some(oc => oc.targetTableId === t.id));
+        const dirtyTable = tables.find(t => t.isDirty && t.floor===c.floor && !cleanerEntities.some(oc => oc.targetTableId === t.id));
         if (dirtyTable) { c.targetTableId = dirtyTable.id; c.state = 'walking_to_table'; }
         else {
-            const tx = -18 + i * 1.1, ty = -7;
+            const tx = home.x, ty = home.z;
             if (Math.abs(c.x - tx) > 0.1 || Math.abs(c.y - ty) > 0.1) c.state = 'walking_to_counter';
         }
     }
@@ -821,7 +853,7 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
     }
 
     if (c.state === 'walking_to_counter') {
-        const tx = -18 + i * 1.1, ty = -7;
+        const tx = home.x, ty = home.z;
         const dist = Math.sqrt(Math.pow(tx - c.x, 2) + Math.pow(ty - c.y, 2));
         if (dist < 0.5) { c.x = tx; c.y = ty; c.state = 'idle'; }
         else { walkStaff(c,{x:tx,z:ty},tables,CLEANER_SPEED*delta); moving = true; }
@@ -919,7 +951,12 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
   ];
 
   if (!orders.some(o => o.tableId === newState.priorityTableId)) newState.priorityTableId = null;
-  if (newState.phase === 'closing' && customers.length === 0 && orders.length === 0) return finishShift(newState);
+  if (newState.phase === 'closing' && customers.length === 0 && orders.length === 0) {
+    // The last guests have gone: the cleaner still clears their tables and walks back before the lights go out.
+    const finishing = cleanerEntities.some((c, i) => c.state !== 'on_break' && (c.state !== 'idle' || (crewReady('cleaner', i) && tables.some(t => t.isDirty && t.floor === c.floor))));
+    newState.closingFor = (prevState.closingFor ?? 0) + delta;
+    if (!finishing || newState.closingFor > 20) return finishShift({ ...newState, closingFor: 0 });
+  }
   return newState;
 }
 
@@ -1361,6 +1398,10 @@ export function useGameLoop(enabled=true,options:GameOptions={}) {
     saveKept,
     watching,
     actions: {
+      buildTerrace:()=>{sounds.playUpgrade();setState(buildTerrace);},
+      buyRoofTable:()=>{sounds.playUpgrade();setState(buyRoofTable);},
+      hireRoofStaff:(role:RoofRole)=>{sounds.playUpgrade();setState(r=>hireRoofStaff(r,role));},
+      moveRoofStaff:(role:RoofRole,up:boolean)=>{sounds.playClick();setState(r=>moveRoofStaff(r,role,up));},
       updateEmpire:(update:(e:EmpireState)=>EmpireState)=>setEmpire(update),
       changeServicePlan:(changes:Partial<RestaurantServicePlan>)=>setState(prev=>changeServicePlan(prev,changes)),
       bookBistroTable:(id:string)=>setState(prev=>bookBistroTable(prev,id)),

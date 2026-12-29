@@ -5,7 +5,7 @@ import {expansionFunding} from './expansionFunding';
 import {FAST_TRACK_CASH,marketSiteIdentity,earnedPlayerLevel,totalRentLiability,weeklyLeaseExpense} from './propertyMarket';
 import {restaurantDepth} from '../career/restaurant';
 import {settleInternalRent,internalRentForWeek,advanceTenantTrade,closeTenantTurnover} from '../career/mallCompanies';
-import {ensureCrew} from '../career/crew';
+import {ensureCrew,restedCrew} from '../career/crew';
 import {calendarRate,settings} from '../career/settings';
 import {closeMallWeek} from './mallDepth';
 import {ensureSupermarket} from './supermarket';
@@ -137,8 +137,8 @@ export function applyDistrictUpdate(empire:EmpireState,update:(s:ExpansionState)
 export function startEmpireWeek(empire:EmpireState):EmpireState {
   if(!Object.keys(empire.district.businesses).length||Object.values(empire.restaurants).some(r=>r.phase!=='planning')||Object.values(empire.district.businesses).some(b=>b.venue?.running))return empire;
   empire={...empire,district:districtView(empire)};
-  const restaurants=Object.fromEntries(Object.entries(empire.restaurants).map(([id,r])=>[id,startOrPauseArrivals({...r,weekSummary:null})]));
-  const businesses=Object.fromEntries(Object.entries(empire.district.businesses).map(([id,b])=>[id,isVenue(propertyById(id)!)?startVenueWeek(propertyById(id)!,b,empire.district.week):b]));
+  const restaurants=Object.fromEntries(Object.entries(empire.restaurants).map(([id,r])=>[id,startOrPauseArrivals({...r,...(r.crew?{crew:restedCrew(r.crew)}:{}),weekSummary:null})]));
+  const businesses=Object.fromEntries(Object.entries(empire.district.businesses).map(([id,old])=>[id,old.crew?{...old,crew:restedCrew(old.crew)}:old] as const).map(([id,b])=>[id,isVenue(propertyById(id)!)?startVenueWeek(propertyById(id)!,b,empire.district.week):b]));
   return {...empire,clock:{time:0,phase:'service'},restaurants,district:{...empire.district,businesses,report:[],notice:`Week ${empire.district.week} is running. All businesses operate on the same calendar. Staff continue working when you visit another property.`}};
 }
 

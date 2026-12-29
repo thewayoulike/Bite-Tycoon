@@ -4,7 +4,11 @@ import {INITIAL_STATE,advanceGame} from '../src/hooks/useGameLoop';
 import {chooseRestaurantType} from '../src/restaurantTypes';
 import {ensureRestaurantStockroom,manageRestaurantStockroom,orderRestaurantStock,restaurantManagerStatus,setRestaurantReorder} from '../src/inventory/restaurantStockroom';
 import {ensureCrew} from '../src/career/crew';
-import {createEmpire} from '../src/empire/empire';
+import {createEmpire,updateRestaurant,startEmpireWeek,advanceEmpire} from '../src/empire/empire';
+import {newGame} from '../src/empire/newGame';
+import {hireStaff,STAFF_LIMITS,changeManagerSettings} from '../src/gameplay';
+import {buyDiningTable} from '../src/tablePurchases';
+import {restaurantTableLimit} from '../src/restaurantProgression';
 import {propertyById} from '../src/prototype/expansionModel';
 
 function restaurant(){
@@ -56,4 +60,19 @@ test('manager respects duty, pause, planning and cash protection, and resumes wi
  assert.ok(r.stockroom!.orders.length>0);assert.ok(r.money>=10603.25);
  assert.match(restaurantManagerStatus(r).detail,/Week 1, Day 2/);
  const saved=JSON.parse(JSON.stringify(r));assert.deepEqual(manageRestaurantStockroom(saved).stockroom!.orders,r.stockroom!.orders);
+});
+
+test('a full room does not run out while a manager buys, and the limit follows sales until the player sets one',()=>{
+ const random=Math.random;let seed=2309;Math.random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+ try{
+  let e=newGame('sandbox');
+  for(const id of Object.keys(e.district.businesses))if(id!=='diner'){delete e.district.businesses[id];delete e.restaurants[id];}
+  e=updateRestaurant(e,'diner',r=>{for(const k of ['waiter','chef','cleaner','manager'] as const)for(let i=0;i<STAFF_LIMITS[k];i++)r=hireStaff(r,k);while(r.tables.length<restaurantTableLimit(r)){const n=buyDiningTable(r);if(n===r)break;r=n;}return r;});
+  assert.equal(e.restaurants.diner.manager.auto,true);
+  for(let w=0;w<2;w++){e=startEmpireWeek(e);const week=e.district.week;for(let i=0;i<900&&e.district.week===week;i++)e=advanceEmpire(e,.5,advanceGame);}
+  const r=e.restaurants.diner;assert.equal(r.week,3);
+  assert.equal((r.customerDepartures??[]).filter(d=>d.reason.includes('ingredients')).reduce((n,d)=>n+d.count,0),0);
+  assert.ok(r.manager.budget>=2000);
+  const chosen=changeManagerSettings(r,{budget:300});assert.equal(chosen.manager.auto,false);assert.equal(chosen.manager.budget,300);
+ }finally{Math.random=random;}
 });

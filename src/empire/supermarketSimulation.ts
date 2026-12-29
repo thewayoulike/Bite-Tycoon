@@ -216,7 +216,7 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
   const quantity=retailProductFloor(key)?1:Math.min(1+serial%3,owned(key)||3);
   const shoppingList=shoppingExtras(next,key,serial,range);
   while(shoppingList.length&&shoppingTripSeconds(next,key,shoppingList)>secondsLeft)shoppingList.pop();
-  next={...next,venue:{...v,arrivalsClosed:false,serial,arrivalTimer:Math.max(1.4,2.1-(storeLevel(next)-1)*.15)*(next.condition<35?1.6:1),week:{...v.week,lost:v.week.lost+Number(wanted&&full)},visitors:wanted&&!full?[...visitors,{id:serial,seed:serial*17,state:'waiting',patience:70,unit:null,remaining:0,productId:key,quantity,shoppingTime:0,basketItems:[],shoppingList}]:visitors}};
+  next={...next,venue:{...v,arrivalsClosed:false,serial,arrivalTimer:Math.max(1,2.1-(storeLevel(next)-1)*.26)*(next.condition<35?1.6:1),week:{...v.week,lost:v.week.lost+Number(wanted&&full)},visitors:wanted&&!full?[...visitors,{id:serial,seed:serial*17,state:'waiting',patience:70,unit:null,remaining:0,productId:key,quantity,shoppingTime:0,basketItems:[],shoppingList}]:visitors}};
   if(wanted&&full)next=recordStoreLoss(next,'crowded');
   }
  }
@@ -227,7 +227,8 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
   next=collectStoreBasket(next,person.id);
   next=recoverGroceryShopping(next,person.id);
  }
- const groundLanes=Math.min(storeLevel(next)>=3?2:1,team(next,'service',1,0)),upperLane=next.retail!.electronicsUnlocked?Math.min(1,team(next,'electronics',0,1)):0;
+ // With every cashier on a break or off shift, the stock assistant covers one till, more slowly.
+ const cashiers=team(next,'service',1,0),groundLanes=cashiers>0?Math.min(storeLevel(next)>=3?2:1,cashiers):Math.min(.6,team(next,'care',0,0)),upperLane=next.retail!.electronicsUnlocked?Math.min(1,team(next,'electronics',0,1)):0;
  const staffedLanes=groundLanes+upperLane,serviceTime=2/staffedLanes;
  if(!staffedLanes)next={...next,venue:{...next.venue!,serviceTimer:0}};
  if(next.venue!.serviceTimer>=serviceTime){

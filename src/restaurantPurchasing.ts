@@ -13,15 +13,19 @@ export function restaurantStockPlan(state:GameState){
     const previous=state.lastWeekItemSales?.[recipe.id];
     const history=previous??Math.max(0,lifetime-sold)/Math.max(1,state.week-1);
     const isNew=previous===undefined&&lifetime===0&&sold===0;
-    const currentWeight=state.phase==='planning'?0:Math.min(.85,elapsed);
+    // In a first week there is no history: only this week's sales say how much the room eats.
+    const first=previous===undefined&&lifetime<=sold;
+    const currentWeight=state.phase==='planning'?0:first?1:Math.min(.85,elapsed);
     const weeklyDemand=history*(1-currentWeight)+(sold/elapsed)*currentWeight;
-    const portions=isNew?2:Math.max(1,Math.ceil(weeklyDemand*coverageDays/7));
+    // A full dining room needs more than two trial plates of each new dish.
+    const trial=Math.max(2,Math.ceil(state.tables.length*2/3)),forecast=Math.max(1,Math.ceil(weeklyDemand*coverageDays/7));
+    const portions=isNew?trial:first&&state.phase!=='planning'?Math.max(trial,forecast):forecast;
     const pace=isNew?'New · trial':weeklyDemand<7?'Slow seller':weeklyDemand<21?'Steady':'Popular';
     for(const [id,qty] of Object.entries(recipe.ingredients)){
       const target=ingredients[id]??{target:0,reorderAt:0};
       target.target+=qty*portions;
-      // Keep enough for one serving of every dish that shares this ingredient.
-      target.reorderAt+=qty*Math.max(1,Math.ceil(portions/2));
+      // Deliveries come the next morning, so order while there is still more than a day of cooking left.
+      target.reorderAt+=qty*Math.max(1,Math.ceil(portions*2/3));
       ingredients[id]=target;
     }
     return {id:recipe.id,name:recipe.name,sold,weeklyDemand,portions,pace};

@@ -5,18 +5,44 @@
 import bmesh as _bm
 Q = 0                      # detail being built: 0 close, 1 street, 2 far away
 RUBBER, TRIM, SEAT, CHROME, LENS, REDLENS, GLASSY = "#1d1f20", "#2b3033", "#3a4146", "#c4cacc", "#fff4d8", "#c8281f", "#26343c"
+PARTS = {"#141617": 1, "#15181a": 1, LENS: 2, REDLENS: 3, "#f4f2ea": 4, "#f0c94a": 4}
 SMOOTH_ANGLE = math.radians(47)
 
 def _smooth_objects(self, suffix="", smooth=()):
     """Joins neighbouring faces so curves shade as curves, while real corners stay crisp."""
-    made = _flat_objects(self, suffix, smooth)
+    made = _flat_objects(self, suffix, smooth); tree = _around(self) if getattr(self, "shaded", False) else None
     for o in made:
         b = _bm.new(); b.from_mesh(o.data); _bm.ops.remove_doubles(b, verts=b.verts, dist=.0004); b.to_mesh(o.data); b.free()
         o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=SMOOTH_ANGLE)
+        if tree: _shade(o.data, tree)
         if getattr(self, "weighted", False):
             w = o.modifiers.new("w", "WEIGHTED_NORMAL"); w.keep_sharp = True; w.weight = 100
             bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = me
     return made
+def _around(k):
+    """Everything of one vehicle, with the road under it, for measuring how open each corner is to the sky."""
+    from mathutils.bvhtree import BVHTree
+    V, F = [], []
+    for mat, (v, f, *_) in k.parts.items(): n = len(V); V += v; F += [tuple(n + i for i in q) for q in f]
+    n = len(V); g = getattr(k, "ground", 0); V += [Vector(p) for p in ((-9, g, -40), (9, g, -40), (9, g, 40), (-9, g, 40))]; F.append((n, n + 1, n + 2, n + 3)); return BVHTree.FromPolygons(V, F)
+_RAYS = [Vector((math.cos(i * 2.39996) * math.sqrt(1 - y * y), y, math.sin(i * 2.39996) * math.sqrt(1 - y * y))) for i in range(40) for y in ((i + .5) / 20 - 1,)]
+def _shade(me, tree, reach=.9):
+    """Ambient occlusion goes into the alpha of the vertex colour."""
+    col = me.color_attributes.active_color.data; open_ = {}
+    for v in me.vertices:
+        n = Vector((v.normal.x, v.normal.z, -v.normal.y)); at = Vector((v.co.x, v.co.z, -v.co.y)) + n * .012; total = hit = 0
+        for d in _RAYS:
+            w = d.dot(n)
+            if w < .12: continue
+            total += w; h = tree.ray_cast(at, d, reach)
+            if h[0] is not None: hit += w * (1 - (h[3] / reach) ** 1.5)
+        open_[v.index] = max(.12, 1 - hit / max(.01, total))
+    for l in me.loops: c = col[l.index].color; col[l.index].color = (c[0], c[1], c[2], open_[l.vertex_index])
+def _tile(k, mat, start, tile, at):
+    """Gives everything added to a surface since `start` one of the parts drawn by tools/build-vehicle-details.py."""
+    v, f, c, uv = k.parts[mat]
+    for i in range(start, len(v)): a, b = at(v[i]); uv[i] = (100 + tile + min(.985, max(.015, a)), b)
+def _count(k, mat): return len(k.parts[mat][0]) if mat in k.parts else 0
 if "_flat_objects" not in globals(): _flat_objects = Kit.objects; Kit.objects = _smooth_objects
 
 # ---------------------------------------------------------------- rounded shapes
@@ -30,7 +56,13 @@ def _bevel(bm, r):
 def rbox(k, at, size, colour, r=.05, mat="soft", turn=0):
     bm = _bm.new(); _bm.ops.create_cube(bm, size=1)
     for v in bm.verts: v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
-    _bevel(bm, min(r, min(size) * .48)); _emit(k, bm, at, turn, colour, mat)
+    n = _count(k, mat); _bevel(bm, min(r, min(size) * .48)); _emit(k, bm, at, turn, colour, mat)
+    face = PARTS.get(colour) if isinstance(colour, str) else None
+    if colour in ("#f4f2ea", "#f0c94a") and size[2] > .03: face = None
+    if colour in ("#15181a", "#141617") and not (size[0] > .6 and size[2] <= .06): face = None
+    if colour == LENS and size[0] < .16: face = None
+    if face:
+        side = 1 if at[2] > 0 else -1; _tile(k, mat, n, face, lambda p: ((p.x - at[0]) / size[0] * side + .5, (p.y - at[1]) / size[1] * .97 + .5))
 def profile(k, pts, half, colour, r=.06, mat="tint", x=0, at=(0, 0, 0), turn=0):
     """A side view (z, y) pulled across the width and rounded on every edge."""
     bm = _bm.new(); a = [bm.verts.new((x - half, y, z)) for z, y in pts]; b = [bm.verts.new((x + half, y, z)) for z, y in pts]; n = len(pts)
@@ -55,10 +87,15 @@ def ringpipe(k, at, R, r, colour, tilt=0, n=16):
 def tyre(k, x, y, z, r, w=.22, hub=CHROME, spokes=5):
     """Rounded tyre with sidewalls, a dished rim and spokes on the outside."""
     e = 1 if x > 0 else -1; h = w / 2; rim = r * .64
-    lathe(k, (x, y, z), [(-h, rim), (-h, r * .9), (-h * .72, r), (h * .72, r), (h, r * .9), (h, rim)], RUBBER, 26)
+    m = _count(k, "soft"); lathe(k, (x, y, z), [(-h, rim), (-h * 1.02, r * .8), (-h, r * .92), (-h * .78, r * .99), (-h * .5, r), (h * .5, r), (h * .78, r * .99), (h, r * .92), (h * 1.02, r * .8), (h, rim)], RUBBER, 32)
+    v, f, c, uv = k.parts["soft"]
+    for i in range(m, len(v), 4):   # tread round the outside, raised rings on the walls
+        q = v[i:i + 4]; flat_ = all(math.hypot(p.y - y, p.z - z) > r * .95 for p in q); a = [math.atan2(p.z - z, p.y - y) / math.tau for p in q]; a = [t + 1 if max(a) - t > .5 else t for t in a]
+        for j, p in enumerate(q): d = math.hypot(p.y - y, p.z - z); uv[i + j] = (105 + min(.985, max(.015, (p.x - x) / w * .9 + .5)), a[j] * 9) if flat_ else (106 + min(.985, max(.015, (d - rim) / (r - rim))), a[j] * 4)
     if Q == 2: lathe(k, (x, y, z), [(h + .004, rim), (h + .004, 0)] if e > 0 else [(-h - .004, 0), (-h - .004, rim)], hub, 20, mat="gloss"); return
     face = lambda pr, c, m="gloss": lathe(k, (x, y, z), pr if e > 0 else [(-s, q) for s, q in reversed(pr)], c, 22, mat=m)
-    face([(h, rim), (h * 1.03, rim * .97), (h * .55, rim * .86), (h * .5, 0)], "#4a5053"); face([(h * .5, rim * .3), (h * .95, rim * .24), (h, 0)], hub)
+    m = _count(k, "gloss"); face([(h * .3, rim * .86), (h * .3, 0)], "#8d9698"); _tile(k, "gloss", m, 8, lambda p: ((p.y - y) / rim / 1.8 + .5, (p.z - z) / rim / 1.8 + .5))
+    face([(h, rim), (h * 1.03, rim * .97), (h * .55, rim * .86), (h * .3, rim * .84)], "#aeb6b9"); face([(h * .3, rim * .3), (h * .95, rim * .24), (h, 0)], hub)
     for i in range(spokes):
         a = i * math.tau / spokes; q = Vector((x + e * h * .72, y, z)); d = Vector((0, math.cos(a), math.sin(a))); t = Vector((0, -math.sin(a), math.cos(a))); o = Vector((e * h * .22, 0, 0)); b, c = rim * .16, rim * .11
         p = [q + d * rim * .15 - t * b, q + d * rim * .15 + t * b, q + d * rim * .93 + t * c, q + d * rim * .93 - t * c]; k.poly([v + o for v in p], hub, "gloss", q - o * 9)
@@ -81,9 +118,9 @@ def _at(rows, z):
         if a[0] <= z <= b[0] + 1e-9: return _ease(rows, a, b, z)
         if False: t = (z - a[0]) / max(1e-9, b[0] - a[0]); return [p + (q - p) * t for p, q in zip(a[1:], b[1:])]
     return list(rows[-1][1:])
-def _car(rows, glassrows, wheels, doors, roof_, van=False):
+def _car(rows, glassrows, wheels, doors, roof_, van=False, R=.33, spokes=5, grille=True, hub=CHROME):
     """rows: z, half width, underside, belt, top, cabin 0-1. The skin is one continuous surface, with glass set flush."""
-    k = Kit("car"); R = .33; arch = R + .055; zs = {r[0] for r in rows}
+    k = Kit("car"); arch = R + .055; zs = {r[0] for r in rows}
     for c in wheels: zs |= {round(c + math.sin(a) * arch, 4) for a in (i * math.pi / (2 * (6, 3, 2)[Q]) for i in range(-(6, 3, 2)[Q], (6, 3, 2)[Q] + 1))} | {c - arch - .002, c + arch + .002}
     if Q == 0: zs |= {q for d in doors for q in (d, d + .014)} | {a[0] + (b[0] - a[0]) * i / 4 for a, b in zip(rows, rows[1:]) if b[0] - a[0] > .3 for i in (1, 2, 3)}
     zs |= {q for g in glassrows for q in g}; zs = sorted(zs); zs = [z for i, z in enumerate(zs) if i == 0 or z - zs[i - 1] > .0008]; rings = []
@@ -92,7 +129,7 @@ def _car(rows, glassrows, wheels, doors, roof_, van=False):
         for q in wheels:
             if abs(z - q) <= arch: yb = max(yb, R + math.sqrt(max(0, arch * arch - (z - q) ** 2)))
         h = belt - yb; L = lambda a, b: a + (b - a) * c; rh = w * roof_
-        rings.append([(w - .34, yb), (w - .05, yb), (w - .005, yb + h * .16), (w + .008, yb + h * .5), (w - .004, belt - min(.09, h * .3)), (w - .045, belt), (L(w - .13, w - .08), L(belt + (top - belt) * .5, belt + .022)), (L(w * .66, rh), L(top - .012, top - .075)), (L(w * .42, rh - .11), L(top - .002, top - .012)), (0, top)])
+        rings.append([(w - .34, yb), (w - .05, yb), (w - .005, yb + h * .16), (w + .008, yb + h * .5), (w - .004, belt - min(.09, h * .3)), (w - .045, belt), (L(w - .13, w - .08), L(belt + (top - belt) * .5, belt + .022)), (L(w * .83, rh), L(top - .014, top - .075)), (L(w * .765, rh - .055), L(top - .004, top - .022)), (0, top)])
     N = 10
     for i in range(len(zs) - 1):
         z0, z1 = zs[i], zs[i + 1]; m = (z0 + z1) / 2; glass_ = any(a - 1e-4 <= m <= b + 1e-4 for a, b in glassrows); c0, c1 = _at(rows, z0)[4], _at(rows, z1)[4]; slope = abs(c1 - c0) > 1e-5; line = Q == 0 and any(d <= m <= d + .014 for d in doors); front = m < 0
@@ -109,20 +146,24 @@ def _car(rows, glassrows, wheels, doors, roof_, van=False):
             a, b, c, d = rings[i][j], rings[i][j + 1], rings[i + 1][j + 1], rings[i + 1][j]
             for e in (1, -1):
                 p = [(e * a[0], a[1], z0), (e * b[0], b[1], z0), (e * c[0], c[1], z1), (e * d[0], d[1], z1)]
-                if (Vector(p[2]) - Vector(p[0])).cross(Vector(p[3]) - Vector(p[1])).length > 1e-7: k.poly(p if e > 0 else p[::-1], col, mat)
+                if (Vector(p[2]) - Vector(p[0])).cross(Vector(p[3]) - Vector(p[1])).length > 1e-7:
+                    t = _count(k, mat); k.poly(p if e > 0 else p[::-1], col, mat)
+                    if col == LENS: lo, hi = min(q[1] for q in p), max(q[1] for q in p); _tile(k, mat, t, 2, lambda q: ((q.z - zs[0]) / .34, (q.y - lo) / max(.01, hi - lo)))
+                    elif col == REDLENS: _tile(k, mat, t, 3, lambda q: ((zs[-1] - q.z) / .22, (q.y - yb0) / .4)) if (yb0 := _at(rows, zs[-1])[1] + .1) else None
     for rg, z, e in ((rings[0], zs[0], -1), (rings[-1], zs[-1], 1)):
         for a, b, col, mat in ((0, 3, TRIM, "soft"), (3, N - 1, WHITE, "tint")):
             for j in range(a, b): p = [(rg[j][0], rg[j][1], z), (rg[j + 1][0], rg[j + 1][1], z), (-rg[j + 1][0], rg[j + 1][1], z), (-rg[j][0], rg[j][1], z)]; k.poly(p if e < 0 else p[::-1], col, mat) if (Vector(p[0]) - Vector(p[1])).length > 1e-5 else None
     F, B = zs[0], zs[-1]; yb, belt, top = _at(rows, F)[1:4]; W = max(r[1] for r in rows)
     k.box((0, .33, (F + B) / 2), (1.1, .26, B - F - .5), "#17191a", "soft", bottom=True)
-    for z in wheels: [tyre(k, e * (W - .13), R, z, R, .21) for e in (-1, 1)]
+    for z in wheels: [tyre(k, e * (W - .13), R, z, R, .21 if R < .345 else .25, hub, spokes) for e in (-1, 1)]
     if Q < 2:
-        rbox(k, (0, yb + .17, F - .005), (.95, .16, .05), "#141617", .02); rbox(k, (0, yb + .055, F + .0), (1.16, .05, .06), CHROME if not van else TRIM, .02, "gloss"); rbox(k, (0, yb + .1, B + .005), (1.3, .14, .06), TRIM, .03)
+        if grille: rbox(k, (0, yb + .17, F - .005), (.95, .16, .05), "#141617", .02); rbox(k, (0, yb + .055, F + .0), (1.16, .05, .06), CHROME if not van else TRIM, .02, "gloss")
+        rbox(k, (0, yb + .1, B + .005), (1.3, .14, .06), TRIM, .03)
         for z, y, c in ((F - .035, yb + .17, "#f4f2ea"), (B + .02, _at(rows, B)[1] + .33, "#f0c94a")): rbox(k, (0, y, z), (.46, .11, .015), c, .005, "gloss")
         for e in (-1, 1):   # mirrors
             zc = min(z for z, *_ in rows if _at(rows, z)[4] > .3) if False else doors[0] + .14; w, _, bl, _, _ = _at(rows, zc); rbox(k, (e * (w + .1), bl + .1, zc), (.17, .12, .09), WHITE, .035, "tint"); rbox(k, (e * (w + .1), bl + .1, zc + .048), (.13, .085, .006), "#9fb4bd", .002, "glass"); rbox(k, (e * (w + .0), bl + .05, zc), (.1, .035, .05), TRIM, .012)
     if Q == 0:
-        for i in range(3): rbox(k, (0, yb + .125 + i * .045, F - .032), (.9, .012, .012), CHROME, .004, "gloss") if i != 1 else None
+        for i in range(3): rbox(k, (0, yb + .125 + i * .045, F - .032), (.9, .012, .012), CHROME, .004, "gloss") if grille and i != 1 else None
         for e in (-1, 1):
             for d, d2 in zip(doors, doors[1:]): w, _, bl, _, _ = _at(rows, d2 - .16); rbox(k, (e * (w + .004), bl - .13, d2 - .17), (.03, .03, .16), CHROME, .012, "gloss")
             rbox(k, (e * .5, _at(rows, B)[1] + .02, B - .03), (.09, .05, .1), CHROME, .02, "gloss"); w, y, *_ = _at(rows, 0); rbox(k, (e * (w - .02), y + .02, 0), (.05, .06, wheels[1] - wheels[0] - 2 * arch - .06), TRIM, .02)
@@ -130,6 +171,83 @@ def _car(rows, glassrows, wheels, doors, roof_, van=False):
 def _sedan(): return _car([(-2.14, .60, .30, .60, .625, 0), (-2.10, .73, .25, .63, .67, 0), (-1.99, .82, .21, .68, .735, 0), (-1.72, .86, .20, .75, .80, 0), (-1.2, .875, .20, .80, .87, 0), (-.86, .885, .19, .84, .925, 0), (-.12, .895, .19, .885, 1.40, 1), (.30, .895, .19, .895, 1.43, 1), (.82, .89, .19, .905, 1.40, 1), (1.42, .875, .20, .905, 1.0, .06), (1.5, .87, .21, .90, .985, 0), (1.95, .82, .24, .88, .955, 0), (2.08, .75, .28, .85, .92, 0), (2.12, .66, .33, .80, .86, 0)], [(-.86, .27), (.35, 1.42)], (-1.32, 1.30), (-.68, .30, 1.0), .66)
 def _hatch(): return _car([(-1.98, .60, .32, .64, .67, 0), (-1.94, .74, .26, .67, .72, 0), (-1.82, .83, .22, .73, .79, 0), (-1.5, .865, .21, .80, .87, 0), (-1.02, .88, .20, .86, .96, 0), (-.34, .895, .20, .91, 1.50, 1), (.3, .895, .20, .93, 1.55, 1), (1.25, .885, .20, .95, 1.51, 1), (1.72, .85, .24, .95, 1.10, .3), (1.88, .82, .27, .92, .98, 0), (1.95, .75, .31, .86, .92, 0)], [(-1.02, .12), (.2, 1.02), (1.10, 1.72)], (-1.24, 1.24), (-.82, .15, .92), .7)
 def _van(): return _car([(-2.34, .66, .34, .74, .79, 0), (-2.30, .80, .27, .78, .85, 0), (-2.18, .90, .23, .85, .94, 0), (-1.85, .94, .22, .95, 1.10, 0), (-1.62, .95, .22, .99, 1.20, .02), (-.95, .96, .22, 1.04, 1.96, 1), (-.7, .96, .22, 1.05, 2.04, 1), (.6, .96, .22, 1.05, 2.08, 1), (2.2, .955, .23, 1.05, 2.06, 1), (2.32, .93, .27, 1.04, 2.0, 1), (2.36, .90, .32, 1.02, 1.93, 1)], [(-1.62, -.38)], (-1.55, 1.42), (-1.36, -.3, .82), .84, True)
+
+# Bodies of their own: a wedge with its engine behind the seats, a long-bonneted coupe, a big saloon, a tall estate car, a pickup and a taxi.
+def _shut(k, rows, z, y=.02): w, yb, belt, top, c = _at(rows, z); return w, yb, belt, top
+def _sport():
+    rows = [(-2.24, .66, .20, .40, .42, 0), (-2.17, .84, .15, .45, .485, 0), (-1.95, .935, .13, .57, .61, 0), (-1.45, .975, .13, .735, .765, 0), (-1.0, .955, .13, .745, .775, 0), (-.74, .945, .13, .755, .82, 0), (.10, .94, .13, .80, 1.115, 1), (.42, .95, .13, .835, 1.13, 1), (.72, .97, .13, .865, 1.09, 1), (1.5, 1.0, .14, .905, .955, .06), (1.85, .985, .16, .915, .94, 0), (2.08, .93, .24, .90, .92, 0), (2.15, .85, .31, .86, .875, 0)]
+    k = _car(rows, [(-.74, .40), (.80, 1.42)], (-1.36, 1.33), (-.52, .52), .70, R=.35, spokes=10, grille=False, hub="#3b4144")
+    rbox(k, (0, .15, -2.16), (1.62, .03, .26), "#121415", .012); rbox(k, (0, .245, -2.215), (.62, .11, .05), "#121415", .03); rbox(k, (0, .2, 2.12), (1.5, .14, .2), "#121415", .03)
+    for e in (-1, 1):
+        rbox(k, (e * .62, .30, -2.12), (.36, .15, .09), "#121415", .04); rbox(k, (e * .975, .52, .74), (.05, .30, .34), "#121415", .05); rbox(k, (e * .96, .17, 0), (.07, .07, 1.7), "#121415", .02); rbox(k, (e * .38, .755, -1.32), (.26, .02, .34), "#121415", .008)
+        rbox(k, (e * .66, 1.02, 1.98), (.05, .2, .12), "#121415", .02)
+        if Q < 2:
+            for u in (.5, .74): lathe(k, (e * u, .72, 2.115), [(0, .085), (.05, .08), (.06, .0)], REDLENS, 16, "z", "gloss"); lathe(k, (e * u, .72, 2.10), [(0, .10), (.045, .10), (.045, .085)], CHROME, 16, "z", "gloss")
+            for u in (.16, .30): lathe(k, (e * u, .30, 2.12), [(0, .055), (.12, .055), (.12, .04), (.04, .04)], CHROME, 14, "z", "gloss")
+        if Q == 0: [rbox(k, (e * .33, .985 - i * .012, 1.02 + i * .11), (.34, .014, .05), "#121415", .004) for i in range(5)]
+    rbox(k, (0, 1.13, 2.02), (1.72, .035, .30), WHITE, .015, "tint"); return k
+def _coupe():
+    rows = [(-2.32, .62, .25, .53, .55, 0), (-2.25, .80, .20, .60, .635, 0), (-2.02, .90, .16, .69, .735, 0), (-1.45, .945, .15, .80, .845, 0), (-.85, .925, .15, .82, .87, 0), (-.40, .915, .15, .835, .91, 0), (.34, .91, .15, .865, 1.25, 1), (.62, .92, .15, .88, 1.265, 1), (.95, .94, .15, .905, 1.22, 1), (1.78, .965, .17, .925, .985, .06), (2.02, .94, .20, .915, .95, 0), (2.2, .86, .27, .885, .915, 0), (2.26, .74, .33, .84, .865, 0)]
+    k = _car(rows, [(-.40, .58), (.74, 1.70)], (-1.42, 1.38), (-.24, .92), .68, R=.35, spokes=7, grille=False)
+    rbox(k, (0, .40, -2.285), (.96, .25, .08), "#121415", .07); rbox(k, (0, .535, -2.30), (1.0, .02, .07), CHROME, .008, "gloss"); rbox(k, (0, .27, 2.22), (1.2, .13, .12), "#121415", .03); rbox(k, (0, .985, 2.03), (1.5, .03, .2), WHITE, .012, "tint")
+    if Q < 2: [rbox(k, (0, .34 + i * .055, -2.325), (.9, .012, .015), CHROME, .004, "gloss") for i in range(3)]
+    for e in (-1, 1):
+        rbox(k, (e * .945, .62, -.72), (.03, .14, .3), "#121415", .012); rbox(k, (e * .95, .62, -.72), (.03, .016, .28), CHROME, .005, "gloss"); rbox(k, (e * .3, .865, -1.1), (.12, .03, .7), "#121415", .01)
+        if Q < 2: [lathe(k, (e * u, .30, 2.22), [(0, .05), (.11, .05), (.11, .036), (.04, .036)], CHROME, 14, "z", "gloss") for u in (.42, .55)]
+    return k
+def _luxury():
+    rows = [(-2.44, .78, .32, .74, .77, 0), (-2.40, .88, .26, .82, .875, 0), (-2.22, .935, .21, .87, .935, 0), (-1.85, .95, .20, .90, .97, 0), (-1.1, .955, .19, .92, 1.0, 0), (-.80, .955, .19, .925, 1.015, 0), (-.10, .955, .19, .95, 1.47, 1), (.45, .955, .19, .96, 1.51, 1), (1.08, .955, .19, .965, 1.47, 1), (1.74, .95, .20, .965, 1.07, .06), (1.86, .945, .21, .96, 1.045, 0), (2.24, .91, .24, .945, 1.015, 0), (2.40, .84, .28, .92, .975, 0), (2.45, .74, .33, .87, .91, 0)]
+    k = _car(rows, [(-.80, .42), (.50, 1.12), (1.18, 1.70)], (-1.50, 1.48), (-.58, .46, 1.24), .68, R=.365, spokes=12, grille=False)
+    rbox(k, (0, .68, -2.46), (.72, .46, .08), CHROME, .03, "gloss"); rbox(k, (0, .67, -2.485), (.62, .37, .06), "#141617", .015); rbox(k, (0, .36, -2.43), (1.4, .1, .07), "#141617", .03); rbox(k, (0, .36, 2.44), (1.3, .05, .05), CHROME, .02, "gloss")
+    if Q < 2: [rbox(k, (-.27 + i * .06, .67, -2.52), (.018, .36, .02), CHROME, .006, "gloss") for i in range(10)]
+    for e in (-1, 1):
+        rbox(k, (e * .955, .40, 0), (.03, .035, 2.0), CHROME, .012, "gloss"); pipe(k, [(e * .925, .985, -.62), (e * .915, .995, .5), (e * .91, .995, 1.6)], .014, CHROME, 6, "gloss")
+        if Q < 2: rbox(k, (e * .56, .33, 2.45), (.2, .07, .08), CHROME, .03, "gloss")
+    if Q < 2: branch(k, (0, .95, -2.36), (0, 1.03, -2.38), .012, CHROME, 6, "gloss")
+    return k
+def _suv():
+    rows = [(-2.28, .78, .44, .88, .91, 0), (-2.24, .90, .37, .96, 1.02, 0), (-2.05, .955, .32, 1.02, 1.085, 0), (-1.6, .97, .31, 1.05, 1.13, 0), (-1.12, .975, .30, 1.07, 1.165, 0), (-.58, .975, .30, 1.09, 1.69, 1), (0, .975, .30, 1.10, 1.755, 1), (1.3, .975, .30, 1.12, 1.745, 1), (1.96, .955, .31, 1.13, 1.67, 1), (2.2, .94, .35, 1.12, 1.22, .1), (2.32, .87, .42, 1.06, 1.13, 0)]
+    k = _car(rows, [(-1.12, .10), (.18, 1.0), (1.08, 1.82), (1.96, 2.2)], (-1.42, 1.42), (-.90, .14, 1.04), .84, R=.41, spokes=6, grille=False)
+    rbox(k, (0, .80, -2.29), (1.02, .26, .07), "#141617", .04); rbox(k, (0, .50, -2.27), (1.5, .18, .1), "#2a2e30", .05); rbox(k, (0, .43, -2.32), (.8, .08, .05), CHROME, .02, "gloss"); rbox(k, (0, .50, 2.31), (1.56, .2, .1), "#2a2e30", .05); rbox(k, (0, 1.70, 2.08), (1.4, .04, .24), WHITE, .015, "tint")
+    if Q < 2: [rbox(k, (0, .74 + i * .06, -2.33), (.96, .02, .015), CHROME, .006, "gloss") for i in range(3)]
+    for e in (-1, 1):
+        rbox(k, (e * 1.0, .37, 0), (.16, .05, 1.8), "#2a2e30", .02); pipe(k, [(e * .70, 1.73, -.35), (e * .70, 1.81, -.2), (e * .70, 1.82, 1.5), (e * .70, 1.74, 1.7)], .022, CHROME, 6, "gloss")
+        for z in (-1.42, 1.42):
+            a = [math.pi * i / (10, 6, 3)[Q] for i in range((10, 6, 3)[Q] + 1)]; pipe(k, [(e * .975, .41 + math.sin(t) * .475, z + math.cos(t) * .475) for t in a], .035, "#2a2e30", 6)
+    return k
+def _pickup():
+    rows = [(-2.44, .80, .46, .92, .95, 0), (-2.40, .92, .39, 1.0, 1.06, 0), (-2.16, .965, .34, 1.06, 1.125, 0), (-1.7, .98, .33, 1.09, 1.17, 0), (-1.2, .985, .32, 1.10, 1.195, 0), (-.64, .985, .32, 1.12, 1.72, 1), (-.1, .985, .32, 1.13, 1.785, 1), (.56, .985, .32, 1.14, 1.76, 1), (.74, .985, .32, 1.14, 1.18, .05), (.8, .985, .32, 1.14, 1.15, 0), (2.38, .975, .35, 1.14, 1.15, 0), (2.44, .94, .40, 1.12, 1.13, 0)]
+    k = _car(rows, [(-1.2, .0), (.08, .50), (.56, .74)], (-1.52, 1.52), (-.98, .04, .70), .84, R=.42, spokes=6, grille=False)
+    rbox(k, (0, .84, -2.45), (1.16, .30, .07), CHROME, .04, "gloss"); rbox(k, (0, .84, -2.475), (1.06, .22, .05), "#141617", .02); rbox(k, (0, .55, -2.45), (1.72, .16, .14), CHROME, .05, "gloss"); rbox(k, (0, .55, 2.45), (1.7, .15, .14), CHROME, .05, "gloss")
+    rbox(k, (0, 1.155, 1.60), (1.56, .03, 1.52), "#1b1e20", .008); rbox(k, (0, 1.24, 2.38), (1.86, .2, .07), WHITE, .03, "tint"); rbox(k, (0, 1.24, .84), (1.86, .2, .07), WHITE, .03, "tint")
+    for e in (-1, 1): rbox(k, (e * .90, 1.24, 1.61), (.1, .2, 1.56), WHITE, .03, "tint"); rbox(k, (e * .90, 1.35, 1.61), (.11, .03, 1.58), "#2a2e30", .01); rbox(k, (e * 1.0, .39, -.1), (.16, .05, 1.7), "#2a2e30", .02)
+    if Q < 2: [rbox(k, (0, 1.175, .98 + i * .16), (1.5, .015, .05), "#33393c", .004) for i in range(9)]; rbox(k, (-.38, 1.33, 1.25), (.62, .32, .5), "#b98a56", .02); rbox(k, (.34, 1.30, 1.42), (.5, .26, .82), "#3a6f8a", .05); pipe(k, [(-.6, 1.24, 2.1), (.1, 1.30, 1.7)], .04, "#c9862f", 7)
+    return k
+def _taxi():
+    k = _sedan(); rbox(k, (0, 1.50, .2), (.62, .17, .2), "#f4f2ea", .05, "lit"); rbox(k, (0, 1.415, .2), (.7, .03, .26), "#15181a", .01)
+    if Q < 2: [rbox(k, (0, 1.50, .2 + e * .104), (.36, .08, .006), "#15181a", .002) for e in (-1, 1)]
+    for e in (-1, 1):
+        for i in range(14 if Q == 0 else 7 if Q == 1 else 0): rbox(k, (e * .897, .60 + .045 * (i % 2), -.76 + i * (1.6 / (14 if Q == 0 else 7))), (.012, .045, .11 if Q == 0 else .2), "#15181a", .002)
+    return k
+# City lorries short enough for the town streets.
+def _boxtruck():
+    k = Kit("boxtruck"); _cab(k); _chassis(k, 2.0, (-3.05, .85)); _tail(k, 2.0); rbox(k, (0, 2.24, -.12), (2.36, 2.46, 4.2), "#f1eee3", .05, "gloss"); profile(k, [(-3.7, 2.98), (-2.42, 3.46), (-2.30, 3.46), (-2.30, 2.98)], .96, WHITE, .08)
+    for e in (-1, 1):
+        rbox(k, (e * 1.185, 1.55, -.12), (.02, .5, 4.18), WHITE, .006, "tint"); rbox(k, (e * 1.18, 1.06, -.12), (.05, .12, 4.22), "#b9bfbf", .02, "gloss"); _mudguard(k, e * .99, .85, .56, .34)
+        for z in (-2.2, 1.96): rbox(k, (e * 1.17, 2.24, z), (.06, 2.46, .06), "#b9bfbf", .02, "gloss")
+        if Q < 2: rbox(k, (e * .86, .64, -.9), (.46, .46, .9), "#3b4144", .06)
+    if Q < 2: [rbox(k, (0, 1.16 + i * .235, 1.985), (2.1, .215, .03), "#d9d6cb", .01, "gloss") for i in range(10)]
+    return k
+def _tipper():
+    k = Kit("tipper"); _cab(k); _chassis(k, 2.0, (-3.05, .85)); _tail(k, 2.0); c = "tint"
+    profile(k, [(-2.2, 1.12), (-2.2, 2.5), (-3.3, 3.12), (-3.3, 3.2), (-2.1, 2.62), (-2.0, 2.62), (-2.0, 1.12)], 1.12, WHITE, .02, c); rbox(k, (0, 1.12, -.05), (2.3, .1, 4.1), WHITE, .02, c); rbox(k, (0, 1.78, 2.0), (2.3, 1.2, .08), WHITE, .02, c)
+    for e in (-1, 1):
+        rbox(k, (e * 1.13, 1.78, -.05), (.07, 1.3, 4.1), WHITE, .02, c); rbox(k, (e * 1.16, 2.44, -.05), (.12, .1, 4.14), WHITE, .03, c); _mudguard(k, e * .99, .85, .56, .34); rbox(k, (e * .86, .64, -.9), (.46, .46, .9), "#3b4144", .06)
+        [rbox(k, (e * 1.185, 1.78, -1.7 + i * .82), (.05, 1.26, .09), WHITE, .015, c) for i in range(5)]
+    n = (9, 6, 3)[Q]; H = lambda i, j: 2.16 + .42 * math.sin(math.pi * i / n) * math.sin(math.pi * j / n) + (.05 * math.sin(i * 2.3 + j * 3.1) if 0 < i < n and 0 < j < n else 0); P = lambda i, j: (-1.09 + 2.18 * i / n, H(i, j), -1.98 + 3.92 * j / n)
+    for i in range(n):
+        for j in range(n): k.poly([P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], mul(rgb("#8a7a63"), .9 + .16 * ((i * 7 + j * 5) % 4) / 3), "soft", (0, -9, 0))
+    return k
 
 # ---------------------------------------------------------------- lorries, buses and the fire engine
 def _mudguard(k, x, z, r, w, c=TRIM):
@@ -203,7 +321,7 @@ def _bus():
     rbox(k, (0, 2.1, 4.845), (2, .95, .03), GLASSY, .01, "glass"); rbox(k, (0, .5, -4.86), (2.42, .3, .16), TRIM, .06); rbox(k, (0, .5, 4.85), (2.42, .3, .14), TRIM, .06)
     for e in (-1, 1):
         rbox(k, (e * 1.256, 2.05, .1), (.02, 1.12, 8.9), "#15181a", .008); n = 7
-        for i in range(n): z = -4.0 + i * 1.36; rbox(k, (e * 1.27, 2.05, z), (.014, 1.0, 1.26), WARM if i == 4 else GLASSY, .005, "lit" if i == 4 else "glass")
+        for i in range(n): z = -4.0 + i * 1.36; rbox(k, (e * 1.27, 2.05, z), (.014, 1.0, 1.26), GLASSY, .005, "glass")
         for z in (-2.95, 2.85):
             tyre(k, e * 1.1, .48, z, .48, .3, "#d9dcda", 6); r = .56; t = [i * math.pi / 10 for i in range(11)]; k.poly([(e * 1.268, .3, z + r), *[(e * 1.268, .46 + math.sin(a) * r, z + math.cos(a) * r) for a in t], (e * 1.268, .3, z - r)], "#141617", "soft", (0, 1, z))
         rbox(k, (e * .92, .92, -4.86), (.42, .2, .08), LENS, .05, "lit"); rbox(k, (e * 1.05, 1.0, 4.85), (.16, .5, .05), REDLENS, .03, "gloss")
@@ -345,7 +463,129 @@ def underframe(k, z, l, c="#3a4043"):
         for x in (-.82, .82): lathe(k, (x, 1.1, z + e * l / 2), [(0, .07), (.3, .07), (.3, .2), (.36, .19), (.37, 0)] if e > 0 else [(-.37, 0), (-.36, .19), (-.3, .2), (-.3, .07), (0, .07)], "#5c6467", 16, "z", "gloss")
         if Q == 0: rbox(k, (e * 1.05, .86, z), (.06, .3, l * .32), "#2b3033", .02); [pipe(k, [(e * 1.14, .5, z + u * (l / 2 - .2) - .18), (e * 1.14, .5, z + u * (l / 2 - .2) + .18)], .02, CHROME, 6, "gloss") for u in (-1, 1)]; [pipe(k, [(e * 1.14, 1.1, z + u * (l / 2 - .2) + v * .18), (e * 1.14, .5, z + u * (l / 2 - .2) + v * .18)], .02, CHROME, 6, "gloss") for u in (-1, 1) for v in (-1, 1)]
 
-PROPS = {"CarSedan": _sedan, "CarHatch": _hatch, "CarVan": _van, "Lorry": _lorry, "Tanker": _tanker, "FireEngine": _fire, "Bus": _bus, "BaggageTug": _tug, "BaggageTrolley": _trolley, "Pushback": _pushback, "BeltLoader": _belt, "AircraftStairs": _stairs, "SeatRow": _seats, "ParkBench": _bench, "Pallet": _pallet, "Drum": _drum, "Suitcase": _suitcase, "Container": _container}
+# ---------------------------------------------------------------- boats: bow towards -z, the water at y = 0
+TEAK, GEL, NAVYB = "#b98a56", "#f3f2ec", "#22384a"
+def _hull(k, L, W, free, draft, sheer, colour, boot, transom=.82, flare=.1, stem=.9, deck=TEAK, cockpit=None, well=.55, mat="tint"):
+    """Lofted hull with a raked stem, a chine, boot stripe, rubbing strake and laid deck. cockpit = (z0, z1) is let into the deck."""
+    n = (30, 14, 7)[Q]; rows = []
+    for i in range(n + 1):
+        t = i / n; z = -L / 2 + L * t; w = W / 2 * min(1, math.sin(min(1, t / .55) * math.pi / 2) ** .72) * (1 - (1 - transom) * max(0, (t - .6) / .4) ** 2) if t > 0 else .015
+        top = free + sheer * (1 - min(1, t / .75)) ** 1.8; keel = -draft * min(1, (t / .22)) ** .6 if t < .22 else -draft * (1 - .45 * max(0, (t - .6) / .4)); lean = -stem * (1 - min(1, t / .3)) ** 2
+        rows.append([(0, keel, z), (w * (.72 - .1 * (1 - t)), keel * .42, z + lean * .35), (w * .9, .02, z + lean * .5), (w * .93, .11, z + lean * .55), (w * (.97 + flare * .2), top * .62, z + lean * .8), (w * (1 + flare * .3), top, z + lean)])
+    bands = ((NAVYB if boot is None else boot, "gloss"), (NAVYB if boot is None else boot, "gloss"), (GEL, "gloss"), (colour, mat), (colour, mat))
+    for a, b in zip(rows, rows[1:]):
+        for j, (c, m) in enumerate(bands):
+            for e in (-1, 1):
+                p = [(e * q[0], q[1], q[2]) for q in (a[j], b[j], b[j + 1], a[j + 1])]; p = [q for i_, q in enumerate(p) if all((Vector(q) - Vector(o)).length > 1e-4 for o in p[:i_])]
+                if len(p) > 2: k.poly(p if e < 0 else p[::-1], c, m)
+    end = rows[-1]
+    for j in range(5): k.poly([(-end[j][0], end[j][1], end[j][2]), (end[j][0], end[j][1], end[j][2]), (end[j + 1][0], end[j + 1][1], end[j + 1][2]), (-end[j + 1][0], end[j + 1][1], end[j + 1][2])][(1 if j == 0 else 0):], bands[j][0], bands[j][1], (0, .1, 0))
+    rim = [(q[5][0], q[5][1], q[5][2]) for q in rows]; low = .06
+    for a, b in zip(rim, rim[1:]):
+        m = (a[2] + b[2]) / 2; hole = cockpit and cockpit[0] <= m <= cockpit[1]; ia, ib = max(.01, a[0] - .05), max(.01, b[0] - .05)
+        for e in (-1, 1):
+            if hole:
+                s_ = .2; k.poly([(e * ia, a[1] - low, a[2]), (e * ib, b[1] - low, b[2]), (e * (ib - s_), b[1] - low, b[2]), (e * (ia - s_), a[1] - low, a[2])][::e], deck, "deck"); k.poly([(e * (ia - s_), a[1] - low, a[2]), (e * (ib - s_), b[1] - low, b[2]), (e * (ib - s_ - .03), free - well, b[2]), (e * (ia - s_ - .03), free - well, a[2])][::e], GEL, "gloss")
+            else: k.poly([(e * ia, a[1] - low, a[2]), (e * ib, b[1] - low, b[2]), (0, b[1] - low + .03, b[2]), (0, a[1] - low + .03, a[2])][::e], deck, "deck")
+        if hole: k.poly([(-(ia - .2), free - well, a[2]), (-(ib - .2), free - well, b[2]), (ib - .2, free - well, b[2]), (ia - .2, free - well, a[2])], deck, "deck", (0, -9, m))
+    if cockpit:
+        for z, e in ((cockpit[0], 1), (cockpit[1], -1)):
+            q = min(rim, key=lambda p: abs(p[2] - z)); k.poly([(-(q[0] - .25), free - well, q[2]), (q[0] - .25, free - well, q[2]), (q[0] - .25, q[1] - low, q[2]), (-(q[0] - .25), q[1] - low, q[2])], GEL, "gloss", (0, 0, q[2] - e))
+    for e in (-1, 1): pipe(k, [(e * p[0], p[1] - .01, p[2]) for p in rim[::1 if Q == 0 else 2]] + ([(e * rim[-1][0], rim[-1][1] - .01, rim[-1][2])] if Q else []), .035, "#e9e7df", 8, "gloss")
+    pipe(k, [(-rim[-1][0], rim[-1][1] - .01, rim[-1][2]), (rim[-1][0], rim[-1][1] - .01, rim[-1][2])], .035, "#e9e7df", 8, "gloss"); return rim
+def _rail(k, rim, z0, z1, h=.55, inset=.1):
+    if Q == 2: return
+    pts = [(p[0] - inset, p[1], p[2]) for p in rim if z0 <= p[2] <= z1]; pts = pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else [])
+    for e in (-1, 1):
+        for g in ((h, .016), (h * .5, .009)): pipe(k, [(e * max(0, p[0]), p[1] + g[0], p[2]) for p in pts], g[1], CHROME, 8, "gloss")
+        [pipe(k, [(e * max(0, p[0]), p[1] - .05, p[2]), (e * max(0, p[0]), p[1] + h, p[2])], .013, CHROME, 6, "gloss") for p in pts]
+def _house(k, z0, z1, w0, w1, y0, h, rake=.35, back=.08, roof=GEL, band=(.42, .86), over=.14, posts=4):
+    """Cabin with rounded corners, a raked front and one dark band of windows all round."""
+    P = lambda t, e, z, w: (e * w * (1 - .1 * t), y0 + h * t, z); zf = lambda t: z0 + rake * h * t; zb = lambda t: z1 - back * h * t
+    def ring(t):
+        c = .16; a, b, f, g = w0 * (1 - .1 * t), w1 * (1 - .1 * t), zf(t), zb(t); y = y0 + h * t; return [(-a + c, y, f), (a - c, y, f), (a, y, f + c), (b, y, g - c), (b - c, y, g), (-b + c, y, g), (-b, y, g - c), (-a, y, f + c)]
+    for t0, t1, c, m in ((0, band[0], GEL, "gloss"), (band[0], band[1], GLASSY, "glass"), (band[1], 1, GEL, "gloss")):
+        a, b = ring(t0), ring(t1)
+        for i in range(8): j = (i + 1) % 8; k.poly([a[i], a[j], b[j], b[i]], c, m, (0, y0 + h / 2, (z0 + z1) / 2))
+    if Q < 2:
+        a, b = ring(band[0]), ring(band[1])
+        for i in range(8): pipe(k, [a[i], b[i]], .022, GEL, 6, "gloss")
+        for i in (0, 2, 4, 6):
+            j = (i + 1) % 8
+            for s in range(1, posts if i in (2, 6) else 2): t = s / (posts if i in (2, 6) else 2); pipe(k, [Vector(a[i]).lerp(Vector(a[j]), t), Vector(b[i]).lerp(Vector(b[j]), t)], .018, GEL, 6, "gloss")
+    top = [(x * (1 + over / w0), y, z + (over * (1 if z > (z0 + z1) / 2 else -1))) for x, y, z in ring(1)]; hi = [(x * .96, y + .07, z * 1.0) for x, y, z in top]
+    k.poly(hi, roof, "gloss", (0, 0, z0)); k.poly(top, roof, "gloss", (0, 99, z0)); [k.poly([top[i], top[(i + 1) % 8], hi[(i + 1) % 8], hi[i]], roof, "gloss", (0, y0 + h, (z0 + z1) / 2)) for i in range(8)]; return y0 + h + .07
+def _helm(k, x, y, z):
+    rbox(k, (x, y + .45, z), (.62, .9, .4), GEL, .08, "gloss"); rbox(k, (x, y + .93, z + .02), (.56, .05, .34), "#20262a", .02)
+    if Q < 2: ringpipe(k, (x, y + .86, z + .3), .18, .016, "#20262a", 1.25); [lathe(k, (x + u * .15, y + .955, z - .02), [(0, .05), (.012, .05), (.014, 0)], CHROME, 12, "y", "gloss") for u in (-1, 0, 1)]
+def _bench_(k, x, y, z, w, d, c="#ece4d2", back=1):
+    rbox(k, (x, y + .2, z), (w, .4, d), GEL, .05, "gloss"); rbox(k, (x, y + .45, z), (w * .97, .12, d * .95), c, .05)
+    if back: rbox(k, (x, y + .72, z + back * d * .46), (w * .97, .46, .12), c, .05)
+def _outboard(k, x, y, z):
+    rbox(k, (x, y + .55, z + .28), (.4, .5, .62), "#23282b", .13, "gloss"); rbox(k, (x, y + .3, z + .26), (.34, .08, .54), "#c4cacc", .03, "gloss"); rbox(k, (x, y - .2, z + .26), (.14, .9, .26), "#23282b", .05, "gloss"); rbox(k, (x, y - .62, z + .34), (.34, .03, .4), "#23282b", .012); rbox(k, (x, y + .25, z + .02), (.26, .5, .16), TRIM, .04)
+def _ring_buoy(k, x, y, z, turn=0):
+    c, s = math.cos(turn), math.sin(turn); n = 16
+    for i in range(n if Q < 2 else 0): a, b = i * math.tau / n, (i + 1) * math.tau / n; P = lambda t: (x + math.cos(t) * .27 * c, y + math.sin(t) * .27, z + math.cos(t) * .27 * s); branch(k, P(a), P(b), .06, "#e4572e" if i % 4 else "#f4f2ea", 8, "soft")
+def _fender(k, x, y, z): lathe(k, (x, y - .32, z), [(0, 0), (.04, .07), (.1, .1), (.42, .1), (.5, .06), (.54, 0)], "#e9e7df", 12, "y"); pipe(k, [(x, y + .2, z), (x, y + .42, z)], .008, "#e9e7df", 4)
+def _motorboat():
+    k = Kit("motorboat"); rim = _hull(k, 6.6, 2.3, .78, .42, .28, WHITE, None, .9, .2, .8, GEL, (-1.0, 2.75), .52); y = .26
+    # wrap-round windscreen
+    pts = [(-.92, .8, .1), (-.86, .86, -.75), (-.5, .9, -1.16), (.5, .9, -1.16), (.86, .86, -.75), (.92, .8, .1)]; up = [(p[0] * .9, p[1] + (.44 if 0 < i < 5 else .1), p[2] + .3) for i, p in enumerate(pts)]
+    for i in range(5): k.poly([pts[i], pts[i + 1], up[i + 1], up[i]], "#7fa3ad", "glass", (0, .9, 1))
+    pipe(k, up, .02, CHROME, 8, "gloss"); pipe(k, pts, .018, "#20262a", 6); _helm(k, .5, y - .1, -.75); rbox(k, (-.5, y + .2, -.75), (.62, .7, .4), GEL, .1, "gloss")
+    for x in (-.5, .5): _bench_(k, x, y, .35, .56, .52)
+    _bench_(k, 0, y, 2.35, 1.7, .56); _outboard(k, 0, .42, 3.3); _rail(k, rim, -3.3, -1.4, .34, .12)
+    if Q < 2:
+        for e in (-1, 1): [rbox(k, (e * .55, .83 if z > 0 else 1.0, z), (.18, .05, .05), CHROME, .02, "gloss") for z in (2.95, -2.5)]; _fender(k, e * 1.2, .62, .9)
+        rbox(k, (0, 1.03, -2.9), (.14, .06, .1), LENS, .02, "lit"); pipe(k, [(.8, .7, 3.05), (.8, 1.6, 3.05)], .013, CHROME, 6, "gloss"); lathe(k, (.8, 1.6, 3.05), [(0, .04), (.07, .04), (.09, 0)], LENS, 10, "y", "lit")
+    return k
+def _fishing():
+    k = Kit("fishing"); rim = _hull(k, 10, 3.3, 1.05, .75, .75, WHITE, "#7c2f26", .86, .16, 1.1, "#a98256", (.9, 4.55), .55); top = _house(k, -2.2, .55, .95, 1.05, .98, 2.05, .16, .04, "#e6e2d6", (.5, .86), .16, 3); y = .5
+    lathe(k, (.62, top - .05, -.1), [(0, .12), (.7, .12), (.74, .16), (.9, .16), (.9, .1)], "#2b3033", 14, "y"); pipe(k, [(0, top, -.6), (0, top + 2.3, -.6)], .045, "#d9d4c4", 8, "gloss"); pipe(k, [(-.6, top + 1.4, -.6), (.6, top + 1.4, -.6)], .025, "#d9d4c4", 8, "gloss")
+    for e in (-1, 1):   # gallows, derrick and net drum aft
+        pipe(k, [(e * 1.2, .95, 4.1), (e * 1.1, 3.0, 4.1), (0, 3.15, 4.1)], .055, "#e0a63a", 10, "gloss"); _ring_buoy(k, e * 1.12, 1.75, -.7, math.pi / 2); pipe(k, [(0, top + 2.2, -.6), (e * 1.1, 3.0, 4.1)], .011, "#20262a", 5)
+    lathe(k, (-.8, y + .55, 3.5), [(0, .42), (.05, .42), (.05, .3), (1.55, .3), (1.55, .42), (1.6, .42)], "#3f7f6a", 20, "x"); [rbox(k, (x, y + .27, 3.5), (.08, .55, .3), "#8d9698", .02, "gloss") for x in (-.85, .85)]
+    for i, (x, z, c) in enumerate(((-.8, 1.5, "#2f6f9a"), (-.8, 2.1, "#d9792f"), (.85, 1.5, "#d9792f"), (.85, 2.15, "#2f6f9a"), (-.8, 1.8, "#e8e6de"))): h = .3 if i < 4 else .62; rbox(k, (x, y + h - .13, z), (.72, .26, .5), c, .03)
+    _rail(k, rim, -4.9, -2.2, .5); rbox(k, (0, 1.75, -4.2), (.4, .22, .4), TRIM, .06); rbox(k, (0, top + .12, -1.6), (.5, .16, .2), LENS, .05, "lit"); lathe(k, (0, top + 2.3, -.6), [(0, .06), (.1, .06), (.13, 0)], LENS, 10, "y", "lit")
+    if Q < 2: rbox(k, (0, top + 1.0, -.6), (.95, .08, .14), GEL, .03, "gloss"); [_fender(k, e * 1.72, .8, z) for e in (-1, 1) for z in (-.8, 1.2, 3)]; rbox(k, (0, 1.95, .58), (.62, 1.5, .03), "#8a5a3a", .02)
+    return k
+def _yacht():
+    k = Kit("yacht"); rim = _hull(k, 15, 4.2, 1.5, .85, .55, WHITE, None, .88, .2, 1.5, TEAK, (4.0, 7.0), .55); top = _house(k, -2.9, 3.9, 1.35, 1.7, 1.45, 1.75, .85, .1, GEL, (.3, .8), .2, 6)
+    # flybridge with its own screen, seats and radar arch
+    f = [(-1.2, top, -.6), (-.7, top, -1.05), (.7, top, -1.05), (1.2, top, -.6)]; g = [(p[0] * .95, top + .55, p[2] + .28) for p in f]
+    for i in range(3): k.poly([f[i], f[i + 1], g[i + 1], g[i]], "#3a4f58", "glass", (0, top, 2))
+    for e in (-1, 1):
+        rbox(k, (e * 1.36, top + .22, 1.5), (.08, .45, 4.1), GEL, .03, "gloss"); profile(k, [(3.0, top), (3.6, top), (3.2, top + 1.35), (2.85, top + 1.35)], .06, GEL, .03, "gloss", x=e * 1.25)
+        [(lathe(k, (e * 2.09, .98, z), [(-.09, .2), (.02, .2), (.02, .15)][::1], CHROME, 18, "x", "gloss"), lathe(k, (e * 2.095, .98, z), [(0, .155), (0, 0)] if e > 0 else [(0, 0), (0, .155)], GLASSY, 18, "x", "glass")) for z in (-.9, .4, 1.7, 3.0)] if Q < 2 else None; [_fender(k, e * 2.16, 1.1, z) for z in (-1.5, 1.5, 4.5)] if Q < 2 else None
+    rbox(k, (0, top + 1.42, 3.05), (2.7, .14, .5), GEL, .05, "gloss"); lathe(k, (0, top + 1.5, 3.05), [(0, .3), (.12, .34), (.26, .22), (.3, 0)], GEL, 18, "y", "gloss"); _helm(k, .5, top - .1, -.4); _bench_(k, .5, top, .55, .8, .5); _bench_(k, 0, top, 2.4, 2.2, .55); _bench_(k, 0, .95, 6.55, 2.6, .6)
+    rbox(k, (0, .28, 7.75), (3.3, .1, .95), TEAK, .03, "deck"); rbox(k, (0, 1.52 + .3, -4.6), (1.5, .16, 1.9), "#ece4d2", .07); _rail(k, rim, -7.4, 3.5, .62, .12)
+    if Q < 2: pipe(k, [(.9, top + 1.4, 3.05), (1.0, top + 3.4, 3.3)], .012, GEL, 5, "gloss"); rbox(k, (0, 2.12, -6.7), (.16, .1, .5), CHROME, .03, "gloss"); [rbox(k, (e * .8, top + .06, -1.5), (.26, .08, .1), LENS, .03, "lit") for e in (-1, 1)]; pipe(k, [(0, 1.5, 7.3), (0, 2.6, 7.6)], .015, CHROME, 6, "gloss"); k.poly([(0, 2.1, 7.45), (0, 2.6, 7.6), (.08, 2.55, 8.2), (.08, 2.05, 8.1)], "#24507a", "soft"); k.poly([(0, 2.1, 7.45), (0, 2.6, 7.6), (.08, 2.55, 8.2), (.08, 2.05, 8.1)][::-1], "#24507a", "soft")
+    return k
+def _sailboat():
+    k = Kit("sail"); rim = _hull(k, 10.4, 3.2, 1.0, .7, .3, WHITE, "#8e2f2f", .72, .1, 1.3, TEAK, (1.9, 4.6), .5); top = _house(k, -2.6, 1.8, .7, 1.05, .93, .62, 1.1, .1, GEL, (.35, .75), .02, 4); mast, head = -1.15, 13.6
+    pipe(k, [(0, .9, mast), (0, head, mast)], .075, "#d5dadb", 12, "gloss"); pipe(k, [(0, 2.35, mast), (0, 2.25, 3.5)], .06, "#d5dadb", 10, "gloss"); pipe(k, [(0, 1.05, -5.9), (0, head - .5, mast)], .03, CHROME, 5, "gloss"); pipe(k, [(0, 1.0, 5.1), (0, head, mast)], .01, CHROME, 4, "gloss")
+    for e in (-1, 1): pipe(k, [(e * 1.45, 1.0, mast + .3), (e * .7, 7, mast), (0, head - .6, mast)], .01, CHROME, 4, "gloss"); pipe(k, [(0, 7, mast), (e * .7, 7, mast)], .025, "#d5dadb", 6, "gloss"); _bench_(k, e * .92, .52, 3.2, .5, 2.4, back=0)
+    def sail(luff, foot, peak, belly, side=1):
+        n = (12, 6, 3)[Q]; m = n // 2 + 1
+        def P(i, j):
+            t, s = i / n, j / m; a = Vector(luff[0]).lerp(Vector(luff[1]), t); b = Vector(foot).lerp(Vector(peak), t); b.z += .55 * math.sin(math.pi * t) * (1 if side else 0); p = a.lerp(b, s); p.x += belly * math.sin(math.pi * s ** .8) * (1 - t * .6) * math.sin(math.pi * min(1, t * .9 + .12)); return p
+        for i in range(n):
+            for j in range(m):
+                q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; c = "#f5f2e8" if i % 3 else "#e9e5d8"
+                for w in (q, q[::-1]): k.poly(w, c, "soft")
+    sail(((0, 2.45, mast + .1), (0, head - .3, mast + .1)), (0, 2.4, 3.3), (0, head - .3, mast + .25), .55); sail(((0, 1.35, -5.6), (0, head - 1.6, mast - .35)), (.75, 1.75, mast - .1), (0, head - 1.6, mast - .3), .6, 0)
+    ringpipe(k, (0, 1.25, 4.15), .42, .018, CHROME, 1.35, 20); rbox(k, (0, .82, 4.0), (.16, .7, .16), GEL, .04, "gloss"); _rail(k, rim, -5.2, 4.9, .55, .08)
+    if Q < 2: [lathe(k, (e * 1.15, .98, z), [(0, .1), (.05, .07), (.12, .07), (.16, .1), (.17, 0)], CHROME, 12, "y", "gloss") for e in (-1, 1) for z in (2.2, 3.4)]; [_fender(k, e * 1.6, .75, z) for e in (-1, 1) for z in (-.5, 1.6)]; lathe(k, (0, head, mast), [(0, .05), (.08, .05), (.1, 0)], LENS, 8, "y", "lit"); _ring_buoy(k, .9, 1.35, 5.0)
+    return k
+def _rowboat():
+    """Clinker-built rowing boat with thwarts, ribs and a pair of oars."""
+    k = Kit("row"); _hull(k, 4.4, 1.5, .48, .2, .3, WHITE, "#6d4a2e", .72, .22, .35, "#a87848", (-1.5, 2.0), .42)
+    for z in (-1.0, .25, 1.45): rbox(k, (0, .36, z), (1.25 if z > -.9 else 1.0, .05, .28), "#b98a56", .015, "deck")
+    for e in (-1, 1):
+        if Q < 2: [pipe(k, [(e * .62, .46, z), (e * .5, .1, z)], .018, "#8a6238", 6) for z in (-.7, -.2, .3, .8, 1.3)]; pipe(k, [(e * .72, .5, .55), (e * .72, .62, .55)], .015, CHROME, 6, "gloss")
+        pipe(k, [(e * .42, .46, -1.35), (e * .3, .44, 1.5)], .024, "#c79a62", 8); rbox(k, (e * .285, .44, 1.75), (.14, .02, .55), "#c79a62", .008)
+    return k
+PROPS = {"Motorboat": _motorboat, "FishingBoat": _fishing, "Yacht": _yacht, "Sailboat": _sailboat, "Rowboat": _rowboat, "CarSedan": _sedan, "CarHatch": _hatch, "CarVan": _van, "CarSport": _sport, "CarCoupe": _coupe, "CarLuxury": _luxury, "CarSuv": _suv, "CarPickup": _pickup, "CarTaxi": _taxi, "BoxTruck": _boxtruck, "Tipper": _tipper, "Lorry": _lorry, "Tanker": _tanker, "FireEngine": _fire, "Bus": _bus, "BaggageTug": _tug, "BaggageTrolley": _trolley, "Pushback": _pushback, "BeltLoader": _belt, "AircraftStairs": _stairs, "SeatRow": _seats, "ParkBench": _bench, "Pallet": _pallet, "Drum": _drum, "Suitcase": _suitcase, "Container": _container}
 _built = {}
 def shape(name, detail=1):
     """Finished geometry of a prop at one detail level."""
