@@ -34,6 +34,12 @@ public static class CityLookSetup
  static Bounds BoundsOf(GameObject g){var rs=g.GetComponentsInChildren<Renderer>().Where(r=>r.enabled).ToArray();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);return b;}
  // In the order VehicleFinish.hlsl numbers them, from 1.
  static readonly string[] VehicleSkins={"vehicle-paint","vehicle-gloss","vehicle-soft","vehicle-glass-car","vehicle-glass-van","vehicle-glass-cab","vehicle-glass-coach","vehicle-glass-air","vehicle-glass-boat","vehicle-lit","vehicle-gel","vehicle-air","vehicle-coach","vehicle-deck"};
+ // Glass has no use for the map of paint and rust, so that place holds the pictures of the people inside.
+ static Texture2D Riders(){
+  const string path="Assets/Prototype/Art/Textures/VehicleRiders.png";var t=AssetImporter.GetAtPath(path) as TextureImporter;if(t==null)throw new InvalidOperationException("Run tools/build-riders.py first.");
+  if(t.wrapMode!=TextureWrapMode.Clamp||t.maxTextureSize!=4096||t.npotScale!=TextureImporterNPOTScale.None||!t.mipmapEnabled){t.sRGBTexture=true;t.wrapMode=TextureWrapMode.Clamp;t.maxTextureSize=4096;t.npotScale=TextureImporterNPOTScale.None;t.mipmapEnabled=true;t.filterMode=FilterMode.Trilinear;t.alphaIsTransparency=false;t.textureCompression=TextureImporterCompression.Compressed;t.SaveAndReimport();}
+  return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+ }
  internal static Material Surface(string name){
   if(materials.TryGetValue(name,out var found)&&found)return found;
   string path=Out+"/City-"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -45,7 +51,7 @@ public static class CityLookSetup
   m.SetFloat("_Window",name=="glass"?1:name=="lit"?2:0);m.SetFloat("_Sand",name=="sand"?1:0);
   // Vehicles read their shine from a roughness and metalness map instead of one value.
   // "vehicle-glass-car-3" is car glass over the fourth of the cabins listed in VehicleFinish.hlsl.
-  int cabin=name.StartsWith("vehicle-glass-")&&char.IsDigit(name[^1])?name[^1]-'0':0;m.SetFloat("_Vehicle",Array.IndexOf(VehicleSkins,cabin>0?name[..^2]:name)+1+cabin*.05f);if(name.StartsWith("vehicle-")){m.SetTexture("_VehicleFinish",SurfaceRelief.Map("VehicleFinish.png"));m.SetTexture("_BaseMap",SurfaceRelief.Map("VehicleDetails.png"));}
+  int cabin=name.StartsWith("vehicle-glass-")&&char.IsDigit(name[^1])?name[^1]-'0':0;m.SetFloat("_Vehicle",Array.IndexOf(VehicleSkins,cabin>0?name[..^2]:name)+1+cabin*.05f);if(name.StartsWith("vehicle-")){m.SetTexture("_VehicleFinish",name.StartsWith("vehicle-glass")?Riders():SurfaceRelief.Map("VehicleFinish.png"));m.SetTexture("_BaseMap",SurfaceRelief.Map("VehicleDetails.png"));}
   EditorUtility.SetDirty(m);materials[name]=m;return m;
  }
  internal static Material Painted(string hex,string finish="paint"){

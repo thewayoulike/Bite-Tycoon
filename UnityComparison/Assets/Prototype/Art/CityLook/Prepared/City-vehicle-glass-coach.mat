@@ -52,7 +52,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _VehicleFinish:
-        m_Texture: {fileID: 2800000, guid: 24d48f4c6d814c04f9f5ce1fc7423e08, type: 3}
+        m_Texture: {fileID: 2800000, guid: df14b94adc5f6704fbb95f6ee7eba170, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _WallCracks:

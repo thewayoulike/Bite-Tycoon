@@ -112,38 +112,40 @@ half3 VehicleLight(Finish f,float3 smooth_,half3 view,Light light,half3 ambient,
  half3 over=VehicleSky(reflect(-view,smooth_),f.coatRough,night)*fresnel*lerp(.35,1,f.shade)+sun*cl*min(VehicleGlint(f.coatRough,cl,cv,saturate(dot(smooth_,h))),40)*(.04+.96*lh)*f.coat;
  return under*(1-fresnel)+over;
 }
-// People in the vehicle, as rounded bodies: near where the line of sight goes in, three rows of two seats. Returns how far away they are, or the far side.
-float Body(float3 p,float3 d,float3 c,float3 r,inout float near_,out float3 n){
- float3 o=(p-c)/r,e=d/r;float a=dot(e,e),b=dot(o,e),k=dot(o,o)-1,h=b*b-a*k;n=0;if(h<=0)return 0;float t=(-b-sqrt(h))/a;if(t<=.01||t>=near_)return 0;near_=t;n=normalize((o+e*t)/r);return 1;
-}
-float Riders(float kind,float rows,float4 room,float3 seat,float3 p,float3 d,float t,half3 lit,inout half3 c){
- if(vehicleDriven<.5||kind>7.5)return t;bool coach=kind>6.5;float row=round((p.z-seat.x)/room.w),low=coach?-5:0,high=coach?5:rows;row=clamp(row,low+1,max(low+1,high-1));float3 n;
+// People in the vehicle: pictures of the game's own characters (tools/build-riders.py), standing on the seats and turned to the side they are seen from.
+// Three rows of two seats, near where the line of sight goes in. Returns how far away they are, or the far side.
+float Riders(float kind,float rows,float4 room,float3 seat,float3 p,float3 d,float t,float pixel,half3 lit,inout half3 c){
+ if(vehicleDriven<.5||kind>7.5)return t;bool coach=kind>6.5;float row=round((p.z-seat.x)/room.w),low=coach?-5:0,high=coach?5:rows;row=clamp(row,low+1,max(low+1,high-1));
+ float3 eye=TransformWorldToObject(_WorldSpaceCameraPos);float size=kind>6.02&&kind<6.5?.82:1;half3 soft=lit*2.9;
  [unroll]for(int i=-1;i<2;i++)for(int s=-1;s<2;s+=2){
   float r=row+i;if(r<low-.5||r>high+.5)continue;bool driver=s>0&&r==low;float id=(r+7)*2+s;if(!driver&&Lot(id+20)>(coach?.6:r<.5?.5:.32))continue;
-  float tall=(Lot(id+40)-.5)*.07;float3 at=float3(s*room.x*.5,seat.y+tall,seat.x+r*room.w-.13);if(abs(dot(at-p,normalize(cross(d,float3(0,1,0)))))>.45)continue;
-  float skin=Lot(id+60),hair=Lot(id+80),cloth=Lot(id+100);
-  half3 face=skin<.3?half3(.80,.58,.45):skin<.55?half3(.62,.41,.29):skin<.8?half3(.42,.26,.17):half3(.22,.13,.09);
-  half3 locks=hair<.45?half3(.035,.028,.025):hair<.7?half3(.13,.075,.04):hair<.85?half3(.42,.28,.13):half3(.42,.41,.40);
-  half3 coat=cloth<.2?half3(.60,.13,.11):cloth<.4?half3(.14,.25,.46):cloth<.55?half3(.75,.73,.68):cloth<.7?half3(.16,.36,.27):cloth<.85?half3(.68,.47,.14):half3(.10,.10,.12);
-  half3 soft=lit*2.7;
-  // Chest, shoulders and upper arms; the front seats wear their belts.
-  bool chest=Body(p,d,at+float3(0,-.29,0),float3(.165,.27,.115),t,n)>0;if(chest)c=coat*soft*(.62+.40*n.y);
-  if(Body(p,d,at+float3(0,-.105,.005),float3(.205,.088,.098),t,n)>0){chest=true;c=coat*soft*(.60+.42*n.y);}
-  if(chest&&r<low+.5&&n.z<-.05){float2 q=(p+d*t).xy-at.xy;if(abs(q.x-s*(.125+(q.y+.07)*.62))<.021)c=half3(.035,.035,.04)*soft;}
-  [unroll]for(int u=-1;u<2;u+=2)if(Body(p,d,at+float3(u*.188,-.215,-.02),float3(.047,.135,.06),t,n)>0)c=coat*soft*(.52+.42*n.y);
-  if(Body(p,d,at+float3(0,.03,-.005),float3(.05,.08,.05),t,n)>0)c=face*soft*.6;
-  if(Body(p,d,at+float3(0,.135,-.02),float3(.073,.108,.088),t,n)>0){c=face*soft*(.68+.4*n.y);float3 h=p+d*t-at-float3(0,.135,-.02);if(n.z<-.4){float2 e=float2(abs(h.x)-.027,h.y-.010);if(dot(e/float2(.0105,.0062),e/float2(.0105,.0062))<1)c=half3(.02,.018,.016);else if(abs(e.y-.019)<.0035&&abs(e.x)<.014)c=lerp(c,locks*soft,.7);else if(abs(h.y+.046)<.0045&&abs(h.x)<.021)c*=half3(.66,.42,.42);else if(abs(h.x)<.008&&h.y<-.004&&h.y>-.026)c*=1.12;}}
-  if(Body(p,d,at+float3(0,.165+.02*step(.6,skin*hair*2),.02),float3(.085,.10,.092),t,n)>0)c=locks*soft*(.7+.5*n.y);
-  if(cloth*hair>.33&&Body(p,d,at+float3(0,.08,.045),float3(.088,.15,.07),t,n)>0)c=locks*soft*(.7+.4*n.y); // long hair
-  if(driver){ // arms on the wheel
-   [unroll]for(int e=-1;e<2;e+=2)if(Body(p,d,at+float3(e*.17,-.19,-.20),float3(.045,.06,.21),t,n)>0)c=(n.z<-.75?face:coat)*soft*(.6+.45*n.y);
-   float w=(at.z-.40-p.z)/(abs(d.z)<1e-4?1e-4:d.z);if(w>.01&&w<t){float2 q=(p+d*w).xy-at.xy-float2(0,-.17);float o=length(q);if(o>.155&&o<.182||o<.155&&abs(q.y)<.016){t=w;c=half3(.03,.03,.032)*lit*2;}}
+  float3 at=float3(s*room.x*.5,seat.y+(Lot(id+40)-.5)*.05,seat.x+r*room.w-.13);
+  // The picture stands square to the eye. Its middle lies a little under and ahead of the head.
+  float3 middle=at+float3(0,-.105,-.14)*size,look=normalize(middle-eye),right=normalize(float3(look.z,0,-look.x)),up=cross(look,right);
+  float far=dot(middle-p,look)/dot(d,look);if(far>.02&&far<t){
+   float3 o=p+d*far-middle;float2 q=float2(dot(o,right),dot(o,up))/(.84*size);
+   if(max(abs(q.x),abs(q.y))<.49){
+    float turn=atan2(-right.z,look.z)*2.5464791,side=floor(turn),part=smoothstep(.36,.64,turn-side),who=driver?min(floor(Lot(id+60)*7),6):7+fmod(floor(Lot(3)*5)+(r-low)*2+(s>0?1:0),5);
+    float level=clamp(log2(max(pixel*152/size,1e-3)),0,3),line_=23-who-(look.y<-.41?12:0);q+=.5;
+    #define SEEN(n) SAMPLE_TEXTURE2D_LOD(_VehicleFinish,sampler_VehicleFinish,float2((frac((n)/16)*16+q.x)/16,(line_+q.y)/24),level)
+    half4 one=SEEN(side),two=SEEN(side+1),seen=one;if(part>0)seen=lerp(one,two,part);
+    half there=saturate(seen.a*1.39),shirt=smoothstep(.78,.94,seen.a);
+    // Along the edge the alpha says nothing about the shirt, but only shirts are pure grey.
+    half dull=1-smoothstep(.02,.06,max(seen.r,max(seen.g,seen.b))-min(seen.r,min(seen.g,seen.b)));shirt=max(shirt,dull*(1-smoothstep(.62,.70,seen.a)));float cloth=frac(Lot(4)+((r-low)*2+(s>0?1:0))*.37); // never two alike side by side
+
+    half3 coat=cloth<.16?half3(.62,.12,.10):cloth<.32?half3(.13,.26,.50):cloth<.46?half3(.80,.78,.72):cloth<.58?half3(.14,.36,.27):cloth<.70?half3(.72,.48,.13):cloth<.82?half3(.11,.12,.15):cloth<.92?half3(.42,.55,.66):half3(.48,.20,.36);
+    half3 person=lerp(seen.rgb,coat*seen.r*2.6,shirt)*soft;c=lerp(c,person,there);if(there>.5)t=far;
+   }
+  }
+  if(driver){ // the wheel in the hands
+   float w=(at.z-.40*size-p.z)/(abs(d.z)<1e-4?1e-4:d.z);if(w>.01&&w<t){float2 q=((p+d*w).xy-at.xy)/size-float2(0,-.17);float o=length(q);if(o>.155&&o<.180||o<.155&&abs(q.y)<.016){t=w;c=half3(.03,.03,.032)*lit*2;}}
   }
  }
  return t;
 }
 // Windows: the sky in the pane, and behind it a room worked out along the line of sight, with seats, floor and the far windows.
 half3 VehicleGlass(float kind,float3 p,float3 way,float3 n,half3 view,Light light,half3 ambient,half night,float seed){
+ float3 across_=fwidth(p);float pixel=max(across_.x,max(across_.y,across_.z)); // how much of the glass one pixel covers
  // The glass of a door mirror looks straight back and stands outside the body: silver, nothing behind it.
  if(kind<7.5&&abs(p.x)>(kind<4.5?.885:kind<5.5?.95:1.12)&&abs(TransformWorldToObjectDir(n).z)>.8)return CityReflection(reflect(-view,n),0,VehicleSky(reflect(-view,n),0,night))*half3(.90,.94,.95)+light.color*pow(saturate(dot(n,normalize(light.direction+view))),300)*2;
  float4 room;float3 seat; // half width, floor, roof, seat spacing / first seat, seat top, half seat width
@@ -180,7 +182,7 @@ half3 VehicleGlass(float kind,float3 p,float3 way,float3 n,half3 view,Light ligh
   bool back=x<wide&&s.y<top-.10*pow(x/wide,6),head=!dash&&x<(s.y>seat.y-.03?.095:.04)&&s.y<seat.y+.09&&s.y>=top-.01;
   if(back||head){half round_=1-.45*pow(x/max(wide,.01),2);c=(dash?half3(.05,.05,.055):half3(.16,.155,.15)*(kind>6.5&&kind<8.5?half3(.55,.8,1.15):1))*lit*round_*lerp(.55,1.15,saturate((s.y-room.y)/(top-room.y)));t=tz;break;}
  }
- t=Riders(kind,rows,room,seat,p,d,t,lit+night*half3(.035,.04,.05),c);
+ t=Riders(kind,rows,room,seat,p,d,t,pixel,lit+night*half3(.035,.04,.05),c);
  c*=exp(-t*.16);
  half nv=saturate(dot(n,view)),fresnel=.15+.83*pow(1-nv,3.8);float3 h=normalize(light.direction+view);
  half3 tint=half3(.60,.68,.67);

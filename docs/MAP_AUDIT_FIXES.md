@@ -87,3 +87,4 @@ Measured with `artifacts/balance` (every business alone, maxed for two weeks and
 - Empty beach: the dev server lost track of 18 beach models when Git rewrote them and answered with a web page. `vite.config.ts` now reads models from disk, `BusinessCast` asks again after a failed load, and nobody splashes or plays before they can be seen.
 - Fire station and garage: `open_bay` in `tools/build-town.py` makes a real room behind one door; the vehicles in it are the detailed ones, placed by `CityDistricts.Town`.
 - Sea: sun glitter is many fine sparks instead of white sheets, and foam is a loose patch instead of loops.
+- People in cars are pictures of twelve cast characters from 16 sides and two heights (`tools/build-riders.py` → `VehicleRiders.png`, drawn by `Riders` in `VehicleFinish.hlsl`). To change who drives, edit `DRIVERS`/`PASSENGERS` and run it again.
