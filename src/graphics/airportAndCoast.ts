@@ -7,7 +7,7 @@ import {waveHeight} from './coastalWater';
 // Public scenery lives outside all existing property parcels.
 export const AIRPORT_OFFSET_X=800;
 export const AIRPORT = {x: 415, z: -55, runwayX: 368, runwayStart: -194, runwayEnd: 94};
-export const SCENIC_BOUNDS = {minX: -290, maxX: 560, minZ: -290, maxZ: 500};
+export const SCENIC_BOUNDS = {minX: -290, maxX: 560, minZ: -480, maxZ: 500};
 export const coastEdge = (x: number) => 302 + Math.sin(x / 84) * 8 + Math.cos(x / 39) * 3;
 export const FLIGHT_SECONDS = 150;
 

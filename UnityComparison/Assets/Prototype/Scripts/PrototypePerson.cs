@@ -48,7 +48,7 @@ public sealed partial class PrototypePerson : MonoBehaviour
     public void SetModel(Transform source)
     {
         if(!source)return;
-        Appear(); model = source; skins = null; detail = 0; bones.Clear(); rotations.Clear(); directions.Clear();footwear.Clear();
+        Appear(); model = source; skins = null; detail = 0; shaded = true; bones.Clear(); rotations.Clear(); directions.Clear();footwear.Clear();
         foreach(var renderer in model.GetComponentsInChildren<Renderer>())if(renderer.name.ToLowerInvariant().Contains("shoe"))footwear.Add(renderer);
         foreach(var skin in source.GetComponentsInChildren<SkinnedMeshRenderer>())skin.quality=SkinQuality.Bone4;
         if(Application.isPlaying)BusinessGameBridge.RimLight(source);
@@ -80,7 +80,7 @@ public sealed partial class PrototypePerson : MonoBehaviour
         }
         soleOffset=float.IsPositiveInfinity(footY)?0:Mathf.Max(0,footY-soleY);
         if (bones.TryGetValue("pelvis", out var hip)) hipY = hip.position.y-soleY;
-        walking = !seated && Vector3.Distance(routeA, routeB) > .1f;
+        walking = !seated && ride == null && (next != null || Vector3.Distance(routeA, routeB) > .1f);
         FindJoints(soleY);
         style = Mathf.Abs(name.GetHashCode() * 31 + Mathf.RoundToInt(phase * 10) * 17) % 9973; posed = false; lastAt = transform.position;
     }
@@ -132,10 +132,13 @@ public sealed partial class PrototypePerson : MonoBehaviour
         return true;
     }
     // The full body up close, a lighter one across the room (PeopleDetail).
-    SkinnedMeshRenderer[] skins; Mesh[] bodies; int[] small; int detail; float bodyHeight;
+    SkinnedMeshRenderer[] skins; Mesh[] bodies; int[] small; int detail; bool shaded = true; float bodyHeight;
     void Lighten(float away)
     {
-        int wanted = PeopleDetail.Level(away, detail); if (wanted == detail && skins != null) return;
+        // Out in the city there are many more people than in a room, and the street around them is what is looked at.
+        int wanted = PeopleDetail.Level(outdoors ? away * 1.4f : away, detail);
+        if (outdoors && skins != null && shaded != away < (shaded ? 58 : 52)) { shaded = !shaded; for (int n = 0; n < skins.Length; n++) if (skins[n] && small[n] == 0) skins[n].shadowCastingMode = shaded ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+        if (wanted == detail && skins != null) return;
         if (skins == null)
         {
             skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true); bodies = System.Array.ConvertAll(skins, s => s.sharedMesh); var all = new Bounds(); bool any = false;
@@ -166,6 +169,7 @@ public sealed partial class PrototypePerson : MonoBehaviour
         if (walking) Stroll(outdoors ? passed : Time.deltaTime);
         if (!seen && posed) { if (!unseen || (Time.frameCount + style) % 30 == 0) Vanish(); return; }
         if (hidden && posed || !Due(out float away)) return;
+        if (ride != null) { sincePose = 0; if (jointed) Ride(); if (Application.isPlaying) Lighten(away); return; }
         if(walkSurface&&!seated&&!sleeping){var at=transform.position;at.y=walkSurface.Height(at,at.y);transform.position=at;}
         float dt = sincePose; sincePose = 0;
         if (sleeping || !jointed) { Lie(); return; }

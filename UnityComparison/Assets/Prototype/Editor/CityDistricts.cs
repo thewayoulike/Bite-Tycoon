@@ -43,11 +43,11 @@ public static class CityDistricts
  [Serializable] sealed class PropPlan{public PropPlace[] items;}
  [Serializable] sealed class PropPlace{public string model,tint;public float x,y,z,yaw,scale;}
  // One shared vehicle or piece of furniture from tools/build-props.py, with its own paint and three detail levels.
- static readonly HashSet<string> Driven=new(){"CarSedan","CarHatch","CarVan","CarTaxi","CarLuxury","CarSuv","CarPickup","CarSport","CarCoupe","BoxTruck","Tipper","Lorry","Tanker","FireEngine","Bus","BaggageTug","BaggageTrolley","Pushback","BeltLoader","AircraftStairs"};
+ static readonly HashSet<string> Driven=new(){"CarSedan","CarHatch","CarVan","CarTaxi","CarLuxury","CarSuv","CarPickup","CarSport","CarCoupe","CarClassic","CarFifties","BoxTruck","Tipper","Lorry","Tanker","FireEngine","Bus","BaggageTug","BaggageTrolley","Pushback","BeltLoader","AircraftStairs","Bicycle","Racer","Motorbike","Sportbike","Scooter"};
  static readonly HashSet<string> Floating=new(){"Motorboat","FishingBoat","Yacht","Sailboat","Rowboat"};
  // What each part of a vehicle is made of. Far away one plain surface is enough.
  static Material VehicleSkin(string model,string key)=>key switch{
-  "glass"=>CityLookSetup.Surface("vehicle-glass-"+(Floating.Contains(model)?"boat":model switch{"CarSedan" or "CarTaxi"=>"car","CarHatch"=>"car-1","CarLuxury"=>"car-2","CarSuv"=>"car-3","CarPickup"=>"car-4","CarSport"=>"car-5","CarCoupe"=>"car-6","CarVan"=>"van","BoxTruck" or "Tipper"=>"cab-1","Bus" or "PassengerTrain"=>"coach","AirlinerTeal" or "AirlinerCoral"=>"air",_=>"cab"})),
+  "glass"=>CityLookSetup.Surface("vehicle-glass-"+(Floating.Contains(model)?"boat":model switch{"CarSedan" or "CarTaxi" or "CarClassic" or "CarFifties"=>"car","CarHatch"=>"car-1","CarLuxury"=>"car-2","CarSuv"=>"car-3","CarPickup"=>"car-4","CarSport"=>"car-5","CarCoupe"=>"car-6","CarVan"=>"van","BoxTruck" or "Tipper"=>"cab-1","Bus" or "PassengerTrain"=>"coach","AirlinerTeal" or "AirlinerCoral"=>"air",_=>"cab"})),
   "solid"=>model=="PassengerTrain"?CityLookSetup.Surface("vehicle-coach"):model.StartsWith("Airliner")?CityLookSetup.Surface("vehicle-air"):Skin("solid"),
   "gloss"=>CityLookSetup.Surface(Floating.Contains(model)?"vehicle-gel":"vehicle-gloss"),
   "soft" or "lit" or "deck"=>CityLookSetup.Surface("vehicle-"+key),_=>Skin(key)};
@@ -78,6 +78,31 @@ public static class CityDistricts
   var lod=root.gameObject.AddComponent<LODGroup>();float[] heights=model is "SeatRow" or "Suitcase" or "ParkBench" or "Drum" or "Pallet"?new[]{.16f,.05f,.012f}:new[]{.15f,.045f,.004f};
   lod.SetLODs(levels.Select((l,n)=>new LOD(heights[n],l.ToArray())).ToArray());lod.RecalculateBounds();return root;
  }
+ // The finished city keeps its own packed copies of the shapes. After tools/build-props.py this gives every parked vehicle its present body.
+ internal static int RefreshVehicles(Transform city){
+  int done=0;var sources=new Dictionary<string,(int level,string key,Mesh mesh)[]>();
+  foreach(var lod in city.GetComponentsInChildren<LODGroup>(true)){
+   var pieces=new Dictionary<(int,string),MeshRenderer>();string model=null;
+   foreach(var r in lod.GetComponentsInChildren<MeshRenderer>(true)){var words=r.name.Split(' ');if(words.Length==4&&words[0]=="Scenery"&&Driven.Contains(words[1])&&int.TryParse(words[2],out int level)){model=words[1];pieces[(level,words[3])]=r;}}
+   if(model==null)continue;
+   if(!sources.TryGetValue(model,out var parts)){
+    var source=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"Prop"+model+".glb");if(!source)throw new InvalidOperationException("Prop missing: "+model);
+    sources[model]=parts=source.GetComponentsInChildren<MeshRenderer>(true).Select(r=>(r.name[r.name.IndexOf("LOD")+3]-'0',r.sharedMaterial.name.Replace(" (Instance)","").Split('.')[0],r.GetComponent<MeshFilter>().sharedMesh)).ToArray();
+   }
+   var like=pieces.Values.First();var paint=pieces.First(p=>p.Key.Item2=="tint").Value.sharedMaterial;
+   var levels=lod.GetLODs();var fresh=new List<Renderer>[levels.Length];for(int n=0;n<levels.Length;n++)fresh[n]=levels[n].renderers.Where(r=>r&&!pieces.ContainsValue(r as MeshRenderer)).ToList();
+   foreach(var (level,key,mesh) in parts){
+    if(!pieces.TryGetValue((level,key),out var piece)){ // a surface the old body did not have
+     piece=Object.Instantiate(like,like.transform.parent);piece.name="Scenery "+model+" "+level+" "+key;
+     piece.sharedMaterial=key=="tint"?paint:VehicleSkin(model,key);piece.shadowCastingMode=level==2||key is "lit" or "glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
+    }else pieces.Remove((level,key));
+    piece.GetComponent<MeshFilter>().sharedMesh=mesh;fresh[level].Add(piece);
+   }
+   foreach(var old in pieces.Values)Object.DestroyImmediate(old.gameObject);
+   for(int n=0;n<levels.Length;n++)levels[n].renderers=fresh[n].ToArray();lod.SetLODs(levels);lod.RecalculateBounds();done++;
+  }
+  return done;
+ }
  // Road vehicles drive towards +Z, so the model is turned round inside its prefab.
  internal static GameObject Vehicle(string model,string tint,float size=1){
   var root=new GameObject(model+"-"+tint);var body=Prop(model,tint,180);body.SetParent(root.transform,false);body.localScale=Vector3.one*size;
@@ -85,12 +110,36 @@ public static class CityDistricts
  }
  // Neighbours in this list drive near each other, so bodies and colours alternate.
  internal static GameObject[] Traffic()=>new[]{("CarSedan","b8bec0"),("CarSport","c4161c"),("CarSuv","e6e3da"),("CarHatch","2f6fa8"),("BoxTruck","2f6f8a"),("CarLuxury","1d2226"),("CarPickup","7a3a2c"),("CarTaxi","e8b01c"),("CarCoupe","8d979c"),("CarVan","e6e3da"),("CarHatch","4f7a5a"),("CarSuv","22384a"),("Tipper","d9862f"),
-  ("CarSport","e6b81e"),("CarSedan","9c2f2b"),("CarPickup","e2e2dc"),("CarLuxury","5a2230"),("CarHatch","c9862f"),("CarCoupe","1f4a38"),("CarTaxi","e8b01c"),("BoxTruck","b8473a"),("CarSuv","5b6468"),("CarSedan","24507a"),("CarSport","1f4f9a"),("CarVan","3f6f8a"),("CarLuxury","d9d6cc")}.Select(c=>Car(c.Item1,c.Item2)).ToArray();
+  ("CarSport","e6b81e"),("CarSedan","9c2f2b"),("CarPickup","e2e2dc"),("CarLuxury","5a2230"),("CarHatch","c9862f"),("CarCoupe","1f4a38"),("CarTaxi","e8b01c"),("BoxTruck","b8473a"),("CarSuv","5b6468"),("CarSedan","24507a"),("CarSport","1f4f9a"),("CarVan","3f6f8a"),("CarLuxury","d9d6cc"),("CarFifties","6f8fa3"),("CarClassic","2f6b58"),("CarFifties","a83c34"),("CarClassic","8a4a3c")}.Select(c=>Car(c.Item1,c.Item2)).ToArray();
  static GameObject Car(string model,string tint){
   if(model.StartsWith("Car"))return Vehicle(model,tint);
   // Lorries turn about their middle, a little smaller than life like the one at the factories.
   var root=new GameObject(model+"-"+tint);var body=Prop(model,tint,180);body.SetParent(root.transform,false);body.localScale=Vector3.one*.82f;body.localPosition=new(0,0,-.92f);
   Directory.CreateDirectory(Art+"Prepared");var saved=PrefabUtility.SaveAsPrefabAsset(root,Art+"Prepared/"+root.name+".prefab");Object.DestroyImmediate(root);return saved;
+ }
+ internal static void Bikes(BusinessGameBridge bridge){
+  bridge.bikePrefabs=new[]{("Bicycle","2f6f5a"),("Motorbike","8e1f1c"),("Racer","c4392b"),("Scooter","7fb8a8"),("Bicycle","c9a23a"),("Sportbike","1f5fb0"),("Racer","24507a"),("Motorbike","24292c"),("Bicycle","8a3b52"),("Scooter","d9cfae"),("Racer","e2e2dc"),("Sportbike","b8c23a"),("Bicycle","3f6f8a"),("Scooter","b8473a"),("Motorbike","2f5f7a")}.Select(b=>{
+   var made=Vehicle(b.Item1,b.Item2);string path=Art+"Prepared/"+b.Item1+"-"+b.Item2+".prefab";var root=PrefabUtility.LoadPrefabContents(path);foreach(var t in root.GetComponentsInChildren<Transform>(true))if(t.name=="Scenery contact shadow")t.localScale=Vector3.Scale(t.localScale,new(.42f,1,1));PrefabUtility.SaveAsPrefabAsset(root,path);PrefabUtility.UnloadPrefabContents(root);return made;}).ToArray();
+  bridge.bikeWheel=Vehicle("BikeWheel","f1f0e9");bridge.bikeCrank=Vehicle("BikeCrank","f1f0e9");
+  bridge.roadHelmets=new[]{"e2e2dc","1d2226","b8322a","24507a"}.Select(c=>Vehicle("Helmet",c)).ToArray();bridge.cycleHelmets=new[]{"e2e2dc","2f6fa8","c4392b","2b3033","d9b23a"}.Select(c=>Vehicle("CycleHelmet",c)).ToArray();
+ }
+ // Traffic runs on the road that is really there; the plan it comes from has everything a hand's breadth higher.
+ internal static string GroundTraffic(SharedCityData data){
+  var city=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ComparisonPrepared/ComparisonCity.prefab"));city.SetActive(true);city.transform.position=Vector3.zero;var ground=city.AddComponent<BusinessWalkSurface>();ground.Initialize(city.transform);Physics.SyncTransforms();
+  var seen=new System.Collections.Generic.SortedDictionary<string,int>();var known=new System.Collections.Generic.Dictionary<(int,int),float>();int missing=0;
+  foreach(var route in data.traffic)foreach(var p in route.points){
+   var key=(Mathf.RoundToInt(p.x*4),Mathf.RoundToInt(p.z*4));if(!known.TryGetValue(key,out float y)){y=ground.Height(new(p.x,0,p.z),-9);known[key]=y;}
+   if(y<-1||y>.3f){missing++;continue;}if(y>.1f)y=.04f;p.y=y;string k=y.ToString("0.00");seen[k]=seen.TryGetValue(k,out int n)?n+1:1;}
+  Object.DestroyImmediate(city);return string.Join(" ",seen.Select(p=>p.Key+"m x"+p.Value))+", no road found x"+missing;
+ }
+ public static void GroundTrafficNow(){
+  const string path="Assets/ComparisonPrepared/city.json";var data=JsonUtility.FromJson<SharedCityData>(System.IO.File.ReadAllText(path));Debug.Log("CHECK road heights "+GroundTraffic(data));System.IO.File.WriteAllText(path,JsonUtility.ToJson(data));AssetDatabase.ImportAsset(path);
+ }
+ // Unity -batchmode -executeMethod CityDistricts.AddBikes : after tools/build-props.py -- bikes, without preparing the whole city again.
+ public static void AddBikes(){
+  AssetDatabase.Refresh();UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();Bikes(bridge);
+  EditorUtility.SetDirty(bridge);UnityEditor.SceneManagement.EditorSceneManager.SaveScene(bridge.gameObject.scene);AssetDatabase.SaveAssets();Debug.Log("CHECK bikes "+bridge.bikePrefabs.Length);
+  CityOverlapChecks.Run();
  }
  // Removes background scenery inside a rectangle, keeping everything around it.
  static int Clear(Transform city,Rect[] cuts,Func<string,bool> wanted){
@@ -291,7 +340,7 @@ public static class CityDistricts
   var turf=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-ground.mat");foreach(var map in new[]{"_GrassMap","_GrassNormal"}){if(!turf.GetTexture(map))throw new InvalidOperationException("Turf photo missing: "+map);m.SetTexture(map,turf.GetTexture(map));}
   EditorUtility.SetDirty(m);return m;
  }
- [Serializable] sealed class ForestPlan{public string[] kinds;public float[] far,trees;}
+ [Serializable] internal sealed class ForestPlan{public string[] kinds;public float[] far,trees;}
  // Poisson disc spacing: natural, but no two trunks share a spot. Tall trees choose first; ferns may still crowd round them.
  static bool[] Spaced(ForestPlan plan){
   float Gap(int kind)=>plan.kinds[kind] is "Fern" or "Bush" or "Taro"?.8f:plan.kinds[kind] is "Banana" or "PalmLow"?1.6f:3;
@@ -303,18 +352,27 @@ public static class CityDistricts
   }
   return keep;
  }
- static void Forest(Transform root){
-  var plan=JsonUtility.FromJson<ForestPlan>(File.ReadAllText(Art+"forest.json"));
-  // The palms on the beach use the forest's instancing and detail levels.
-  var beach=JsonUtility.FromJson<BeachPlan>(File.ReadAllText(Art+"beach.json"));int palm=Array.IndexOf(plan.kinds,"Palm");plan.trees=plan.trees.Concat(beach.palms.SelectMany(p=>new[]{palm,p.x,p.y,p.z,p.scale*.62f})).ToArray();
-  string path="Assets/ComparisonPrepared/Districts/City-forest.mat";var leaf=Skin("leaf");var material=AssetDatabase.LoadAssetAtPath<Material>(path);
+ internal static Material ForestMaterial(){
+  string path="Assets/ComparisonPrepared/Districts/City-forest.mat";var leaf=Skin("spray");var material=AssetDatabase.LoadAssetAtPath<Material>(path);
   if(!material){material=new Material(leaf);AssetDatabase.CreateAsset(material,path);}else material.CopyPropertiesFromMaterial(leaf);
-  material.name="City-forest";material.enableInstancing=true;EditorUtility.SetDirty(material);
-  var forest=new GameObject("Forest trees").AddComponent<ForestTrees>();forest.transform.SetParent(root,false);forest.material=material;
+  material.name="City-forest";material.enableInstancing=true;EditorUtility.SetDirty(material);return material;
+ }
+ // Growing the trees again gives their meshes new identities, so the saved forest has to be handed the new ones.
+ internal static void ForestShapes(ForestTrees forest,ForestPlan plan=null){
+  plan??=JsonUtility.FromJson<ForestPlan>(File.ReadAllText(Art+"forest.json"));
   forest.kinds=plan.kinds.Select((k,at)=>new ForestTrees.Kind{far=plan.far[at],levels=Enumerable.Range(0,4).Select(level=>{
    foreach(string file in new[]{"Forest"+k,"Tree"+k}){var source=AssetDatabase.LoadAssetAtPath<GameObject>(Art+file+".glb");if(!source)continue;
     var found=source.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f=>f.name.Contains("LOD"+level));if(found)return found.sharedMesh;}
    throw new InvalidOperationException("Forest tree missing: "+k+" level "+level);}).ToArray()}).ToArray();
+  EditorUtility.SetDirty(forest);
+ }
+ static void Forest(Transform root){
+  var plan=JsonUtility.FromJson<ForestPlan>(File.ReadAllText(Art+"forest.json"));
+  // The palms on the beach use the forest's instancing and detail levels.
+  var beach=JsonUtility.FromJson<BeachPlan>(File.ReadAllText(Art+"beach.json"));int palm=Array.IndexOf(plan.kinds,"Palm");plan.trees=plan.trees.Concat(beach.palms.SelectMany(p=>new[]{palm,p.x,p.y,p.z,p.scale*.62f})).ToArray();
+  var material=ForestMaterial();
+  var forest=new GameObject("Forest trees").AddComponent<ForestTrees>();forest.transform.SetParent(root,false);forest.material=material;
+  ForestShapes(forest,plan);
   var tiles=new Dictionary<(int,int,int),List<Vector4>>();
   var standing=Spaced(plan);
   for(int i=0;i<plan.trees.Length;i+=5){if(!standing[i/5])continue;float x=plan.trees[i+1],z=plan.trees[i+3];var key=(Mathf.FloorToInt(x/110),Mathf.FloorToInt(z/110),(int)plan.trees[i]);

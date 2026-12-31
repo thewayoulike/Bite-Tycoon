@@ -161,7 +161,7 @@ half3 VehicleGlass(float kind,float3 p,float3 way,float3 n,half3 view,Light ligh
   else{room=float4(.80,.26,1.25,.85);seat=float3(.62,.89,.25);}
  }
  else if(kind<5.5){room=float4(.86,.42,1.98,1.05);seat=float3(-.35,1.38,.27);}
- else if(kind<6.5){room=float4(1.10,1.10,2.92,1.5);seat=float3(-2.62,2.12,.30);if(kind>6.02){room.yzw*=.82;seat.xy*=.82;}}
+ else if(kind<6.5){room=float4(1.10,1.10,2.92,1.5);seat=float3(-2.92,2.12,.30);if(kind>6.02){room.yzw*=.82;seat.xy*=.82;}}
  else if(kind<7.5){room=float4(1.20,1.05,3.0,.92);seat=float3(.3,2.05,.40);}
  else if(kind<8.5){room=float4(1.72,.75,2.75,.82);seat=float3(.2,1.72,.50);}
  else{room=float4(1.5,.75,3.4,1.9);seat=float3(.4,1.75,.45);}

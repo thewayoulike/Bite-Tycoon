@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameWorld3D } from './components/GameWorld3D';
-import {ManagementWindow,managementMenu,screenIcon,type ManagementScreen} from './components/ManagementWindow';
+import {RestaurantShift,lowStockIngredients} from './components/RestaurantShift';
+import {ManagementWindow,GameIcon,managementMenu,screenIcon,type ManagementScreen} from './components/ManagementWindow';
 import {RestaurantManagerStatus} from './components/RestaurantManagerStatus';
 import {BusinessInventory} from './empire/BusinessInventory';
 import {BusinessPurchasing} from './empire/BusinessPurchasing';
@@ -46,7 +47,7 @@ import {districtAlerts} from './empire/districtAlerts';
 import {WorldPropertyPanel,WorldWeekReport} from './empire/WorldPropertyPanel';
 import type {ManagementTab,RestaurantSection} from './prototype/BusinessManagement';
 import './graphics/gameLook.css';
-import './graphics/forestHud.css';
+import './graphics/nightHud.css';
 import './graphics/managementConsole.css';
 import './graphics/planningWindows.css';
 
@@ -84,10 +85,11 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
   const [selectedUnit,setSelectedUnit]=useState<number|undefined>();
   const [showDistrictReport,setShowDistrictReport]=useState(false);
   const [insideVenue,setInsideVenue]=useState<string|null>(null);
+  const [outside,setOutside]=useState(false);
   const [showWelcome, setShowWelcome] = useState(!prototype&&!district.market&&state.week===1&&state.stats.customersServed===0&&Object.keys(empire.restaurants).length===1);
   const [isMuted, setIsMuted] = useState(!soundEngine.enabled);
   const headerRef=useRef<HTMLElement|null>(null);
-  const dockRef=useRef<HTMLElement|null>(null);
+  const dockRef=useRef<HTMLDivElement|null>(null);
   const [hudBottom,setHudBottom]=useState(96);
   const [dockHeight,setDockHeight]=useState(64);
   const [openingType,setOpeningType]=useState<RestaurantType>('diner');
@@ -122,6 +124,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
   const shownId=focusedProperty??empire.activeRestaurantId;
   const shownProperty=propertyById(shownId,district.businesses[shownId])!;
   const businessName=shownProperty.name;
+  const weekSales=empire.restaurants[shownId]?state.weekStats.revenue:district.businesses[shownId]?.venue?.week.revenue??0;
   const proposedRestaurant=(prototype?proposal?.restaurantProfiles?.[empire.activeRestaurantId]:undefined)??(state.restaurantType?restaurantCatalog(state.restaurantType):undefined);
   const needsOpeningType=!prototype&&!district.market&&isOpeningRestaurant(state);
   const focusedRestaurant=!!focusedProperty&&!!empire.restaurants[focusedProperty];
@@ -196,18 +199,8 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
   // Calculate table occupancy
   const occupiedTables = state.tables.filter(t => t.customerId !== null).length;
 
-  // Calculate ingredients needed for currently unlocked recipes
-  const neededIngredients = new Set<string>();
-  state.recipes.forEach(r => {
-    if (r.unlocked && state.activeMenu.includes(r.id)) {
-      Object.keys(r.ingredients || {}).forEach(ingId => neededIngredients.add(ingId));
-    }
-  });
-
   const purchasingTargets=restaurantStockPlan(state).ingredients;
-  const lowStockCount = Array.from(neededIngredients).filter(
-    ingId => (state.inventory[ingId] || 0) < (purchasingTargets[ingId]?.reorderAt??1)
-  ).length;
+  const lowStockCount = lowStockIngredients(state);
 
   if (gamePhase === 'menu') {
     return <StartScreen firstAcquisition={firstAcquisition} needsOpeningType={needsOpeningType} week={district.week} businesses={Object.keys(district.businesses).length} cash={district.market?.ownerCash??0} sandbox={!!empire.testingUnlocked} muted={isMuted} weekMinutes={settings(empire).weekMinutes} canChangeWeekLength={allPlanning} onToggleMute={()=>setIsMuted(soundEngine.toggleMute())} onWeekLengthChange={minutes=>actions.updateEmpire(e=>changeSettings(e,{weekMinutes:minutes}))} onNewCareer={()=>{resetSaveSlots(localStorage,['fast-track'],id=>JSON.stringify(newGame(id)));window.location.assign('/?mode=fast-track');}} onPlay={()=>{if(needsOpeningType)actions.chooseRestaurantType(openingType);setGamePhase('playing');}} {...startScreen}>
@@ -219,197 +212,76 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
 
   return (
     <div className="game-ui w-screen h-dvh overflow-hidden font-sans select-none relative bg-stone-900" style={{'--world-hud-bottom':`${hudBottom}px`,'--hud-dock-height':`${dockHeight}px`} as React.CSSProperties}>
-      {district.market&&<button className="mc-button market-launch" onClick={()=>setShowMarket('market')}><Building2 size={17} aria-hidden="true"/><span>Property market<small>Level {district.market.level}</small></span><ArrowUpRight size={15} aria-hidden="true"/></button>}
       {showMarket&&district.market&&<PropertyMarket key={showMarket} initialId={showMarket==='market'?undefined:showMarket} state={district} restaurants={empire.restaurants} onChange={actions.updateDistrict} onEnter={id=>{enterBuilding(id);setDeskPane('guide');setShowDesk(true);}} onClose={()=>setShowMarket(null)} onLocate={locateSite}/>}
       {gameOptions?.persist===false&&!proposal&&<div className="market-preview-note">Preview · changes are not saved</div>}
-      <button className="mc-button desk-launch" title="Plans, people and business settings" onClick={()=>{setDeskPane('guide');setShowDesk(true);}}><BriefcaseBusiness size={16} aria-hidden="true"/>Business desk</button>
       {showDesk&&<CareerDesk onMarket={district.market?()=>{setShowDesk(false);setShowMarket('market');}:undefined} initialPane={deskPane} empire={{...empire,district}} id={shownId} onChange={actions.updateEmpire} onEnter={id=>enterBuilding(id)} onClose={()=>setShowDesk(false)}/>}
       {/* 3D Canvas Viewport */}
       <div className="absolute inset-0 z-0">
-        <WorldComponent state={state} worldProgress={worldProgress} restaurants={empire.restaurants} district={district} actions={actions} focus={focusedProperty} selected={selectedProperty} onSelect={selectBuilding} onOverview={overview} onInteract={interactWithVenue} testing={!!empire.testingUnlocked} onTestUnlock={()=>{actions.unlockTestDistrict();setShowWelcome(false);overview();}} onReport={()=>setShowDistrictReport(true)} viewRequest={prototype&&proposal?{request:proposal.request,floor:proposal.floor,detail:proposal.screen==='exterior'?'exterior':'room'}:undefined}/>
+        <WorldComponent state={state} worldProgress={worldProgress} restaurants={empire.restaurants} district={district} actions={actions} focus={focusedProperty} selected={selectedProperty} onSelect={selectBuilding} onOverview={overview} onOutside={setOutside} onInteract={interactWithVenue} testing={!!empire.testingUnlocked} onTestUnlock={()=>{actions.unlockTestDistrict();setShowWelcome(false);overview();}} onReport={()=>setShowDistrictReport(true)} viewRequest={prototype&&proposal?{request:proposal.request,floor:proposal.floor,detail:proposal.screen==='exterior'?'exterior':'room'}:undefined}/>
       </div>
 
-      {/* Shared Forest & gold HUD for Career and Sandbox. */}
-      <div className="game-overlay absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 md:p-3">
-        {/* Top Header Bar */}
-        <header
-          ref={headerRef}
-          className="game-topbar pointer-events-auto"
-        >
-          {/* Brand & Table Status */}
+      {/* The playing screen: name, clock and cash along the top, one picture button for each screen along the bottom. */}
+      <div className="game-overlay">
+        <header ref={headerRef} className="game-topbar">
           <div className="hud-business">
-            <div className="hud-business-icon">
-              {nonFood?<Building2 size={21} aria-hidden="true"/>:<Utensils size={21} aria-hidden="true"/>}
+            <h1 title={businessName}>{focusedProperty?businessName:'Your city'}</h1>
+            <p>{!focusedProperty?`${Object.keys(district.businesses).length} ${Object.keys(district.businesses).length===1?'business':'businesses'} open`:nonFood?(shownProperty.kind==='shop'?`Level ${district.businesses[shownId].retail?.store?.level??1}, ${district.businesses[shownId].retail?.shelves.length??0} products on sale`:`${district.businesses[shownId].venue?.units.length || shownProperty.capacity} ${shownProperty.kind==='plaza'?'shops':shownProperty.unit}`):`${occupiedTables} of ${state.tables.length} tables busy`}</p>
+          </div>
+
+          <div className="hud-clock">
+            <div className="hud-dial" style={{'--week':`${worldProgress}%`} as React.CSSProperties} role="progressbar" aria-label="Week progress" aria-valuenow={Math.round(worldProgress)} aria-valuemin={0} aria-valuemax={100}>
+              <strong>{clock.label}</strong><span>{clock.isNight?<Moon size={12} aria-hidden="true"/>:<Sun size={12} aria-hidden="true"/>}Day {dayOfWeek}</span>
             </div>
             <div>
-              <h1 title={businessName}>
-                {businessName}
-              </h1>
-              <div className="hud-business-detail">
-                <span>
-                  {nonFood?(shownProperty.kind==='shop'?`Level ${district.businesses[shownId].retail?.store?.level??1} · ${district.businesses[shownId].retail?.shelves.length??0} selected products · ${district.businesses[shownId].retail?.electronicsUnlocked?'2 floors':'ground floor'}`:`${district.businesses[shownId].venue?.units.length || shownProperty.capacity} ${shownProperty.kind==='plaza'?'shops':shownProperty.unit}`):`Tables: ${occupiedTables} / ${state.tables.length}`}
-                </span>
-                <span>
-                  {nonFood?'Own staff · own inventory':`• ${state.staff.chefs} ${state.staff.chefs===1?'Chef':'Chefs'} • ${state.staff.waiters} ${state.staff.waiters===1?'Waiter':'Waiters'}`}
-                </span>
+              <div className="hud-speed" role="group" aria-label="Game speed">
+                <button onClick={()=>actions.setGameSpeed(0)} aria-pressed={state.gameSpeed===0} aria-label="Pause game" title="Pause"><Pause size={17} fill="currentColor" strokeWidth={0} aria-hidden="true"/></button>
+                {([1,2,5] as const).map(speed=><button key={speed} onClick={()=>actions.setGameSpeed(speed)} aria-pressed={state.gameSpeed===speed} title={`${speed} times speed`}>{speed}×</button>)}
+                <button onClick={()=>setIsMuted(soundEngine.toggleMute())} aria-label={isMuted?'Unmute audio':'Mute audio'} title={isMuted?'Turn sound on':'Turn sound off'}>{isMuted?<VolumeX size={18} aria-hidden="true"/>:<Volume2 size={18} aria-hidden="true"/>}</button>
               </div>
+              <span className="hud-week">Week {currentWeek}</span>
             </div>
           </div>
 
-          {/* Center: Big Tactile Restaurant Status Button & Low Stock Alert */}
-          <div className="hud-actions">
-            <button
-              onClick={() => focusedRestaurant?actions.toggleRestaurantState():actions.startEmpireWeek()}
-              disabled={focusedRestaurant?(state.phase === "closing"||(state.phase==='planning'&&!allPlanning)):!allPlanning}
-              className="hud-service-button"
-            >
-              {state.isRestaurantOpen?<Pause size={15} aria-hidden="true"/>:<Play size={15} aria-hidden="true"/>}
-              <span>{!focusedRestaurant?(allPlanning?`START WEEK ${district.week}`:'WEEK IN PROGRESS'):state.phase === "planning" ? (allPlanning?`START WEEK ${state.week}`:'OTHER KITCHENS FINISHING') : state.phase === "closing" ? "FINISHING SERVICE" : state.isRestaurantOpen ? "PAUSE ARRIVALS" : "RESUME ARRIVALS"}</span>
-            </button>
-
-            {!nonFood && lowStockCount > 0 && (
-              <button
-                onClick={() => navigate('inventory')}
-                className="hud-stock-alert"
-                title="Critical low stock in active recipes! Click to open Inventory."
-              >
-                <AlertTriangle size={14} aria-hidden="true" />
-                <span>Low stock ·</span>
-                <span>{lowStockCount}</span>
-              </button>
-            )}
-
-            {topAlert && (
-              <button
-                onClick={() => enterBuilding(topAlert.businessId, topAlert.section === 'inventory' ? 'inventory' : 'restaurant')}
-                className="hud-stock-alert"
-                title={`Jump to ${topAlert.businessName}: ${topAlert.message}`}
-              >
-                <Building2 size={14} aria-hidden="true" />
-                <span>{topAlert.businessName}: {topAlert.message}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Right: Cash Treasury, Calendar & Shift Clock */}
-          <div className="hud-status">
-            {/* Money Box */}
-            <div title={`${businessName} cash only`} className="hud-cash">
-              <span className="hud-eyebrow">Business cash</span>
-              <strong>${(district.businesses[shownId]?.cash??state.money).toLocaleString(undefined,{maximumFractionDigits:0})}</strong>
-            </div>
-
-            {/* Time / Week Tracker */}
-            <div className="hud-clock">
-                <strong>Week {currentWeek} · Day {dayOfWeek}</strong>
-                <span>{clock.isNight?<Moon size={13} aria-hidden="true"/>:<Sun size={13} aria-hidden="true"/>}{clock.label} · {clock.isNight?'Night':'Daytime'}</span>
-                <div className="hud-week-track" role="progressbar" aria-label="Week progress" aria-valuenow={Math.round(worldProgress)} aria-valuemin={0} aria-valuemax={100}>
-                  <div
-                    className="hud-week-progress"
-                    style={{ width: `${worldProgress}%` }}
-                  />
-                </div>
-            </div>
-
-            {/* Game Speed Multipliers */}
-            <div className="hud-speed" role="group" aria-label="Game speed">
-              <button
-                onClick={() => actions.setGameSpeed(0)}
-                aria-pressed={state.gameSpeed === 0}
-                aria-label="Pause game"
-                title="Pause Game"
-              >
-                <Pause size={15} aria-hidden="true"/>
-              </button>
-              <button
-                onClick={() => actions.setGameSpeed(1)}
-                aria-pressed={state.gameSpeed === 1}
-                title="1x Normal Speed"
-              >
-                1×
-              </button>
-              <button
-                onClick={() => actions.setGameSpeed(2)}
-                aria-pressed={state.gameSpeed === 2}
-                title="2x Fast Speed"
-              >
-                2×
-              </button>
-              <button
-                onClick={() => actions.setGameSpeed(5)}
-                aria-pressed={state.gameSpeed === 5}
-                title="5x Rush Speed"
-              >
-                5×
-              </button>
-            </div>
-
-            {/* Sound FX Mute Toggle */}
-            <button
-              onClick={() => {
-                const muted = soundEngine.toggleMute();
-                setIsMuted(muted);
-              }}
-              className="hud-sound"
-              aria-label={isMuted ? "Unmute audio" : "Mute audio"}
-              aria-pressed={!isMuted}
-              title={isMuted ? "Unmute Audio" : "Mute Audio"}
-            >
-              {isMuted ? <VolumeX size={16} aria-hidden="true"/> : <Volume2 size={16} aria-hidden="true"/>}
-            </button>
+          <div className="hud-cash" title={`${businessName} cash only`}>
+            <strong>${(district.businesses[shownId]?.cash??state.money).toLocaleString(undefined,{maximumFractionDigits:0})}</strong>
+            <span>{focusedProperty?`$${weekSales.toLocaleString(undefined,{maximumFractionDigits:0})} sales this week`:`${businessName} cash`}</span>
           </div>
         </header>
+        {topAlert&&<button className="hud-alert" onClick={()=>enterBuilding(topAlert.businessId,topAlert.section==='inventory'?'inventory':'restaurant')} title={`Go to ${topAlert.businessName}`}><AlertTriangle size={16} aria-hidden="true"/><span><strong>{topAlert.businessName}</strong>{topAlert.message}</span></button>}
 
-        {/* One business's menu: only while that business is open, never over the neighborhood map. */}
-        {focusedProperty&&<div className="game-dock p-2 flex justify-center pointer-events-auto pb-4">
-          <nav
-            ref={dockRef}
-            aria-label="Business management"
-            className="game-dock-panel"
-          >
-            {[{id:'district',label:'Neighborhood',icon:<Building2 size={18}/>,badge:null as string|null},...managementMenu(shownProperty).map(item=>({
-              id:MENU_ID[item.screen]??item.screen,label:item.label,icon:screenIcon(item.screen),
-              badge:nonFood?null:item.screen==='inventory'&&lowStockCount>0?`${lowStockCount}!`:item.screen==='lab'&&state.money>=2500?'⭐':null,
-            }))].map((tab) => {
+        <div ref={dockRef} className="game-dock">
+          <nav aria-label="Business management" className="game-dock-panel">
+            {/* One business's screens show only while that business is open, never over the city map. */}
+            {(focusedProperty?[{id:'district',label:'Neighborhood',short:'City',icon:<GameIcon name="district"/>,badge:null as string|null},...(outside?[]:managementMenu(shownProperty)).map(item=>({
+              id:MENU_ID[item.screen]??item.screen,label:item.label,short:item.short,icon:screenIcon(item.screen,!nonFood),
+              badge:nonFood?null:item.screen==='inventory'&&lowStockCount>0?`${lowStockCount}`:item.screen==='lab'&&state.money>=2500?'★':null,
+            }))]:[]).map((tab) => {
               const panelNavId={run:'operations',prices:'recipes',bookings:'bookings',staff:'staff',inventory:'inventory',upgrades:'upgrades',reports:'stats',finance:'loans'}[propertyTab];
-              const isActive = tab.id==='district'?!focusedProperty:selectedProperty===shownId?tab.id===panelNavId:activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  aria-label={tab.label}
-                  aria-pressed={isActive}
-                  title={tab.label}
-                  onClick={() => navigate(tab.id)}
-                  className="hud-nav-button"
-                >
-                  {tab.icon}
-                  <span className="hud-nav-label">
-                    {tab.label}
-                  </span>
-
-                  {tab.badge && (
-                    <span className="hud-nav-badge">
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
+              const isActive=tab.id!=='district'&&(selectedProperty===shownId?tab.id===panelNavId:activeTab===tab.id);
+              return <button key={tab.id} aria-label={tab.label} aria-pressed={isActive} title={tab.label} onClick={()=>navigate(tab.id)}>{tab.icon}<span>{tab.short}</span>{tab.badge&&<b className="hud-nav-badge" title={tab.id==='inventory'?`${tab.badge} ingredients running low`:'You can afford new research'}>{tab.badge}</b>}</button>;
             })}
+            {district.market&&<button aria-label="Property market" title={`Property market · level ${district.market.level}`} onClick={()=>setShowMarket('market')}><GameIcon name="market"/><span>Market</span></button>}
+            <button aria-label="Business desk" title="Plans, people and business settings" onClick={()=>{setDeskPane('guide');setShowDesk(true);}}><GameIcon name="desk"/><span>Desk</span></button>
           </nav>
-        </div>}
+          <button
+            onClick={() => focusedRestaurant?actions.toggleRestaurantState():actions.startEmpireWeek()}
+            disabled={focusedRestaurant?(state.phase === "closing"||(state.phase==='planning'&&!allPlanning)):!allPlanning}
+            className="hud-service-button"
+          >{!focusedRestaurant?(allPlanning?`Start week ${district.week}`:'Week running'):state.phase==='planning'?(allPlanning?`Start week ${state.week}`:'Others finishing'):state.phase==='closing'?'Last orders':state.isRestaurantOpen?'Stop guests':'Let guests in'}</button>
+        </div>
       </div>
 
-      {focusedRestaurant&&!selectedProperty&&<details className="shift-dashboard absolute z-20 rounded-xl bg-[#faf7ef]/95 border border-stone-300 px-4 py-2 shadow-sm">
-        <summary><strong>{shiftLabel(state)}</strong><span>Week {state.week} · {payroll?`Wages owed: $${payroll.amount.toFixed(0)}`:'Goals & shift details'}</span></summary>
-        <div className="shift-details"><p>{state.phase === 'planning' ? `${settings(empire).weekMinutes} minutes of service per week at 1×` : `Week ${state.week} · Day ${dayOfWeek}`}</p>
-        <button className="text-left text-sm mt-1 text-emerald-800 font-semibold" onClick={() => setActiveTab(/waiter|cleaner|manager/i.test(milestone.text)?'staff':'upgrades')}>{milestone.text} · {milestone.current}/{milestone.target}</button>
+      {focusedRestaurant&&!outside&&!selectedProperty&&<details className="shift-dashboard">
+        <summary><span>Next goal</span><strong>{milestone.text}</strong>{milestone.target>1&&<i role="progressbar" aria-label="Goal progress" aria-valuenow={milestone.current} aria-valuemin={0} aria-valuemax={milestone.target}><b style={{width:`${Math.min(100,milestone.current/milestone.target*100)}%`}}/></i>}</summary>
+        <div className="shift-details"><p>{shiftLabel(state)}</p><p>{state.phase === 'planning' ? `${settings(empire).weekMinutes} minutes of service per week at 1×` : `Week ${state.week} · Day ${dayOfWeek}`}</p>
+        <button onClick={() => setActiveTab(/waiter|cleaner|manager/i.test(milestone.text)?'staff':'upgrades')}>{milestone.target>1?`${milestone.current} of ${milestone.target} so far. `:''}Show me how</button>
         {payroll && <p className="text-xs text-stone-600 mt-1">Wages owed: ${payroll.amount.toFixed(2)} · paid after Day 3, Week {payroll.dueWeek}</p>}
         <p className="text-xs text-stone-500 mt-1">{Object.keys(empire.district.businesses).length} business{Object.keys(empire.district.businesses).length===1?'':'es'} · cash stays with {businessName} · {gameOptions?.persist===false?'sample session · not saved':watching?'another tab is playing this save':saveError?'saving unavailable':saveKept?'previous save kept · this session is stored separately':'autosaved'}</p>
         </div>
       </details>}
 
       {!focusedProperty&&!selectedProperty&&<div className="world-context"><strong>{focusedProperty?`${businessName} · inside`:'Your neighborhood · click a building'}</strong><p>{district.market?`${LAND_PLOTS.filter(p=>!district.market!.parcels[p.id]&&siteOffer(p,district.market!.listingSeed,district.week).mode!=='scenery').length} commercial sites available. Green: vacant land. Blue: empty units to lease. Gold: operating businesses to buy.`:nonFood?'Click visitors or service areas to work here. Staff, stock, and finances are in the bottom bar.':empire.testingUnlocked?'Testing mode · all 7 properties unlocked · separate accounts':'Select a property to buy, rent, or run it.'}</p>{district.notice.startsWith('Finish this week')&&<p role="status">{district.notice}</p>}</div>}
-      {nonFood&&focusedProperty&&!selectedProperty&&<VenueHUD p={shownProperty} b={district.businesses[shownId]} onAction={interactWithVenue}/>}
+      {nonFood&&focusedProperty&&!outside&&!selectedProperty&&<VenueHUD p={shownProperty} b={district.businesses[shownId]} onAction={interactWithVenue}/>}
       {selectedProperty&&propertyById(selectedProperty)&&<WorldPropertyPanel key={'property-'+selectedProperty} id={selectedProperty} state={district} restaurants={empire.restaurants} onChange={actions.updateDistrict} onEnter={enterBuilding} onClose={()=>setSelectedProperty(null)} initialTab={propertyTab} selectedUnit={selectedUnit} inside={insideVenue===selectedProperty}/>}
       {showDistrictReport&&<WorldWeekReport state={district} restaurants={empire.restaurants} onClose={()=>setShowDistrictReport(false)}/>}
 
@@ -499,7 +371,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
                     restaurantPantry={proposedRestaurant?{name:proposedRestaurant.name,ingredientIds:restaurantPantryIds(state)??[...new Set([...proposedRestaurant.ingredientIds,...state.recipes.flatMap(recipe=>Object.keys(recipe.ingredients))])]}:undefined}
                     inventory={state.inventory}
                     inventoryBatches={state.inventoryBatches}
-                    stockTargets={restaurantStockPlan(state).ingredients}
+                    stockTargets={purchasingTargets}
                     money={state.money}
                     unlockedRecipes={activeRecipes(state)}
                     onBuyIngredient={actions.buyIngredient}
@@ -553,8 +425,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
 
                 {activeTab === 'operations' && (
                   <div className="operations">
-                    <div className="report-tiles">{([['Guests inside',state.customers.length],['Orders in the kitchen',state.orders.length],['Tables in use',`${occupiedTables} / ${state.tables.length}`],['Dishes on the menu',activeRecipes(state).length]] as [string,string|number][]).map(([label,value])=><article className="mc-inner-panel" key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
-                    <section className="mc-inner-panel restaurant-progress"><h3>{shiftLabel(state)}</h3><p>{milestone.text}{milestone.target>1?` · ${milestone.current} / ${milestone.target}`:''}</p><p>{state.staff.waiters?`${state.staff.waiters} waiter${state.staff.waiters===1?'':'s'}, ${state.staff.chefs} cook${state.staff.chefs===1?'':'s'} and ${state.staff.cleaners} cleaner${state.staff.cleaners===1?'':'s'} run the floor.`:'You take the orders and serve the food until you hire a waiter.'} {lowStockCount?`${lowStockCount} ingredient${lowStockCount===1?' is':'s are'} running low.`:'Every dish on the menu has ingredients.'}</p><div className="lodging-actions"><button className="mc-button" onClick={()=>setActiveTab('staff')}>Manage staff</button><button className="mc-button" onClick={()=>setActiveTab('inventory')}>Check stock</button><button className="mc-button" onClick={()=>setActiveTab('recipes')}>Edit the menu</button></div></section>
+                    <RestaurantShift state={state} onOpen={setActiveTab}/>
                     {!prototype&&!state.restaurantType&&<RestaurantProgression key={empire.activeRestaurantId} id={empire.activeRestaurantId} state={state} onChoose={actions.chooseRestaurantType} onUpgrade={actions.upgradeRestaurant}/>}
                     {!prototype&&<RestaurantServiceControls state={state} onChange={actions.changeServicePlan} onBook={actions.bookBistroTable} onCancel={actions.cancelBistroBooking}/>}
                   </div>
@@ -590,7 +461,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
       </AnimatePresence>
 
       {/* Real-time Floating Notification Events */}
-      <div className="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm">
+      <div className="hud-toasts" role="status">
         <AnimatePresence>
           {(state.floatingEvents || []).map((ev) => (
             <motion.div
@@ -598,12 +469,7 @@ export default function App({gameOptions,WorldComponent=GameWorld3D,prototype=fa
               initial={{ opacity: 0, x: 50, scale: 0.8 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.8 }}
-              className={`px-3 py-2 rounded-lg border-2 font-black text-xs shadow-2xl flex items-center gap-2 ${
-                ev.type === 'tip' ? 'bg-emerald-500 border-emerald-700 text-white' :
-                ev.type === 'vip' ? 'bg-amber-400 border-amber-600 text-amber-950 animate-bounce' :
-                ev.type === 'event' ? 'bg-purple-600 border-purple-800 text-white' :
-                'bg-stone-800 border-stone-950 text-stone-100'
-              }`}
+              data-kind={ev.type}
             >
               <span>{ev.text}</span>
             </motion.div>

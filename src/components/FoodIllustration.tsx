@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { getFoodKind } from '../graphics/foodModels';
+import { getFoodKind } from '../graphics/foodKind';
 
 export const FoodIllustration = memo(function FoodIllustration({recipeId,name}: {recipeId:string;name:string}) {
   const kind=getFoodKind(recipeId);

@@ -32,8 +32,8 @@ public sealed partial class BusinessGameBridge
         var delta=center-position;delta.y=0;
         float ahead=Vector3.Dot(delta,heading),side=Mathf.Abs(delta.x*heading.z-delta.z*heading.x);
         // Vehicles already past the stop line finish crossing, even after red.
-        if(side>2.2f||ahead<6.45f||ahead>travel+6.6f)return travel;
-        return Mathf.Min(travel,Mathf.Max(0,ahead-6.5f));
+        if(side>2.2f||ahead<9.25f||ahead>travel+9.4f)return travel;
+        return Mathf.Min(travel,Mathf.Max(0,ahead-9.3f));
     }
     void CreateTrafficSignals()
     {
@@ -68,7 +68,7 @@ public sealed partial class BusinessGameBridge
             }
             DrawTogether(signal.root);junctionSignals.Add(signal);
         }
-        carBrakes=new bool[cars.Count];halfLengths=cars.Select(c=>c.name.StartsWith("Road traffic lorry")?3.1f:2.6f).ToArray();
+        carBrakes=new bool[cars.Count];halfLengths=cars.Select(c=>c.name.StartsWith("Road traffic lorry")?3.1f:Slim(c)?1.05f:2.6f).ToArray();
         flow=new TrafficFlow(cityData.traffic,halfLengths);trafficTravel=flow.travel;
         for(int n=0;n<cars.Count;n++){cars[n].localPosition=flow.at[n];cars[n].localRotation=Quaternion.LookRotation(flow.heading[n]);}
     }
@@ -92,13 +92,13 @@ public sealed partial class BusinessGameBridge
         }
         lastSignalPhase=phase;
         float share=TrafficShare(frame?.hours??12);flow.signals=junctionSignals.Count;
-        for(int n=0;n<cars.Count;n++)flow.away[n]=showing.TryGetValue(cars[n],out var s)&&s.level==0&&n*37%100>=share*100;
+        PeopleOnRoads();for(int n=0;n<cars.Count;n++)flow.away[n]=showing.TryGetValue(cars[n],out var s)&&s.level==0&&n*37%100>=share*100;
         // A few short steps when time runs fast, so nobody skips past a stop line.
         int steps=Mathf.Clamp(Mathf.CeilToInt(cityStep*4.5f/.4f),1,6);for(int k=0;k<steps&&cityStep>0;k++)flow.Step(cityStep/steps,cityNow-cityStep+cityStep*(k+1)/steps,junctionSignals.Select(j=>j.center).ToArray());
         for(int n=0;n<cars.Count;n++){
             carBrakes[n]=flow.waiting[n];var car=cars[n];car.localPosition=flow.at[n];if(flow.heading[n].sqrMagnitude>.001f)car.localRotation=Quaternion.LookRotation(flow.heading[n]);
             // A car that had gone may only come back where the road is free.
-            bool wanted=n*37%100<share*100&&(!flow.away[n]||flow.Free(n));ShowVehicle(car,wanted&&HorizontalDistance(car.position)<(distance>250?420:230));
+            bool wanted=n*37%100<share*100&&(!flow.away[n]||flow.Free(n));bool two=bikes.ContainsKey(car);ShowVehicle(car,wanted&&HorizontalDistance(car.position)<(two?distance>250?0:185:distance>250?420:230));if(two)RideBike(n,flow.waiting[n]);
         }
     }
 }
@@ -113,13 +113,14 @@ public sealed class TrafficFlow
     readonly Vector2Int?[] inside;readonly float[] patience;readonly Dictionary<Vector2Int,List<int>> granted=new();
     public TrafficFlow(SharedTraffic[] routes,float[] half)
     {
-        this.routes=routes;this.half=half;count=half.Length;route_=Enumerable.Range(0,count).Select(n=>n%routes.Length).ToArray();travel=new float[count];at=new Vector3[count];heading=new Vector3[count];away=new bool[count];waiting=new bool[count];inside=new Vector2Int?[count];patience=new float[count];wants=new Vector2Int?[count];Measure();
+        this.routes=routes;this.half=half;count=half.Length;route_=Enumerable.Range(0,count).Select(n=>n<routes.Length*2?n%routes.Length:(n*7+3)%routes.Length).ToArray();travel=new float[count];at=new Vector3[count];heading=new Vector3[count];away=new bool[count];waiting=new bool[count];inside=new Vector2Int?[count];patience=new float[count];wants=new Vector2Int?[count];Measure();
         for(int n=0;n<count;n++){
             var route=routes[route_[n]];float d=Mathf.Repeat(n*19,route.length);
             for(int attempt=0;attempt<200;attempt++){
                 var p=BusinessGameBridge.RoutePosition(route,d,out _);bool clear=!InZone(p,Crossing(p));
                 for(int j=0;j<n&&clear;j++)if((at[j]-p).sqrMagnitude<60)clear=false;
                 if(clear)break;d=Mathf.Repeat(d+1.7f,route.length);
+                if(attempt%60==59&&n>=routes.Length*2){route_[n]=(route_[n]+1)%routes.Length;route=routes[route_[n]];d=Mathf.Repeat(d,route.length);} // This circuit is full: try the next.
             }
             travel[n]=d;at[n]=Along(n,0,out heading[n]);
         }
@@ -163,6 +164,9 @@ public sealed class TrafficFlow
         return Mathf.Abs(dx*bh.x+dz*bh.z)<=bl+al*cos+width*sin&&Mathf.Abs(dx*bh.z-dz*bh.x)<=width+al*sin+width*cos;
     }
     public bool Free(int n){if(InZone(at[n],Crossing(at[n])))return false;for(int j=0;j<count;j++)if(j!=n&&!away[j]&&(at[j]-at[n]).sqrMagnitude<70)return false;return true;}
+    // Whoever is crossing on foot: nobody drives on towards them.
+    public readonly List<Vector3> people=new();
+    bool Somebody(int n){foreach(var p in people){var d=p-at[n];if(d.x*d.x+d.z*d.z>49)continue;float front=d.x*heading[n].x+d.z*heading[n].z;if(front>0&&front<half[n]+2.3f&&Mathf.Abs(d.x*heading[n].z-d.z*heading[n].x)<1.5f)return true;}return false;}
     readonly List<(Vector3 p,Vector3 h)> mine=new(),theirs=new();
     void Path(int n,Vector2Int c,List<(Vector3,Vector3)> into)
     {
@@ -223,6 +227,7 @@ public sealed class TrafficFlow
             if(away[n]){Leave(n);travel[n]=Mathf.Repeat(travel[n]+reach,routes[route_[n]].length);at[n]=Along(n,0,out heading[n]);waiting[n]=false;continue;}
             float step=reach;var next=Along(n,step+.05f,out var way);var c=Crossing(next);
             foreach(var light in lights)step=BusinessGameBridge.SignalTravelLimit(at[n],heading[n],light,step,now);
+            if(step>0&&Somebody(n)){step=0;why[n]="person "+n;behind_[n]=(0,n);}
             if(inside[n] is Vector2Int old&&!InZone(at[n],old)&&(old!=c||!InZone(next,c)))Leave(n);
             if(step>0&&InZone(next,c)&&inside[n]!=c){wants[n]=null;if(MayEnter(n,c)){Leave(n);inside[n]=c;granted[c].Add(n);}else{step=0;wants[n]=c;why[n]=stop;behind_[n]=blocked;if(patience[n]>4&&Ring(n)){}else if(patience[n]>9&&(int)(patience[n]/1.5f)!=(int)((patience[n]-dt)/1.5f)&&TurnOff(n,out var other)){Leave(n);inside[n]=other;granted[other].Add(n);patience[n]=0;}}}
             if(step>0)for(int j=0;j<count;j++){

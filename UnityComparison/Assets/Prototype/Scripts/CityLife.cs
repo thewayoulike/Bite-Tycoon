@@ -51,7 +51,7 @@ public sealed partial class BusinessGameBridge
             if (!filter.sharedMesh || filter.name.Contains("shadow")) continue; var b = filter.sharedMesh.bounds; var into = car.worldToLocalMatrix * filter.transform.localToWorldMatrix;
             for (int n = 0; n < 8; n++) { float z = into.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new((n & 1) * 2 - 1, (n >> 1 & 1) * 2 - 1, (n >> 2) * 2 - 1))).z * car.lossyScale.z; front = Mathf.Max(front, z); back = Mathf.Min(back, z); }
         }
-        if (front > 1) { s.front = front; s.back = back; } showing[car] = s; return s;
+        if (front > .4f) { s.front = front; s.back = back; } showing[car] = s; return s;
     }
     // Out of the picture a vehicle comes or goes at once, far away it fades, and close by it simply stays.
     void ShowVehicle(Transform car, bool wanted, bool atOnce = false)
@@ -91,6 +91,7 @@ public sealed partial class BusinessGameBridge
     {
         int steps = Mathf.CeilToInt(Vector3.Distance(a, b) / .4f); var middle = (a + b) / 2; float reach = Vector3.Distance(a, b) / 2 + 3; streetItems ??= sharedCity.GetComponentsInChildren<StreetItems>(true);
         foreach (var o in cityObstacles) if (WalkIntersects(o, a, b, .25f)) return false;
+        foreach (var o in fencedLots) if (WalkIntersects(o, a, b, .25f)) return false;
         foreach (var t in trees) if (t.gameObject.activeSelf && Near(t.position, .65f)) return false;
         foreach (var items in streetItems) foreach (var tile in items.tiles)
         {

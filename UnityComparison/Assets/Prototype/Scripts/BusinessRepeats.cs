@@ -12,6 +12,13 @@ public sealed partial class BusinessGameBridge
         if (!SystemInfo.supportsInstancing) return; repeatMark ??= new MaterialPropertyBlock(); repeatMark.SetFloat(RepeatId, 1);
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true)) { var m = r.sharedMaterial; if (!m || r.sharedMaterials.Length != 1) continue; if (!m.enableInstancing) m.enableInstancing = true; r.SetPropertyBlock(repeatMark); }
     }
+    // The airport, the factory yards and the railway repeat the same seats, cases, containers and cars hundreds of times.
+    void DrawRepeats(Transform city)
+    {
+        if (!SystemInfo.supportsInstancing) return; repeatMark ??= new MaterialPropertyBlock(); repeatMark.SetFloat(RepeatId, 1);
+        var same = city.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.sharedMaterials.Length == 1 && r.sharedMaterial && r.sharedMaterial.shader.name == "Business Simulator/Shared City" && !r.HasPropertyBlock() && r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh);
+        foreach (var set in same.GroupBy(r => (r.GetComponent<MeshFilter>().sharedMesh, r.sharedMaterial))) { var parts = set.ToArray(); if (parts.Length < 4) continue; parts[0].sharedMaterial.enableInstancing = true; foreach (var r in parts) r.SetPropertyBlock(repeatMark); }
+    }
     static void MergeBoxes(Transform group)
     {
         var boxes = group.GetComponentsInChildren<MeshFilter>().Where(f => f.sharedMesh && f.sharedMesh.name == "Cube" && f.sharedMesh.isReadable && f.TryGetComponent<MeshRenderer>(out var r) && r.enabled && !f.GetComponent<Collider>());

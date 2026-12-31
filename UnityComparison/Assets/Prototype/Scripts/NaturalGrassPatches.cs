@@ -18,7 +18,7 @@ public sealed class NaturalGrassPatches : MonoBehaviour
     void LateUpdate(){
         if(!view)view=Camera.main;if(!view)return;
         bool detail=Shader.GetGlobalFloat("_CityGrassDetail")>.5f&&Shader.GetGlobalFloat("_CitySnow")<.65f;
-        if(!detail||!SystemInfo.supportsInstancing){visible.Clear();timer=0;return;}
+        if(!detail||GrassField.Growing||!SystemInfo.supportsInstancing){visible.Clear();timer=0;return;}
         timer-=Time.unscaledDeltaTime;
         if(timer<=0){
             timer=.3f;visible.Clear();var at=transform.InverseTransformPoint(view.transform.position);

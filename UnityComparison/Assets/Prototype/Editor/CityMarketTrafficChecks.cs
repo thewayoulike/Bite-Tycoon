@@ -18,10 +18,10 @@ public static class CityMarketTrafficChecks
   var b=UnityEngine.Object.FindFirstObjectByType<BusinessGameBridge>();
   Assert.AreEqual(11,Field<IList>(b,"junctionSignals").Count);
   for(float t=0;t<56;t+=.25f)Assert.IsFalse(BusinessGameBridge.TrafficAspect(t,true)==2&&BusinessGameBridge.TrafficAspect(t,false)==2,"Cross traffic cannot share green.");
-  Assert.AreEqual(0f,BusinessGameBridge.SignalTravelLimit(new(-6.5f,0,-1.05f),Vector3.right,Vector3.zero,.45f,18));
-  Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-6.5f,0,-1.05f),Vector3.right,Vector3.zero,.45f,4));
+  Assert.AreEqual(0f,BusinessGameBridge.SignalTravelLimit(new(-9.3f,0,-1.05f),Vector3.right,Vector3.zero,.45f,18));
+  Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-9.3f,0,-1.05f),Vector3.right,Vector3.zero,.45f,4));
   Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-4,0,-1.05f),Vector3.right,Vector3.zero,.45f,18),"A crossing vehicle must clear the junction.");
-  Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-6.5f,0,20),Vector3.right,Vector3.zero,.45f,18),"A parallel road must not stop at this signal.");
+  Assert.AreEqual(.45f,BusinessGameBridge.SignalTravelLimit(new(-9.3f,0,20),Vector3.right,Vector3.zero,.45f,18),"A parallel road must not stop at this signal.");
   var f=JsonUtility.FromJson<BusinessFrame>(File.ReadAllText("../artifacts/unity-comparison/market-audit-fixture.json"));b.ApplyFrame(JsonUtility.ToJson(f));
   var city=Field<Transform>(b,"sharedCity");var station=city.Find("Eastgate city petrol station");
   Assert.IsNotNull(station);Assert.IsTrue(station.gameObject.activeSelf);Assert.AreEqual(new Vector3(75,0,75),station.position);

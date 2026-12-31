@@ -41,7 +41,7 @@ public sealed partial class BusinessGameBridge
             dustDue = .08f;
             foreach (var car in cars)
             {
-                if (!car.gameObject.activeInHierarchy || (car.position - target).sqrMagnitude > 60 * 60) continue; var going = Moving(car); if (going < 1.5f || Random.value > Mathf.Clamp01(going / 9)) continue;
+                if (Slim(car) || !car.gameObject.activeInHierarchy || (car.position - target).sqrMagnitude > 60 * 60) continue; var going = Moving(car); if (going < 1.5f || Random.value > Mathf.Clamp01(going / 9)) continue;
                 var at = car.position - car.forward * 2.1f + car.right * Random.Range(-.7f, .7f) + Vector3.up * .15f; bool spray = wet > .1f;
                 Puff(dust, at, car.forward * going * .12f + Vector3.up * (spray ? .7f : .28f) + blow * .3f, spray ? Random.Range(.5f, .9f) : Random.Range(.6f, 1.2f), spray ? .6f : 1.3f, spray ? new(.8f, .86f, .9f, .24f) : new(.67f, .62f, .53f, .11f));
             }

@@ -11,6 +11,7 @@ float _CityDepth; // 0 in fast graphics
 #define DEPTH_PAVING 4
 #define DEPTH_TURF 5
 #define DEPTH_SAND 6
+#define DEPTH_ROAD 7
 // 0 at the top of the surface, 1 at its deepest.
 float Hollow(int kind,float2 p,float lod)
 {
@@ -21,6 +22,8 @@ float Hollow(int kind,float2 p,float lod)
 #ifdef GRASS_TEXTURED
     if(kind==DEPTH_TURF)return saturate(.5-(SAMPLE_TEXTURE2D_LOD(_GrassMap,sampler_GrassMap,p,lod).g-.37)*5);
 #endif
+    // Cracks and broken patches of the wall map, with the grit of the tar between them.
+    if(kind==DEPTH_ROAD)return saturate(1.15*(1-SAMPLE_TEXTURE2D_LOD(_SurfaceHeights,sampler_SurfaceHeights,p,lod).r)-.06);
     if(kind==DEPTH_SAND)return .5-.5*sin(p.y*7.5+GrassNoise(p*.55)*7+p.x*.9)*(.35+.65*GrassNoise(p*.23+9));
     float4 h=SAMPLE_TEXTURE2D_LOD(_SurfaceHeights,sampler_SurfaceHeights,p,lod);
     return 1-(kind==DEPTH_WALL?h.r:kind==DEPTH_BRICK?h.b:kind==DEPTH_ROCK?h.g:h.a);

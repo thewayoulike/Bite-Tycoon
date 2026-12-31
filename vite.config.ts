@@ -48,7 +48,10 @@ export default defineConfig(() => {
         input: htmlInputs,
         output: {
           manualChunks(id) {
+            if (id.includes('vite/preload-helper')) return 'vendor-react';
             if (!id.includes('node_modules')) return;
+            // React on its own: otherwise it is packed with the old 3D library, and every player downloads both.
+            if (/\/node_modules\/(react|react-dom|scheduler|use-sync-external-store)\//.test(id.replace(/\\/g,'/'))) return 'vendor-react';
             if (id.includes('/three/')) return 'vendor-three';
             if (id.includes('/@react-three/')) return 'vendor-r3f';
             if (id.includes('/motion/') || id.includes('/framer-motion/')) return 'vendor-motion';

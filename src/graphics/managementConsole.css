@@ -1,13 +1,9 @@
-/* Shared business windows follow the game HUD, including the Pantry inspector. */
-.game-ui .mc-panel.management-console {
-  background: var(--hud-surface); color: var(--hud-text); border: 1px solid var(--hud-line);
-  border-top: 2px solid var(--hud-gold); border-radius: 14px; overflow: hidden;
-  box-shadow: 0 24px 80px #0008; color-scheme: dark;
-}
-.game-ui .management-console .mc-panel-header { background: var(--hud-surface); color: var(--hud-text); border-bottom: 1px solid var(--hud-line); padding: 18px 22px; }
-.game-ui .management-console .management-console-body { background: #12241f; padding: 20px; }
+/* Every business's windows: they slide in from the left over the city, without a frame of their own. */
+.game-ui .mc-panel.management-console { background: none; color: var(--hud-text); border: 0; border-radius: 0; box-shadow: none; overflow: hidden; color-scheme: dark; }
+
+
 .game-ui .management-console :is(.mc-panel,.mc-inner-panel,.mc-slot,[class*="bg-[#"],.bg-white,.bg-stone-50,.bg-slate-50,.bg-gray-50,.bg-emerald-50,.bg-green-50,.bg-blue-50,.bg-amber-50,.bg-yellow-50,.bg-red-50,.bg-orange-50,.bg-purple-50,.bg-teal-50) {
-  background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 9px; box-shadow: none;
+  background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 12px; box-shadow: none;
 }
 .game-ui .management-console .mc-inner-panel { background: var(--hud-surface); }
 .game-ui .management-console :is([class*="text-[#"],.text-gray-600,.text-slate-600,.text-stone-600) { color: var(--hud-muted); }
@@ -18,48 +14,69 @@
   background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px;
   box-shadow: none; text-shadow: none; font-weight: 600; transition: background .15s, border-color .15s;
 }
-.game-ui .management-console button:hover:not(:disabled) { background: var(--hud-hover); border-color: #789784; }
-.game-ui .management-console .mc-button-selected { background: #334c3e; color: #f5d497; border-color: var(--hud-gold); box-shadow: inset 0 0 0 1px #e5bd7630; }
-.game-ui .management-console :is(.mc-button-green,.mc-button-gold) { background: #d9b16e; border-color: #d9b16e; color: #19271e; }
-.game-ui .management-console :is(.mc-button-green,.mc-button-gold):hover:not(:disabled) { background: #edcb92; color: #19271e; }
-.game-ui .management-console .mc-button-red { background: #482c2c; color: #ffc0b9; border-color: #79504b; }
+.game-ui .management-console button:hover:not(:disabled) { background: var(--hud-hover); border-color: #9ff2ff; }
+.game-ui .management-console .mc-button-selected { background: #2c3160; color: #ffd58a; border-color: var(--hud-gold); box-shadow: inset 0 0 0 1px #ffb83f30; }
+.game-ui .management-console :is(.mc-button-green,.mc-button-gold) { background: #ffb03a; border-color: #ffb03a; color: #2a1500; }
+.game-ui .management-console :is(.mc-button-green,.mc-button-gold):hover:not(:disabled) { background: #ffc969; color: #2a1500; }
+.game-ui .management-console .mc-button-red { background: #4a1a38; color: #ffc2ca; border-color: #8a3a5a; }
 .game-ui .management-console button[aria-label="Close Window"] { background: transparent; border-color: var(--hud-line); color: var(--hud-muted); border-radius: 7px; }
-.game-ui .management-console :is(input,select,textarea) { background: #10211c; color: var(--hud-text); border: 1px solid #577364; border-radius: 6px; padding: 7px 9px; box-shadow: none; min-width: 0; }
-.game-ui .management-console input::placeholder { color: #9bafa2; opacity: 1; }
+.game-ui .management-console :is(input,select,textarea) { background: #070c28; color: var(--hud-text); border: 1px solid #5868b8; border-radius: 6px; padding: 7px 9px; box-shadow: none; min-width: 0; }
+.game-ui .management-console input::placeholder { color: #a3afe0; opacity: 1; }
 .game-ui .management-console input[aria-label="Search inventory"] { padding-left: 30px; }
 .game-ui .management-console :is(.text-emerald-900,.text-green-900,.text-blue-900,.text-amber-900,.text-slate-800,.text-stone-800) { color: var(--hud-text); }
 .game-ui .management-console :is(button,input,select,textarea):focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 3px; }
-.game-ui .management-console :is(.text-green-700,.text-emerald-700,[class*="text-[#388e3c]"],.text-green-300) { color: #8cd5af; }
-.game-ui .management-console :is(.text-red-700,.text-red-600,[class*="text-[#b91c1c]"]) { color: #ffaaa0; }
-.game-ui .management-console :is(.text-blue-700,[class*="text-[#1565c0]"]) { color: #97c7ec; }
+.game-ui .management-console :is(.text-green-700,.text-emerald-700,[class*="text-[#388e3c]"],.text-green-300) { color: #8ff0ad; }
+.game-ui .management-console :is(.text-red-700,.text-red-600,[class*="text-[#b91c1c]"]) { color: #ffa3ad; }
+.game-ui .management-console :is(.text-blue-700,[class*="text-[#1565c0]"]) { color: #9ff2ff; }
 .game-ui .management-console .inventory-console>div:nth-of-type(2) { border-bottom-width: 1px; }
 .game-ui .management-console .inventory-console h3 { font-size: 16px; text-transform: none; }
 .game-ui .management-console .inventory-console button { min-height: 38px; }
 .game-ui .management-console .inventory-console .grid>button { padding: 12px 7px; }
-.game-ui .management-console .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #52715e #12241f; }
-.game-ui .management-console .custom-scrollbar::-webkit-scrollbar-track { background: #12241f; box-shadow: none; }
-.game-ui .management-console .custom-scrollbar::-webkit-scrollbar-thumb { background: #52715e; border: 2px solid #12241f; border-radius: 8px; box-shadow: none; }
-@media(max-width:640px) { .game-ui .management-console .management-console-body { padding: 12px; } .game-ui .management-console .mc-panel-header { padding: 14px; } }
+.game-ui .management-console .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #4a5aa6 #0a1033; }
+.game-ui .management-console .custom-scrollbar::-webkit-scrollbar-track { background: #0a1033; box-shadow: none; }
+.game-ui .management-console .custom-scrollbar::-webkit-scrollbar-thumb { background: #4a5aa6; border: 2px solid #0a1033; border-radius: 8px; box-shadow: none; }
 
-/* ---- One window for every building -------------------------------------------------- */
-.management-backdrop { position: absolute; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; padding: 20px; background: #000000a6; backdrop-filter: blur(4px); pointer-events: auto; }
-.game-ui .mc-panel.management-console { width: min(1120px, 100%); height: min(900px, 100%); display: flex; flex-direction: column; padding: 0; outline: none; font: 14px/1.5 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
+/* ---- One window for every building: between the top line and the picture buttons. The dark behind it is .game-overlay::after. */
+.management-backdrop { position: absolute; inset: var(--world-hud-bottom,120px) 0 calc(var(--hud-dock-height) + 38px); z-index: 55; padding: 0; background: none; pointer-events: auto; }
+.game-ui .mc-panel.management-console { width: var(--hud-window); height: 100%; display: flex; flex-direction: column; padding: 0 0 0 var(--hud-edge); outline: none; font: 14px/1.5 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
 .game-ui .management-console :is(.font-mono) { font-family: inherit; }
-.game-ui .management-console .management-title { display: flex; align-items: center; gap: 13px; flex: none; padding: 15px 20px; }
+.game-ui .management-console .management-title { display: flex; align-items: flex-start; gap: 18px; flex: none; margin: -14px 0 0 -20px; padding: 14px 14px 12px 20px; background: none; border: 0; overflow: hidden; }
 .management-title>div { flex: 1; min-width: 0; }
-.game-ui .management-console .management-title h2 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; text-transform: uppercase; letter-spacing: .03em; }
-.management-title p { margin: 2px 0 0; font-size: 12px; color: var(--hud-muted); }
-.game-ui .management-console .management-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; color: var(--hud-gold); }
-.game-ui .management-console .management-title>button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--hud-line); cursor: pointer; }
-.management-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex: none; padding: 9px 20px; background: #1b332c; border-bottom: 1px solid var(--hud-line); font-size: 12px; color: var(--hud-muted); }
-.management-address { display: inline-flex; align-items: center; gap: 5px; }
-.management-cash { margin-left: auto; }
-.management-cash strong { margin-left: 6px; font-size: 17px; color: #8cd5af; font-variant-numeric: tabular-nums; }
-.game-ui .management-console .management-console-body { flex: 1; min-height: 0; overflow-y: auto; }
+.game-ui .management-console .management-title h2 { margin: 0; font: 400 clamp(38px, 3.6vw, 60px)/1.05 Impact, 'Arial Black', sans-serif; text-transform: uppercase; letter-spacing: .015em; color: #fff4d8; text-shadow: var(--hud-glow); }
+.management-title p { margin: 6px 0 0; font-size: 15px; color: var(--hud-muted); }
+.management-cash { flex: none; padding-top: 6px; text-align: right; font-size: 13px; color: var(--hud-muted); }
+.management-cash strong { display: block; font-size: 20px; color: var(--hud-good); font-variant-numeric: tabular-nums; }
+.game-ui .management-console .management-title>button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: var(--hud-raised); color: var(--hud-text); cursor: pointer; }
+.game-ui .management-console .management-console-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 20px 0; background: none; }
+
+/* Figures glow on their own; they need no box. */
+.game-ui .management-console :is(.report-tiles,.lodging-metrics,.store-kpis,.pc-stats) { gap: 14px 22px; margin: 4px 0 18px; }
+.game-ui .management-console :is(.report-tiles article,.lodging-metrics>div,.store-kpis>div,.pc-stats article) { padding: 0; background: none; border: 0; box-shadow: none; min-height: 0; border-radius: 0; text-align: left; }
+.game-ui .management-console :is(.report-tiles strong,.lodging-metrics strong,.store-kpis b,.pc-stats strong) { display: block; margin: 0; font-size: 31px; line-height: 1.2; font-weight: 800; color: var(--hud-cyan); text-shadow: 0 0 5px #38d5ff66, 0 0 18px #129dff77; font-variant-numeric: tabular-nums; }
+.game-ui .management-console :is(.report-tiles span,.report-tiles small,.lodging-metrics span,.store-kpis small,.pc-stats span) { font-size: 13px; font-weight: 500; text-transform: none; color: var(--hud-muted); }
+.game-ui .management-console .operations .report-tiles { grid-template-columns: repeat(3,1fr); }
+.game-ui .management-console .operations .report-tiles strong { font-size: 46px; line-height: 1.1; }
+.game-ui .management-console .operations .report-tiles span { font-size: 15px; }
+.management-row { display: flex; align-items: center; gap: 18px; padding: 9px 0; border-top: 1px solid #9ff2ff33; }
+.management-row .game-icon { width: 60px; height: 60px; flex: none; }
+.management-row>div { flex: 1; min-width: 0; }
+.management-row strong { display: block; font-size: 18px; line-height: 1.3; font-weight: 800; }
+.management-row span { display: block; font-size: 15px; color: var(--hud-muted); }
+.game-ui .management-console .management-row button { flex: none; min-width: 124px; padding: 11px 18px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+.game-ui .management-console .management-row .mc-button { background: none; border: 2px solid var(--hud-cyan); color: var(--hud-cyan); }
+.game-ui .management-console .management-row .mc-button:hover { background: #9ff2ff26; }
+.game-ui .management-console .operations>section { margin-top: 0; padding: 16px 0; border: 0; border-top: 1px solid #9ff2ff33; border-radius: 0; background: none; }
+.game-ui .management-console .operations input[type=checkbox] { appearance: none; flex: none; position: relative; width: 48px; height: 27px; padding: 0; border: 0; border-radius: 20px; background: #35428a; cursor: pointer; transition: background .15s; }
+.game-ui .management-console .operations input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.game-ui .management-console .operations input[type=checkbox]:checked { background: #ff9d2f; }
+.game-ui .management-console .operations input[type=checkbox]:checked::after { transform: translateX(21px); }
+
+.game-ui .management-console .operations>button.primary.wide { width: auto; margin: 4px 0 14px; padding: 10px 20px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+.game-ui .management-console .operations .management-row .mc-button-gold { color: var(--hud-gold-ink); }
 
 /* Building screens were drawn for a light window. Everything inside takes the window's own colours. */
 .game-ui .management-console :where(.operations,.financial-report,.restaurant-progress,.interior-setup,.unlock-details,.customer-departures) :where(p,small,span,label,dt,dd,td,th,li,summary,strong,b,h3,h4,h5) { color: inherit; }
-.game-ui .management-console :is(.staff-card,.catalog-card,.loan-form,.manager-rules,.management-summary,.business-upgrades article,.unlock-details>div,.restaurant-type-picker,.store-loss-advice,.lodging-notice,.lodging-room-stats,.store-range-lock,.store-range-locked,.weekly-history-note,.type-choice-warning,.payroll-summary,.catalog-costs,.pc-panel,.pc-stats article,.interior-setup,.interior-style-options button) { background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 9px; box-shadow: none; }
+.game-ui .management-console :is(.staff-card,.catalog-card,.loan-form,.manager-rules,.management-summary,.business-upgrades article,.unlock-details>div,.restaurant-type-picker,.store-loss-advice,.lodging-notice,.lodging-room-stats,.store-range-lock,.store-range-locked,.weekly-history-note,.type-choice-warning,.payroll-summary,.catalog-costs,.pc-panel,.interior-setup,.interior-style-options button) { background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 12px; box-shadow: none; }
 .game-ui .management-console :is(.unlock-details>div,.lodging-room-stats,.catalog-costs,.store-range-lock,.pc-end) { background: var(--hud-surface); }
 .game-ui .management-console :is(.lodging-notice,.weekly-history-note,.store-loss-advice,.type-choice-warning) { border-left: 3px solid var(--hud-gold); }
 .game-ui .management-console :is(.lodging-console,.store-console,.lodging-console p,.store-console p,.small-note,.catalog-note,.catalog-heading p,.business-upgrades p,.staff-card small,.staff-card span,.inventory-row span,.lodging-list-row small,.mall-floor-card small,.unlock-details dd,.report-tiles span,.report-tiles small,.pc-stats span,.pc-panel h5,.pc-footnote,.loan-card>span,.cash-ledger small,.payroll-summary p,.store-loss-context,.store-loss-cause,.catalog-title small) { color: var(--hud-muted); }
@@ -67,43 +84,36 @@
 .game-ui .management-console .management-console-body>.operations>:first-child>h3:first-child { margin-top: 0; }
 .game-ui .management-console :is(.staff-card strong,.inventory-row strong,.catalog-title h4,.loan-card>strong,.loan-form>strong) { font-size: 14px; color: var(--hud-text); }
 .game-ui .management-console :is(.small-note,.staff-card small,.staff-card span,.inventory-row span,.loan-card>span,.cash-ledger>div,.cash-ledger small,.management-summary,.management-summary span,.manager-rules label,.manager-rules p,.loan-form label,.loan-form select,.loan-form input,.manager-rules select,.catalog-card p,.catalog-title small,.catalog-costs) { font-size: 12px; }
-.game-ui .management-console :is(.lodging-card-title>span,.lodging-card-title>b,.store-loss-count,.restaurant-level-steps span) { background: #2c493d; color: var(--hud-text); border: 1px solid var(--hud-line); }
-.game-ui .management-console .restaurant-level-steps .is-open { border-color: #6fae8b; color: #a9e0c3; }
+.game-ui .management-console :is(.lodging-card-title>span,.lodging-card-title>b,.store-loss-count,.restaurant-level-steps span) { background: #27337a; color: var(--hud-text); border: 1px solid var(--hud-line); }
+.game-ui .management-console .restaurant-level-steps .is-open { border-color: #9ff2ff; color: #9ff2ff; }
 .game-ui .management-console :is(.store-table table,.store-table thead,.lodging-finance-table,.lodging-finance-table thead) { background: transparent; }
 .game-ui .management-console :is(.store-table,.lodging-finance-table) :is(th,td) { border-color: var(--hud-line); font-variant-numeric: tabular-nums; }
 .game-ui .management-console :is(.inventory-row,.loan-card,.cash-ledger>div,.lodging-list-row,.lodging-checklist li,.unit-list>div,.cash-after,.store-loss-advice li) { border-color: var(--hud-line); }
 .game-ui .management-console .catalog-art { background: var(--hud-surface); }
-.game-ui .management-console .meter { background: #10211c; }
+.game-ui .management-console .meter { background: #070c28; }
 .game-ui .management-console .lodging-checklist li { color: #f0c08c; }
-.game-ui .management-console .lodging-checklist li[data-ready=true] { color: #8cd5af; }
-.game-ui .management-console :is(.lodging-metrics strong,.store-kpis b,.catalog-costs b,.cash-ledger strong) { color: #8cd5af; }
-.game-ui .management-console :where(.operations,.financial-report,.restaurant-progress,.interior-setup) :where(button) { min-height: 38px; padding: 9px 14px; background: #2c493d; color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.game-ui .management-console :is(.staff-card,.inventory-row,.loan-card,.business-upgrades,.store-loss-advice,.catalog-card,.catalog-filters,.unit-list,.interior-setup) button:not([class*="mc-button"]) { background: #2c493d; color: var(--hud-text); border-color: var(--hud-line); font-size: 13px; }
-.game-ui .management-console :is(button.primary,.staff-card button:not([class*="mc-button"]):not(:disabled)) { background: #d9b16e; border-color: #d9b16e; color: #19271e; }
-.game-ui .management-console :is(.staff-card button,.catalog-filters button,.interior-setup button)[aria-pressed=true] { background: #334c3e; border-color: var(--hud-gold); color: #f5d497; }
+.game-ui .management-console .lodging-checklist li[data-ready=true] { color: #8ff0ad; }
+.game-ui .management-console :is(.catalog-costs b,.cash-ledger strong) { color: #8ff0ad; }
+.game-ui .management-console :where(.operations,.financial-report,.restaurant-progress,.interior-setup) :where(button) { min-height: 38px; padding: 9px 14px; background: #27337a; color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.game-ui .management-console :is(.staff-card,.inventory-row,.loan-card,.business-upgrades,.store-loss-advice,.catalog-card,.catalog-filters,.unit-list,.interior-setup) button:not([class*="mc-button"]) { background: #27337a; color: var(--hud-text); border-color: var(--hud-line); font-size: 13px; }
+.game-ui .management-console :is(button.primary,.staff-card button:not([class*="mc-button"]):not(:disabled)) { background: #ffb03a; border-color: #ffb03a; color: #2a1500; }
+.game-ui .management-console :is(.staff-card button,.catalog-filters button,.interior-setup button)[aria-pressed=true] { background: #2c3160; border-color: var(--hud-gold); color: #ffd58a; }
 .game-ui .management-console button:disabled { opacity: .55; cursor: default; }
 
 /* Dark-green, red and amber text was chosen for white paper; use the window's own tones instead. */
-.game-ui .management-console :is([class*="text-emerald-"],[class*="text-green-"],[class*="text-teal-"]) { color: #8cd5af; }
-.game-ui .management-console [class*="text-red-"] { color: #ffaaa0; }
+.game-ui .management-console :is([class*="text-emerald-"],[class*="text-green-"],[class*="text-teal-"]) { color: #8ff0ad; }
+.game-ui .management-console [class*="text-red-"] { color: #ffa3ad; }
 .game-ui .management-console :is([class*="text-amber-"],[class*="text-yellow-"],[class*="text-orange-"]) { color: #f0c987; }
-.game-ui .management-console [class*="text-blue-"] { color: #97c7ec; }
-.game-ui .management-console :is([class*="bg-emerald-"],[class*="bg-green-"],[class*="bg-teal-"]):not(button) { background: #2c493d; }
-.game-ui .management-console [class*="bg-red-"]:not(button) { background: #482c2c; }
-.game-ui .management-console :is([class*="bg-amber-"],[class*="bg-yellow-"],[class*="bg-orange-"]):not(button) { background: #46391f; }
-.game-ui .management-console [class*="bg-blue-"]:not(button) { background: #203a4c; }
-.game-ui .management-console :is(.mc-button-green,.mc-button-gold), .game-ui .management-console :is(.mc-button-green,.mc-button-gold) * { color: #19271e; }
+.game-ui .management-console [class*="text-blue-"] { color: #9ff2ff; }
+.game-ui .management-console :is([class*="bg-emerald-"],[class*="bg-green-"],[class*="bg-teal-"]):not(button) { background: #27337a; }
+.game-ui .management-console [class*="bg-red-"]:not(button) { background: #4a1a38; }
+.game-ui .management-console :is([class*="bg-amber-"],[class*="bg-yellow-"],[class*="bg-orange-"]):not(button) { background: #3b2c4a; }
+.game-ui .management-console [class*="bg-blue-"]:not(button) { background: #143a63; }
+.game-ui .management-console :is(.mc-button-green,.mc-button-gold), .game-ui .management-console :is(.mc-button-green,.mc-button-gold) * { color: #2a1500; }
 .game-ui .management-console :is(.mc-button,.mc-button-green,.mc-button-blue,.mc-button-gold):not([class*="p-"]):not([class*="px-"]):not([class*="w-"]) { padding: 9px 14px; }
-/* Headline tiles look the same whichever building draws them. */
-.game-ui .management-console :is(.lodging-metrics>div,.store-kpis>div) { padding: 12px 14px; text-align: left; }
-.game-ui .management-console :is(.lodging-metrics span,.store-kpis small) { font-size: 12px; font-weight: 400; text-transform: none; color: var(--hud-muted); }
-.game-ui .management-console :is(.lodging-metrics strong,.store-kpis b) { font-size: 20px; font-weight: 700; color: var(--hud-text); font-variant-numeric: tabular-nums; }
 
 /* Finance: same tiles, statements and key figures for every building. */
 .financial-report .report-section { margin: 24px 0 4px; font-size: 16px; font-weight: 700; }
-.game-ui .management-console .pc-stats article { text-align: left; padding: 13px 15px; }
-.game-ui .management-console .pc-stats span { font-size: 12px; font-weight: 600; text-transform: none; }
-.game-ui .management-console .pc-stats strong { font-size: 23px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .game-ui .management-console .pc-panel h4 { margin: 0 0 12px; font-size: 14px; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--hud-line); }
 .game-ui .management-console .pc-panel h4>span { font-size: 12px; font-weight: 500; color: var(--hud-muted); }
 .game-ui .management-console .pc-panel h5 { font-size: 12px; font-weight: 600; text-transform: none; border-color: var(--hud-line); }
@@ -115,24 +125,39 @@
 .game-ui .management-console .pc-footnote { font-size: 12px; line-height: 1.6; }
 .game-ui .management-console .pc-subtabs button { font-size: 13px; text-transform: none; }
 .game-ui .management-console .payroll-summary { margin: 16px 0 0; }
-.report-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 10px 0 16px; }
-.game-ui .management-console .report-tiles article { padding: 12px 14px; }
-.report-tiles span, .report-tiles small { display: block; font-size: 12px; }
-.report-tiles strong { display: block; margin: 3px 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.report-scroll { overflow-x: auto; }
-.game-ui .management-console .pc-green { color: #8cd5af !important; }
-.game-ui .management-console .pc-blue { color: #97c7ec !important; }
-.game-ui .management-console :is(.pc-red,.negative,.payroll-shortfall) { color: #ffaaa0 !important; }
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0 16px; }
+.report-tiles span, .report-tiles small { display: block; }.report-scroll { overflow-x: auto; }
+.game-ui .management-console .pc-green { color: #8ff0ad !important; }
+.game-ui .management-console .pc-blue { color: #9ff2ff !important; }
+.game-ui .management-console :is(.pc-red,.negative,.payroll-shortfall) { color: #ffa3ad !important; }
 @media (max-width: 900px) { .game-ui .management-console .pc-statements { grid-template-columns: 1fr; } .game-ui .management-console .pc-stats { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 640px) {
-  .management-backdrop { padding: 8px; }
-  .game-ui .management-console .management-title { padding: 11px 12px; }
-  .game-ui .management-console .management-title h2 { font-size: 16px; }
-  .management-strip { padding: 8px 12px; } .management-address { display: none; }
-  .game-ui .management-console .pc-stats strong { font-size: 18px; }
+@media (max-width: 760px) {
+  .game-ui .mc-panel.management-console { padding-right: 4px; }
+  .game-ui .management-console .management-title { gap: 10px; }
+  .management-title p { display: none; }
+  .game-ui .management-console .management-title h2 { font-size: 32px; }
+  .management-cash strong { font-size: 16px; }
+  .game-ui .management-console .operations .report-tiles strong { font-size: 32px; }
+  .game-ui .management-console .operations .report-tiles span { font-size: 13px; }
+  .game-ui .management-console :is(.pc-stats strong,.report-tiles strong,.lodging-metrics strong,.store-kpis b) { font-size: 22px; }
+  .management-row { gap: 10px; } .management-row .game-icon { width: 44px; height: 44px; } .management-row strong { font-size: 16px; } .management-row span { font-size: 13px; }
+  .game-ui .management-console .management-row button { min-width: 0; padding: 10px 12px; font-size: 13px; }
   .report-tiles { grid-template-columns: 1fr 1fr; }
 }
 /* Section headings are ruled underneath, not boxed. */
 .game-ui .management-console .border-b-4 { border-width: 0 0 1px; background: transparent; }
 .game-ui .management-console .management-console-body :is(.mc-button,.mc-button-selected) { font-size: 13px; text-transform: none; letter-spacing: 0; }
 .game-ui .management-console :is(input[placeholder^="Find dish" i],input[placeholder^="Search" i]) { padding-left: 32px; }
+/* A product that is running out says so in the corner of its card, clear of the picture. */
+.game-ui .management-console .inventory-console .grid>button { padding-top: 20px; }
+.stock-tag { display: block; padding: 3px 6px; border-radius: 6px; font: 800 9px/1 'Plus Jakarta Sans', sans-serif; letter-spacing: .04em; }
+.game-ui .stock-tag.out { background: #c8324a; color: #fff; }
+.game-ui .stock-tag.low { background: #f2b544; color: #1c1503; }
+/* Nothing in these windows is smaller than 13 px, and small labels are written in sentence case. */
+.game-ui .management-console :is([class*="text-[7px]"],[class*="text-[8px]"],[class*="text-[9px]"],[class*="text-[10px]"],[class*="text-[11px]"]) { font-size: 13px; line-height: 1.4; text-transform: none; letter-spacing: 0; }
+.game-ui .management-console .text-xs { font-size: 14px; line-height: 1.45; }
+.game-ui .management-console :is(.uppercase,.text-xs,.text-sm):not(h2) { text-transform: none; letter-spacing: 0; }
+.game-ui .management-console :is(input,textarea)::placeholder { text-transform: none; }
+/* The product's details stand beside the list and end where they end. */
+.game-ui .management-console .inventory-console .md\:flex-row>.mc-inner-panel { align-self: flex-start; }
+@media (max-width: 767px) { .game-ui .management-console .inventory-console .md\:flex-row>.mc-inner-panel { align-self: stretch; } }

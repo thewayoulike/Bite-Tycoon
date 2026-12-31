@@ -65,6 +65,7 @@ Material:
     - _Foliage: 0
     - _Glow: 0
     - _GrassSurface: 1
+    - _LeafEdge: 0
     - _Metallic: 0
     - _PavingJoints: 0
     - _RoadMarkings: 0

@@ -23,7 +23,7 @@ public static class CityLookSetup
   Hotels={"CommercialHotel","CommercialHotelRose"},
   Flats={"CommercialFlats","CommercialMansard","CommercialBrick","CommercialFlatsSage","CommercialMansardRose","CommercialBuff"};
  static readonly string[] Homes={"HomeCottage","HomeBungalow","HomeDormerGrey","HomeBrick","HomeCrossWhite","HomeCottageSage","HomeModern","HomeDormer","HomeBungalowBlue","HomeCross","HomeBrickBuff"};
- static readonly string[] Trees={"TreeMaple","TreeLinden","TreeOak","TreeBirch","TreePine","TreePlane","TreeCherry","TreeSpruce","TreeMaple","TreeLinden","TreeOak","TreePlane"};
+ static readonly string[] Trees={"TreeMaple","TreeLinden","TreeOak","TreeBirch","TreePine","TreePlane","TreeCherry","TreeSpruce","TreeMapleB","TreeLindenB","TreeOakB","TreePlaneB"};
  // tools/build-towers.py: the player's own hotels and apartments.
  static readonly string[] Towers={"TowerApartmentsHeritage","TowerApartmentsModern","TowerApartmentsGarden","TowerHotelHeritage","TowerHotelModern","TowerHotelGarden"};
  // tools/build-storefronts.py: the player's own restaurants, cafes and supermarkets.
@@ -40,13 +40,34 @@ public static class CityLookSetup
   if(t.wrapMode!=TextureWrapMode.Clamp||t.maxTextureSize!=4096||t.npotScale!=TextureImporterNPOTScale.None||!t.mipmapEnabled){t.sRGBTexture=true;t.wrapMode=TextureWrapMode.Clamp;t.maxTextureSize=4096;t.npotScale=TextureImporterNPOTScale.None;t.mipmapEnabled=true;t.filterMode=FilterMode.Trilinear;t.alphaIsTransparency=false;t.textureCompression=TextureImporterCompression.Compressed;t.SaveAndReimport();}
   return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
  }
+ // Leaf sprays cut out by their alpha. Small copies keep as much leaf as the full picture, so crowns do not thin out with distance.
+ static Texture2D Sprigs(){
+  const string path=Kit+"/LeafSprigs.png";var t=(TextureImporter)AssetImporter.GetAtPath(path);if(!t)throw new InvalidOperationException("Run tools/build-leaf-sprigs.py first.");
+  if(t.sRGBTexture||!t.mipMapsPreserveCoverage||t.wrapMode!=TextureWrapMode.Clamp){t.sRGBTexture=false;t.alphaSource=TextureImporterAlphaSource.FromInput;t.alphaIsTransparency=false;t.mipmapEnabled=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.5f;t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;t.anisoLevel=2;t.maxTextureSize=2048;t.textureCompression=TextureImporterCompression.Compressed;t.SaveAndReimport();}
+  return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+ }
+ static Texture2D Bark(){
+  const string path=Kit+"/Bark.png";var t=(TextureImporter)AssetImporter.GetAtPath(path);if(!t)throw new InvalidOperationException("Run tools/build-bark.py first.");
+  if(t.sRGBTexture||t.wrapMode!=TextureWrapMode.Repeat||t.anisoLevel!=4){t.sRGBTexture=false;t.alphaSource=TextureImporterAlphaSource.None;t.mipmapEnabled=true;t.wrapMode=TextureWrapMode.Repeat;t.filterMode=FilterMode.Trilinear;t.anisoLevel=4;t.maxTextureSize=1024;t.textureCompression=TextureImporterCompression.Compressed;t.SaveAndReimport();}
+  return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+ }
+ // Unity -batchmode -executeMethod CityLookSetup.GrowTrees : after tools/build-trees.py and tools/build-forest.py, without preparing the whole city again.
+ public static void GrowTrees(){
+  AssetDatabase.Refresh();EditorSceneManager.OpenScene("Assets/Scenes/BusinessSimulatorWeb.unity");var bridge=Object.FindFirstObjectByType<BusinessGameBridge>();
+  var kinds=Trees.Distinct().ToDictionary(n=>n,Prepare);bridge.comparisonTrees=Trees.Select(n=>kinds[n]).ToArray();bridge.treePrefab=bridge.comparisonTrees[0];CityDistricts.ForestMaterial();
+  string path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
+  try{var forest=city.GetComponentsInChildren<ForestTrees>(true);if(forest.Length!=1)throw new InvalidOperationException("Expected one forest, found "+forest.Length);CityDistricts.ForestShapes(forest[0]);
+   if(forest[0].kinds.Any(k=>k.levels.Any(m=>!m)))throw new InvalidOperationException("A forest tree has no shape.");Debug.Log("CHECK parked vehicles given their present body: "+CityDistricts.RefreshVehicles(city.transform));PrefabUtility.SaveAsPrefabAsset(city,path);}finally{PrefabUtility.UnloadPrefabContents(city);}
+  bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);bridge.vehiclePrefabs=CityDistricts.Traffic();
+  EditorUtility.SetDirty(bridge);EditorSceneManager.SaveScene(bridge.gameObject.scene);AssetDatabase.SaveAssets();Debug.Log("CHECK trees "+string.Join(" ",kinds.Select(k=>k.Key+":"+string.Join("/",k.Value.GetComponentsInChildren<MeshFilter>().Select(f=>f.sharedMesh.triangles.Length/3)))));
+ }
  internal static Material Surface(string name){
   if(materials.TryGetValue(name,out var found)&&found)return found;
   string path=Out+"/City-"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
   if(!m){m=new Material(Shader.Find("Business Simulator/Shared City"));AssetDatabase.CreateAsset(m,path);}
-  m.name="City-"+name;m.SetFloat("_Smoothness",name=="glass"?.86f:name=="leaf"?.04f:name is "gloss" or "tint"?.72f:name=="soft"?.24f:.16f);m.SetFloat("_Metallic",name=="glass"?.6f:name is "gloss" or "tint"?.3f:0);m.SetFloat("_Glow",name=="lit"?1:0);
+  m.name="City-"+name;m.SetFloat("_Smoothness",name=="glass"?.86f:name is "leaf" or "spray"?.04f:name is "gloss" or "tint"?.72f:name=="soft"?.24f:.16f);m.SetFloat("_Metallic",name=="glass"?.6f:name is "gloss" or "tint"?.3f:0);m.SetFloat("_Glow",name=="lit"?1:0);
   // Planting on buildings must not be mistaken for lawn by the terrain shader.
-  m.SetFloat("_Foliage",name=="leaf"?1:0);m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
+  m.SetFloat("_Foliage",name=="leaf"?1:name=="spray"?2:0);if(name=="spray"){m.SetTexture("_BaseMap",Sprigs());m.SetTexture("_VehicleFinish",Bark());m.SetFloat("_LeafEdge",1);}m.SetFloat("_GrassSurface",0);m.SetFloat("_RoadSurface",0);m.SetFloat("_TextureMix",0);
   if(name=="masonry"){var brick=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/SharedCity/Material-masonry.mat");m.SetTexture("_BaseMap",brick.GetTexture("_BaseMap"));m.SetFloat("_TextureMix",.34f);}
   m.SetFloat("_Window",name=="glass"?1:name=="lit"?2:0);m.SetFloat("_Sand",name=="sand"?1:0);
   // Vehicles read their shine from a roughness and metalness map instead of one value.
@@ -137,7 +158,7 @@ public static class CityLookSetup
   foreach(var tower in bridge.towerLooks)foreach(string part in new[]{"base","a","b","c","roof"})if(!tower.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name.EndsWith("-"+part)))throw new InvalidOperationException(tower.name+" has no "+part);
   bridge.interiorItems=PrepareInteriorItems();
   bridge.comparisonPlane=CityDistricts.Airliner("AirlinerTeal");bridge.secondPlane=CityDistricts.Airliner("AirlinerCoral");bridge.comparisonBoats=CityDistricts.Boats();
-  bridge.vehiclePrefabs=CityDistricts.Traffic();bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);bridge.signalModel=StreetFurniture.Signal();
+  bridge.vehiclePrefabs=CityDistricts.Traffic();CityDistricts.Bikes(bridge);bridge.comparisonTruck=CityDistricts.Vehicle("Lorry","2f6f8a",.8f);bridge.signalModel=StreetFurniture.Signal();
   string path=AssetDatabase.GetAssetPath(bridge.sharedCityPrefab);var city=PrefabUtility.LoadPrefabContents(path);
   try{
    var occupancy=city.GetComponent<CityOccupancy>();var prints=occupancy.buildings.ToList();var doors=new List<CityDoor>();int homeCount=0,shopCount=0;
@@ -179,9 +200,9 @@ public static class CityLookSetup
     var street=new GameObject("City look / street furniture "+"ABC"[shopCount%3]);street.transform.SetParent(group,false);street.transform.localPosition=new(site.x,.12f,site.z);street.transform.localRotation=turn;shopCount++;
    }
    if(homeCount!=data.houses.Length||shopCount<60)throw new InvalidOperationException($"Unexpected city contents: {homeCount} homes, {shopCount} shops.");
-   Roads(city.transform);CityDistricts.Apply(city.transform,data,prints);
+   Roads(city.transform);CityDistricts.Apply(city.transform,data,prints);GrassFieldSetup.Apply(city,data);
    occupancy.buildings=prints.ToArray();occupancy.doors=doors.ToArray();int removed=Walks(data,prints);
-   PrefabUtility.SaveAsPrefabAsset(city,path);File.WriteAllText(City+"/city.json",JsonUtility.ToJson(data));AssetDatabase.Refresh();
+   PrefabUtility.SaveAsPrefabAsset(city,path);CityDistricts.GroundTraffic(data);File.WriteAllText(City+"/city.json",JsonUtility.ToJson(data));AssetDatabase.Refresh();
    bridge.sharedCityPrefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);bridge.sharedCityData=AssetDatabase.LoadAssetAtPath<TextAsset>(City+"/city.json");
    bridge.viewCamera.farClipPlane=CityDistricts.ViewDistance;CityDistricts.Horizon();
    EditorUtility.SetDirty(bridge);EditorUtility.SetDirty(bridge.viewCamera);EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());AssetDatabase.SaveAssets();

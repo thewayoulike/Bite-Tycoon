@@ -1,0 +1,251 @@
+/* City at night: the look of the playing screen. No boxes round the edges; glowing titles, picture buttons and
+   the city itself in between. Every window takes its colours from here (managementConsole.css). */
+.game-ui {
+  --hud-surface: #0f1740;
+  --hud-raised: #1a2459;
+  --hud-hover: #27337a;
+  --hud-line: #35428a;
+  --hud-text: #f3f5ff;
+  --hud-muted: #c3cdf2;
+  --hud-gold: #ffb83f;
+  --hud-gold-ink: #2a1500;
+  --hud-cyan: #9ff2ff;
+  --hud-good: #8ff0ad;
+  --hud-bad: #ffa3ad;
+  --hud-night: #0a1033;
+  --hud-glow: 0 0 5px #ffc765, 0 0 22px #ff9d2f;
+  --hud-shadow: 0 6px 20px #050a2455;
+  --hud-edge: clamp(16px, 2.5vw, 44px);
+  --hud-window: 0px;
+  --hud-dock-height: 92px;
+  --hud-tools-height: 40px;
+  --hud-tools-bottom: calc(var(--hud-dock-height) + 34px);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+.game-ui:not(:has(.game-overlay)) { --hud-dock-height: 0px; }
+.game-ui:has(.management-backdrop) { --hud-window: min(820px, 100%); }
+.game-ui:has(.management-backdrop[data-size=wide]) { --hud-window: min(1080px, 100%); }
+.game-ui .game-overlay { position: absolute; inset: 0; z-index: 24; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 18px var(--hud-edge) 26px; }
+.game-ui .game-overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#080d28d9, #080d2800 150px), linear-gradient(0deg, #080d28f0, #080d2800 210px); }
+.game-ui .game-overlay::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: -1; width: calc(var(--hud-window) + 90px); background: linear-gradient(90deg, #0a1033fa calc(100% - 100px), #0a103300); transform: translateX(-100%); opacity: 0; transition: transform .2s, opacity .2s; }
+.game-ui:has(.management-backdrop) .game-overlay::after { transform: none; opacity: 1; }
+.game-ui:has(.management-backdrop) :is(.shift-dashboard,.world-context,.order-queue,.venue-floor-switcher,.mall-view-tools,.world-tools,.world-weather,.venue-hud) { visibility: hidden; }
+
+/* Top line */
+.game-ui .game-topbar { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: start; gap: 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--hud-text); font-family: inherit; }
+.game-ui .game-topbar>* { pointer-events: auto; }
+.game-ui .hud-business { min-width: 0; padding-top: 6px; }
+.game-ui .game-topbar h1, .game-ui .hud-cash strong { font: 400 clamp(26px, 2.5vw, 42px)/1.15 Impact, 'Arial Black', sans-serif; letter-spacing: .015em; color: #fff4d8; text-shadow: var(--hud-glow); }
+.game-ui .game-topbar h1 { max-width: none; margin: -12px -20px; padding: 12px 20px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-ui .hud-business p, .game-ui .hud-cash span { margin: 4px 0 0; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--hud-text); text-shadow: 0 1px 6px #050a24; }
+.game-ui .hud-cash { justify-self: end; padding-top: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.game-ui .hud-cash strong { display: block; }
+.game-ui .hud-cash span { display: block; color: var(--hud-good); }
+.game-ui .hud-clock { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.game-ui .hud-dial { display: grid; place-content: center; justify-items: center; width: 98px; height: 98px; border-radius: 50%; background: radial-gradient(#141d50 61%, transparent 62%), conic-gradient(var(--hud-gold) var(--week), #ffffff33 0); box-shadow: 0 0 26px #ff9a2f55; }
+.game-ui .hud-dial strong { font-size: 23px; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+.game-ui .hud-dial span { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #ffd58a; }
+.game-ui .hud-speed { display: flex; gap: 6px; padding: 0; background: none; border-radius: 0; }
+.game-ui .hud-speed button { display: grid; place-items: center; width: 50px; height: 42px; padding: 0; border: 0; border-radius: 6px; color: #dbe2ff; background: #141d50e0; font: 800 17px 'Plus Jakarta Sans', sans-serif; transform: skewX(-10deg); transition: background .15s; }
+.game-ui .hud-speed button:hover { background: var(--hud-hover); }
+.game-ui .hud-speed button[aria-pressed=true] { background: linear-gradient(90deg, #ffb83f, #ff8f2c); color: var(--hud-gold-ink); box-shadow: 0 0 20px #ff9a2f77; }
+.game-ui .hud-week { display: block; margin: 5px 0 0 4px; font-size: 14px; font-weight: 600; color: var(--hud-text); text-shadow: 0 1px 6px #050a24; }
+.game-ui .hud-alert { position: absolute; top: var(--world-hud-bottom,120px); right: var(--hud-edge); display: flex; align-items: center; gap: 10px; max-width: 330px; padding: 9px 14px; border: 0; border-right: 4px solid #ff5f7a; border-radius: 8px 0 0 8px; background: linear-gradient(90deg, #0a103399, #3a1540e6); color: #ffdfe3; font: 500 14px/1.35 inherit; text-align: left; pointer-events: auto; cursor: pointer; }
+.game-ui .hud-alert svg { flex: none; color: #ff8c9e; }
+.game-ui .hud-alert strong { display: block; font-size: 14px; color: #fff; }
+.game-ui .hud-alert span { font-size: 13px; }
+.game-ui .hud-alert:hover { background: #4b1c50; }
+.game-ui:has(.management-backdrop) .hud-alert { visibility: hidden; }
+
+/* Picture buttons. The measured height keeps the floating controls clear of them. */
+.game-ui .game-dock { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 26px; padding: 0; margin: 0; pointer-events: none; }
+.game-ui .game-dock>* { pointer-events: auto; }
+.game-ui .game-dock-panel { display: flex; flex: 0 1 auto; min-width: 0; gap: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.game-ui .game-dock-panel button { position: relative; flex: 0 1 88px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 2px; min-height: 0; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--hud-text); font: 700 14px/1.3 'Plus Jakarta Sans', 'Segoe UI', sans-serif; cursor: pointer; }
+.game-ui .game-dock-panel .game-icon { width: 72px; max-width: 100%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 6px 7px #000a); transition: transform .16s cubic-bezier(.3,1.6,.6,1); }
+.game-ui .game-dock-panel button:hover { background: none; color: #fff; }
+.game-ui .game-dock-panel button:hover .game-icon { transform: translateY(-7px) scale(1.08); }
+.game-ui .game-dock-panel button:active .game-icon { transform: scale(.95); }
+.game-ui .game-dock-panel button span:not(.absolute) { position: relative; font-size: 14px; letter-spacing: 0; text-shadow: 0 1px 6px #050a24; white-space: nowrap; }
+.game-ui .game-dock-panel button[aria-pressed=true] { background: radial-gradient(circle at 50% 42%, #ffb43c8c, transparent 62%); border: 0; color: #ffd58a; }
+.game-ui .hud-nav-badge { position: absolute; z-index: 1; top: 0; left: calc(50% + 12px); min-width: 25px; padding: 0 6px; border-radius: 20px; background: #ff3f5f; color: #fff; font-size: 14px; line-height: 25px; font-weight: 800; box-shadow: 0 0 14px #ff3f5f99; }
+.game-ui .hud-service-button { flex: none; padding: 18px 30px; min-height: 0; border: 0; border-radius: 10px; background: linear-gradient(90deg, #ffb83f, #ff8f2c); color: var(--hud-gold-ink); box-shadow: 0 0 40px #ff9a2f77; font: 800 clamp(19px, 1.55vw, 25px)/1.2 'Plus Jakarta Sans', sans-serif; white-space: nowrap; cursor: pointer; transition: filter .15s, transform .15s; }
+.game-ui .hud-service-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-2px); }
+.game-ui .hud-service-button:disabled { background: #1a2459e6; color: var(--hud-muted); box-shadow: none; cursor: default; }
+
+/* The next goal, and a map tip in the same place */
+.game-ui .shift-dashboard, .game-ui .world-context { position: absolute; z-index: 25; top: var(--world-hud-bottom,120px); bottom: auto; left: var(--hud-edge); right: auto; width: 300px; max-width: 300px; padding: 0 0 0 16px; border: 0; border-left: 4px solid var(--hud-cyan); border-radius: 0; background: none; box-shadow: none; color: var(--hud-text); text-shadow: 0 1px 7px #050a24, 0 0 3px #050a24; }
+.game-ui .shift-dashboard summary { display: block; list-style: none; cursor: pointer; }
+.game-ui .shift-dashboard summary::-webkit-details-marker { display: none; }
+.game-ui .shift-dashboard summary::after { content: none; }
+.game-ui .shift-dashboard summary span, .game-ui .world-context strong { display: block; font-size: 15px; font-weight: 700; color: var(--hud-cyan); text-shadow: 0 0 5px #38d5ff, 0 0 18px #129dff, 0 1px 6px #050a24; }
+.game-ui .shift-dashboard summary strong { display: block; margin-top: 2px; font-size: 15px; line-height: 1.4; font-weight: 600; }
+.game-ui .shift-dashboard summary i { display: block; height: 8px; margin-top: 8px; border-radius: 5px; background: #050a24b0; overflow: hidden; }
+.game-ui .shift-dashboard summary b { display: block; height: 100%; border-radius: 5px; background: var(--hud-cyan); box-shadow: 0 0 12px #38d5ff; }
+.game-ui .shift-dashboard[open] { padding: 12px 14px 12px 16px; background: var(--hud-night); border-radius: 0 10px 10px 0; z-index: 27; }
+.game-ui .shift-details { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hud-line); }
+.game-ui .shift-details p { margin: 4px 0; font-size: 13px; line-height: 1.5; color: var(--hud-muted); }
+.game-ui .shift-details button { padding: 4px 0; border: 0; background: none; color: #ffd58a; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+.game-ui .world-context p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; color: var(--hud-text); }
+
+/* Short notes: money in, a special guest. They sit under the cash and any warning. */
+.game-ui .hud-toasts { position: absolute; z-index: 60; top: calc(var(--world-hud-bottom,120px) + 66px); right: var(--hud-edge); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 330px; pointer-events: none; }
+.game-ui .hud-toasts>div { padding: 5px 13px; border-radius: 8px; background: #0f1740e6; color: var(--hud-text); font-size: 15px; font-weight: 700; }
+.game-ui .hud-toasts>[data-kind=tip] { color: var(--hud-good); }
+.game-ui .hud-toasts>:is([data-kind=vip],[data-kind=event]) { background: linear-gradient(90deg,#ffb83f,#ff8f2c); color: var(--hud-gold-ink); }
+
+/* View controls */
+.game-ui .game-world .world-tools { bottom: var(--hud-tools-bottom); right: var(--hud-edge); gap: 6px; align-items: center; max-width: calc(100% - 2 * var(--hud-edge)); z-index: 25; }
+.game-ui .world-tools :is(button,select), .game-ui .world-view-settings summary, .game-ui .world-weather .weather-summary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 13px; border: 0; border-radius: 8px; background: #141d50d9; color: var(--hud-text); box-shadow: none; text-shadow: none; font: 600 13px/1.4 'Plus Jakarta Sans', 'Segoe UI', sans-serif; cursor: pointer; }
+.game-ui .world-tools svg, .game-ui .weather-summary svg { flex-shrink: 0; color: var(--hud-cyan); }
+.game-ui .world-tools select { max-width: 230px; color-scheme: dark; }
+.game-ui .world-tools button:hover, .game-ui .world-view-settings summary:hover, .game-ui .world-weather .weather-summary:hover { background: var(--hud-hover); }
+.game-ui .world-tools button[aria-pressed=true] { background: #2c3160; color: #ffd58a; }
+/* The City picture button already goes back to the map. */
+.game-ui .game-world:not(.city-navigation) .world-tools>button:first-of-type { display: none; }
+.game-ui .world-view-settings { position: relative; }
+.game-ui .world-view-settings summary { list-style: none; }
+.game-ui .world-view-settings summary::after { content: '⌃'; margin-left: 3px; }
+.game-ui .world-view-settings summary::-webkit-details-marker { display: none; }
+.game-ui .world-view-menu { position: absolute; bottom: calc(100% + 9px); right: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; width: 250px; max-height: calc(100dvh - var(--world-hud-bottom,120px) - var(--hud-tools-bottom) - 65px); overflow: auto; border: 1px solid var(--hud-line); background: var(--hud-night); border-radius: 12px; box-shadow: 0 8px 30px #050a2499; color-scheme: dark; }
+.game-ui .world-view-menu button, .game-ui .world-view-menu select { justify-content: flex-start; width: 100%; max-width: none; text-align: left; }
+.game-ui .map-navigation-hint { font-size: 13px; color: #fff; text-shadow: 0 1px 4px #050a24, 0 0 7px #050a24; }
+.game-ui .game-world .world-weather { bottom: calc(var(--hud-tools-bottom) + var(--hud-tools-height) + 8px); right: var(--hud-edge); color: var(--hud-text); }
+.game-ui .weather-summary span { color: var(--hud-muted); }
+.game-ui .world-weather .weather-details { max-height: calc(100dvh - var(--world-hud-bottom,120px) - var(--hud-tools-bottom) - var(--hud-tools-height) - 70px); background: var(--hud-night); color: var(--hud-text); border-color: var(--hud-line); }
+.game-ui .weather-details header { background: var(--hud-night); border-color: var(--hud-line); }
+.game-ui .weather-details header button, .game-ui .weather-forecast>div { background: var(--hud-raised); color: var(--hud-text); border-color: var(--hud-line); }
+.game-ui .weather-details small, .game-ui .weather-details footer, .game-ui .weather-forecast svg { color: var(--hud-muted); }
+.game-ui .weather-impact { border-color: var(--hud-line); }
+.game-ui .weather-impact.active { background: var(--hud-raised); }
+.game-ui .weather-impact .up { color: var(--hud-good); }
+.game-ui .weather-impact .down { color: #ffc78a; }
+
+/* Order tickets */
+.game-ui .order-queue>div { border: 0 !important; border-top: 4px solid #6f7fc4 !important; border-radius: 10px; background: #0f1740eb; color: var(--hud-text); }
+.game-ui .order-queue>.bg-orange-100 { border-top-color: var(--hud-gold) !important; }
+.game-ui .order-queue>.bg-green-100 { border-top-color: var(--hud-good) !important; box-shadow: 0 0 22px #8ff0ad55; }
+.game-ui .order-queue>.bg-red-100 { border-top-color: #ff3f5f !important; background: #4a1230f0; }
+.game-ui .order-queue .border-b-2 { border-color: var(--hud-line); border-width: 0 0 1px; }
+.game-ui .order-queue span { color: var(--hud-text); background: none; box-shadow: none; font-size: 13px; font-weight: 600; text-transform: none; }
+.game-ui .order-queue .border-b-2 span:first-child { font-size: 15px; font-weight: 800; }
+.game-ui .order-queue .flex-wrap>div { border-color: #ffffff1f; background: #ffffff14; }
+.game-ui .order-queue button { border: 0; border-radius: 7px; padding: 8px; background: #27337a; color: var(--hud-text); font-size: 13px; font-weight: 700; }
+.game-ui .order-queue button.bg-green-500 { background: linear-gradient(90deg, #ffb83f, #ff8f2c); color: var(--hud-gold-ink); font-size: 15px; font-weight: 800; }
+
+/* World labels, operating summaries and floor selectors. Ownership colors stay distinct. */
+.game-ui .game-world .map-pin, .game-ui .unity-property-marker, .game-ui .city-district-label, .game-ui .venue-hotspot, .game-ui .venue-hud, .game-ui .venue-floor-switcher, .game-ui .mall-view-tools, .game-ui .unity-ownership-key { background: var(--hud-surface); color: var(--hud-text); border-color: var(--hud-line); box-shadow: var(--hud-shadow); }
+.game-ui .game-world .map-pin { padding: 7px 10px; font-size: 13px; }
+.game-ui .unity-property-marker small, .game-ui .city-district-label small, .game-ui .venue-hotspot small, .game-ui .venue-hud header span, .game-ui .venue-metrics span, .game-ui .venue-occupancy, .game-ui .venue-hint, .game-ui .venue-hud footer, .game-ui .venue-queue small { color: var(--hud-muted); }
+.game-ui .unity-property-marker:hover, .game-ui .venue-hotspot:hover { background: var(--hud-hover); }
+.game-ui .unity-player-property { --tenure: #8ff0ad; border-color: var(--tenure); }
+.game-ui .unity-player-property.leased { --tenure: #8fc2eb; }
+.game-ui .unity-player-property small { color: var(--tenure); }
+.game-ui .unity-tenure-icon { color: #0f1740; }
+.game-ui .unity-player-property.compact .unity-marker-caption { background: var(--hud-surface); color: var(--hud-text); }
+.game-ui .unity-ownership-key { top: calc(var(--world-hud-bottom,120px) + 70px); }
+.game-ui .unity-ownership-key .owned { color: #8ff0ad; }
+.game-ui .unity-ownership-key .leased { color: #8fc2eb; }
+.game-ui .venue-hud { top: calc(var(--world-hud-bottom,120px) + 70px); max-height: calc(100dvh - var(--world-hud-bottom,96px) - var(--hud-tools-bottom) - var(--hud-tools-height) - 138px); scrollbar-width: thin; scrollbar-color: #4a5aa6 var(--hud-surface); }
+.game-ui .venue-metrics b { color: var(--hud-gold); }
+.game-ui .venue-hud footer { border-color: var(--hud-line); }
+.game-ui .venue-hud .venue-queue button, .game-ui .venue-floor-switcher button, .game-ui .mall-view-tools button { background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px; }
+.game-ui .venue-floor-switcher { max-height: calc(100dvh - var(--world-hud-bottom,96px) - var(--hud-tools-bottom) - 70px); scrollbar-width: thin; }
+.game-ui .venue-floor-switcher strong { color: var(--hud-muted); }
+/* Restaurants also show the shift panel here: floors go under it, order tickets beside the floors. */
+.game-ui .venue-floor-switcher.restaurant-floors { top: calc(var(--world-hud-bottom,120px) + 104px); max-height: calc(100dvh - var(--world-hud-bottom,96px) - var(--hud-tools-bottom) - 180px); }
+.game-ui .order-queue { top: var(--world-hud-bottom,120px); left: 370px; right: 350px; }
+/* Notes inside the live panel use the same dark surface as the panel. */
+.game-ui .venue-hud .customer-departures, .game-ui .venue-hud .store-loss-advice { background: var(--hud-raised); color: var(--hud-text); border: 1px solid var(--hud-line); border-radius: 7px; box-shadow: none; font-size: 13px; line-height: 1.5; }
+.game-ui .venue-hud .customer-departures summary { cursor: pointer; font-size: 13px; color: var(--hud-text); }
+.game-ui .venue-hud .customer-departures article { border-color: var(--hud-line) !important; }
+.game-ui .venue-hud .customer-departures small, .game-ui .venue-hud .store-loss-advice :is(.store-loss-context,.store-loss-cause) { color: var(--hud-muted); }
+.game-ui .venue-hud .store-loss-advice h4 { color: var(--hud-gold); }
+.game-ui .venue-hud .store-loss-advice li { border-color: var(--hud-line); }
+.game-ui .venue-hud .store-loss-advice li button { background: #27337a; color: var(--hud-text); border-color: var(--hud-line); }
+.game-ui .venue-floor-switcher button[aria-pressed=true], .game-ui .venue-floor-switcher button.selected { background: var(--hud-gold); color: var(--hud-gold-ink); border-color: var(--hud-gold); }
+.game-ui .venue-clean { background: #3a1540; color: #ffdfe3; border-color: #7b3a63; }
+.game-ui .venue-warning { color: #ffc78a; }
+.game-ui .game-world .map-pin.selected { background: var(--hud-raised); color: var(--hud-gold); border-color: var(--hud-gold); }
+.game-ui .mall-view-tools { top: calc(var(--world-hud-bottom,120px) + 70px); }
+.game-ui :is(button,summary,select,input):focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 3px; }
+
+/* Loading belongs to the same game shell, including native progress controls. */
+.game-ui .unity-loading { background: #0a1033; color: var(--hud-text); gap: 14px; }
+.game-ui .unity-loading strong { font-size: clamp(23px,3vw,32px); font-weight: 650; }
+.game-ui .unity-loading p { color: var(--hud-muted); font-size: 14px; line-height: 1.6; max-width: 400px; }
+.game-ui .unity-loading progress { appearance: none; width: min(300px,80%); height: 6px; border: 0; border-radius: 6px; overflow: hidden; background: var(--hud-raised); color: var(--hud-gold); accent-color: var(--hud-gold); }
+.game-ui .unity-loading progress::-webkit-progress-bar { background: var(--hud-raised); border-radius: 6px; }
+.game-ui .unity-loading progress::-webkit-progress-value { background: var(--hud-gold); border-radius: 6px; }
+.game-ui .unity-loading progress::-moz-progress-bar { background: var(--hud-gold); border-radius: 6px; }
+.game-ui .unity-loading a { color: var(--hud-gold); font-size: 13px; }
+
+.game-ui :is(.venue-hud,.venue-floor-switcher,.mall-view-tools,.unity-ownership-key) { border: 0; border-radius: 12px; background: #0f1740e6; z-index: 25; }
+.game-ui .venue-floor-switcher { left: var(--hud-edge); color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--hud-line) transparent; }
+.game-ui :is(.venue-hud,.unity-ownership-key) { right: var(--hud-edge); }
+.game-ui .venue-hud { width: 280px; padding: 15px 16px; }
+.game-ui .venue-hud header { font-size: 16px; }
+.game-ui .venue-hud :is(header span,.venue-metrics span,.venue-occupancy,.venue-hint,.venue-warning,.venue-queue button,.venue-queue small,.venue-clean,footer) { font-size: 13px; line-height: 1.45; }
+.game-ui .venue-metrics b { font-size: 25px; color: var(--hud-cyan); text-shadow: 0 0 5px #38d5ff88, 0 0 18px #129dff88; }
+.game-ui .venue-floor-switcher :is(strong,button) { font-size: 14px; }
+.game-ui .venue-floor-switcher button { padding: 9px 13px; border: 0; text-align: left; font-weight: 600; }
+.game-ui :is(.unity-property-marker,.map-pin) { border-radius: 9px; }
+.game-ui .unity-loading strong { font: 400 clamp(34px,4vw,56px)/1.15 Impact, 'Arial Black', sans-serif; color: #fff4d8; text-shadow: var(--hud-glow); }
+
+@media(max-width:1250px) {
+  .game-ui .hud-service-button { padding: 16px 22px; }
+  .game-ui .order-queue { right: 20px; }
+}
+@media(max-width:1050px) {
+  .game-ui .game-dock { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .game-ui .game-dock .hud-service-button { align-self: flex-end; padding: 12px 22px; font-size: 18px; }
+  .game-ui .game-dock-panel button { flex: 1 1 0; }
+  .game-ui .game-dock-panel button span:not(.absolute) { font-size: 12px; }
+  .game-ui .game-world .world-tools { max-width: 70%; }
+}
+@media(max-width:760px) {
+  .game-ui .game-overlay { padding: 10px 12px 26px; }
+  .game-ui { --hud-edge: 12px; }
+  .game-ui .game-topbar { grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; }
+  .game-ui .hud-clock { grid-column: 1 / -1; grid-row: 2; gap: 12px; }
+  .game-ui .game-topbar h1, .game-ui .hud-cash strong { font-size: 23px; }
+  .game-ui .hud-business p, .game-ui .hud-cash span { font-size: 13px; margin-top: 0; }
+  .game-ui .hud-dial { width: 68px; height: 68px; }
+  .game-ui .hud-dial strong { font-size: 16px; } .game-ui .hud-dial span { font-size: 11px; }
+  .game-ui .hud-speed button { width: 44px; height: 40px; font-size: 15px; }
+  .game-ui .hud-week { display: none; }
+  .game-ui .game-dock-panel { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 0; }
+  .game-ui .game-dock-panel .game-icon { width: 40px; }
+  .game-ui .game-dock-panel button span:not(.absolute) { font-size: 11px; }
+  .game-ui .hud-nav-badge { left: calc(50% + 4px); min-width: 19px; padding: 0 4px; font-size: 11px; line-height: 19px; }
+  .game-ui .game-dock .hud-service-button { padding: 10px 16px; font-size: 16px; }
+  .game-ui .shift-dashboard, .game-ui .world-context { width: 210px; }
+  .game-ui .shift-dashboard summary strong { font-size: 13px; }
+  .game-ui .world-context p, .game-ui .map-navigation-hint { display: none; }
+  .game-ui .hud-alert { max-width: 130px; padding: 7px 9px; } .game-ui .hud-alert span { font-size: 11px; } .game-ui .hud-alert strong { font-size: 12px; } .game-ui .hud-alert svg { display: none; }
+  .game-ui .game-world .world-tools { max-width: calc(100% - 24px); bottom: calc(var(--hud-dock-height) + 32px); }
+  .game-ui .world-tools :is(button,select), .game-ui .world-view-settings summary, .game-ui .world-weather .weather-summary { padding: 7px 9px; font-size: 12px; }
+  .game-ui .world-tools select { max-width: 150px; }
+  .game-ui .venue-hud { width: 178px; padding: 10px; } .game-ui .venue-metrics b { font-size: 17px; }
+  .game-ui .venue-hud :is(header,header span,.venue-metrics span,.venue-occupancy,.venue-hint,.venue-queue button) { font-size: 12px; }
+  .game-ui .venue-floor-switcher { max-width: 170px; padding: 7px; } .game-ui .venue-floor-switcher button { padding: 7px 8px; font-size: 12px; }
+  .game-ui .order-queue { left: 0; right: 0; top: calc(var(--world-hud-bottom,120px) + 230px); }
+}
+@media(max-height:640px) {
+  .game-ui .game-overlay { padding-top: 10px; padding-bottom: 22px; }
+  .game-ui .hud-dial { width: 76px; height: 76px; } .game-ui .hud-dial strong { font-size: 18px; } .game-ui .hud-dial span { font-size: 12px; }
+  .game-ui .game-dock-panel .game-icon { width: 52px; }
+}
+@media(pointer:coarse) { .game-ui .world-tools button,.game-ui .world-view-settings summary { min-height: 40px; } }
+@media(prefers-reduced-motion:reduce) { .game-ui .game-topbar *,.game-ui .game-dock *,.game-ui .game-overlay::after { animation: none!important; transition: none!important; } }
+.game-ui .unity-ownership-key button { background: var(--hud-raised); color: var(--hud-text); border-color: var(--hud-line); }
+.game-ui .unity-ownership-key button:hover { background: var(--hud-hover); }
+.game-ui .unity-ownership-key button small { color: var(--hud-muted); }
+.game-ui .bg-emerald-50.text-emerald-950, .game-ui .bg-amber-50.text-amber-950 { background: var(--hud-raised); border-color: var(--hud-line); color: var(--hud-text); }
+.game-ui :is(.bg-emerald-50.text-emerald-950,.bg-amber-50.text-amber-950) :is(strong,small,span) { color: inherit; }
+.game-ui .rooftop-panel { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; padding-top: 7px; border-top: 1px solid var(--hud-line); font-size: 13px; }
+.game-ui .rooftop-panel p, .game-ui .rooftop-panel small { margin: 0; max-width: 230px; color: var(--hud-muted); font-size: 13px; line-height: 1.4; }
+.game-ui .rooftop-panel div { display: flex; flex-direction: column; gap: 4px; }
+.game-ui .rooftop-panel span { display: flex; gap: 4px; }
+.game-ui .rooftop-panel span button { flex: 1; }
+.game-ui .rooftop-panel button:disabled { opacity: .55; cursor: not-allowed; }

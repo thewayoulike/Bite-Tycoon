@@ -69,7 +69,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   };
 
   return (
-    <div className="inventory-console flex flex-col h-full font-mono">
+    <div className="inventory-console flex flex-col min-h-full font-mono">
       <div className="grid grid-cols-3 gap-2 mb-3 text-xs" aria-label="Inventory summary">
         <div className="mc-slot px-3 py-2 flex flex-col">
           <span className="text-[10px] uppercase opacity-75">Available Cash</span>
@@ -122,7 +122,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
       </div>
 
       {/* Main Container */}
-      <div className="flex flex-col md:flex-row gap-4 flex-1 min-h-[460px]">
+      <div className="flex flex-col md:flex-row gap-4 grow shrink-0 basis-auto min-h-[460px]">
         {/* Left Column: Grid, Filters & Search */}
         <div className="flex-1 flex flex-col mc-inner-panel p-3 min-w-0">
           {/* Primary View Filters & Search */}
@@ -186,7 +186,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           </div>
 
           {/* Ingredient Grid */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[350px]">
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[620px]">
             {displayIds.length === 0 ? (
               <div className="text-center py-12 text-[#555555] font-black uppercase text-xs">
                 No items found matching filters.
@@ -215,13 +215,13 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       }`}
                     >
                       {/* Top Status Tag */}
-                      <div className="w-full flex justify-end">
+                      <div className="absolute top-1 right-1">
                         {isOut ? (
-                          <span className="text-[7px] font-black bg-red-600 text-white px-1 rounded-sm leading-none">
+                          <span className="stock-tag out">
                             OUT
                           </span>
                         ) : isLow ? (
-                          <span className="text-[7px] font-black bg-amber-500 text-black px-1 rounded-sm leading-none">
+                          <span className="stock-tag low">
                             LOW
                           </span>
                         ) : null}

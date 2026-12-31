@@ -122,14 +122,14 @@ export function autoRetailStock(state:ExpansionState,id:string):ExpansionState {
 export function retailDailyDemand(b:Business,id:string,weather=1){
  const electronic=!!retailProductFloor(id),range=Math.max(1,b.retail?.shelves.filter(id=>!retailProductFloor(id)).length??1);
  // Expected store-wide basket demand is shared across the selected range.
- const baseline=electronic?1:75*6/7/range,seen=b.stockroom?.usage?.[id]?.rate;
+ const baseline=electronic?1:140/range,seen=b.stockroom?.usage?.[id]?.rate;
  // An empty shelf sells nothing, which is no proof that nobody wants the product: never plan far below the usual share.
- return Math.max(electronic?.1:.5,Math.max(seen??baseline,electronic?0:baseline*.6)*Math.min(1.2,Math.max(.8,weather)));
+ return Math.max(electronic?.1:.5,Math.max(seen??baseline,electronic?0:baseline*(retailStorage(retailProduct(id)!).shelfLife?.4:.6))*Math.min(1.2,Math.max(.8,weather)));
 }
 /** Food that spoils is kept to three days; everything else gets four and never fewer than six on hand. */
 export const retailStockTarget=(id:string,dailyUse:number)=>{
  if(retailProductFloor(id))return Math.min(3,Math.max(1,Math.ceil(dailyUse)));
- const p=retailProduct(id);return p&&retailStorage(p).shelfLife?Math.max(3,Math.ceil(dailyUse*3)):Math.max(6,Math.ceil(dailyUse*4));
+ const p=retailProduct(id);return p&&retailStorage(p).shelfLife?Math.max(2,Math.ceil(dailyUse*3)):Math.max(6,Math.ceil(dailyUse*4));
 };
 /** Orders arrive the next morning, so a product is reordered long before its shelf is bare. */
 export const retailReorderPoint=(id:string,target:number)=>retailProductFloor(id)?Math.ceil(target/2):Math.ceil(target*.75);

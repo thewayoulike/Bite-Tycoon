@@ -684,9 +684,9 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
         w.targetCustomerId=customers.find(c=>c.tableId===w.targetTableId&&c.state===(w.state==='walking_to_order'?'waiting_order':'waiting_food'))!.id;
         claimedTables.add(w.targetTableId);
       }else{
-        // A small team shares the work: with no cleaner on duty here, a free waiter clears the table.
-        const cleanerHere=cleanerEntities.some((c,n)=>c.floor===w.floor&&crewReady('cleaner',n));
-        const dirty=cleanerHere?undefined:tables.find(t=>t.isDirty&&t.floor===w.floor&&!claimedTables.has(t.id)&&!cleanerEntities.some(c=>c.targetTableId===t.id));
+        // A small team shares the work: a free waiter clears what is left over once every cleaner on duty here has a table to do.
+        const cleanersFree=cleanerEntities.filter((c,n)=>c.floor===w.floor&&c.state!=='on_break'&&!c.targetTableId&&crewReady('cleaner',n)).length;
+        const dirty=tables.filter(t=>t.isDirty&&t.floor===w.floor&&!claimedTables.has(t.id)&&!cleanerEntities.some(c=>c.targetTableId===t.id))[cleanersFree];
         if(dirty){w.state='walking_to_table';w.targetTableId=dirty.id;claimedTables.add(dirty.id);}
         else w.state='walking_to_counter_empty';
       }
@@ -820,11 +820,12 @@ function advanceRestaurantStep(prevState: GameState, delta: number, weather:Weat
         continue;
     }
     const home=c.floor?roofStation('cleaner',cleanerEntities.slice(0,i).filter(o=>o.floor).length):{x:-18+i*1.1,z:-7};
-    const CLEANER_SPEED = 5 * crewSkill('cleaner',i) * (c.stamina <= 20 ? 0.4 : 1);
+    const CLEANER_SPEED = 5 * crewSkill('cleaner',i) * (c.stamina <= 20 ? 0.8 : 1); // Tired is a little slower, never a crawl: a busy room leaves no time to recover.
     let moving = false;
 
     if (c.state === 'idle') {
-        const dirtyTable = tables.find(t => t.isDirty && t.floor===c.floor && !cleanerEntities.some(oc => oc.targetTableId === t.id));
+        const distance = (t: Table) => { const p = servicePoint(t); return Math.hypot(p.x - c.x, p.z - c.y); };
+        const dirtyTable = tables.filter(t => t.isDirty && t.floor===c.floor && !claimedTables.has(t.id) && !cleanerEntities.some(oc => oc.targetTableId === t.id)).sort((a, b) => distance(a) - distance(b))[0];
         if (dirtyTable) { c.targetTableId = dirtyTable.id; c.state = 'walking_to_table'; }
         else {
             const tx = home.x, ty = home.z;

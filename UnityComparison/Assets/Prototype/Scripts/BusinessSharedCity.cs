@@ -44,13 +44,14 @@ public sealed partial class BusinessGameBridge
   foreach(var t in cityData.trees){if(!treePrefab)break;var source=comparisonTrees.Length>0?comparisonTrees[Math.Abs(t.seed)%comparisonTrees.Length]:treePrefab;var tree=Instantiate(source,new Vector3(t.x,.16f,t.z),Quaternion.Euler(0,t.seed%360,0),sharedCity).transform;tree.localScale*=t.scale*TreeVariety(t.seed);trees.Add(tree);}
   for(int n=0;n<12;n++){var tree=Instantiate(treePrefab,new Vector3(535,0,-100+n*15),Quaternion.identity,sharedCity).transform;tree.localScale*=.85f;trees.Add(tree);}
   var parkable=vehiclePrefabs.Where(v=>v.name.StartsWith("Car")).ToArray();if(parkable.Length==0)parkable=vehiclePrefabs;
-  foreach(var p in cityData.cars){if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(parkable.Length>0){var car=Instantiate(parkable[Math.Abs((int)p.x*3+(int)p.z)%parkable.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,2.3f,4.8f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
+  int bay=0;foreach(var p in cityData.cars){bool two=bikePrefabs!=null&&bikePrefabs.Length>0&&p.style!="truck"&&++bay%9==4;if(two)for(int i=0;i<2;i++){var bike=ParkedBike(bay/9*2+i+(bay%2)*3,new(p.x-.55f+i*1.1f,.15f,p.z),0);parkedCars.Add(bike);parkingSites[bike]=new(p.lotX,p.lotZ);}else if(p.style=="truck")Truck(sharedCity,new(p.x,.15f,p.z));else if(parkable.Length>0){var car=Instantiate(parkable[Math.Abs((int)p.x*3+(int)p.z)%parkable.Length],sharedCity).transform;car.localPosition=new(p.x,.15f,p.z);FitModel(car,2.3f,4.8f);parkedCars.Add(car);parkingSites[car]=new(p.lotX,p.lotZ);}}
   for(int n=0;n<12;n++){var car=Instantiate(parkable[n%parkable.Length],sharedCity).transform;car.localPosition=new(466+n%6*6.4f,.18f,44+n/6*20);FitModel(car,2.3f,4.8f);parkedCars.Add(car);}
   for(int n=0;n<(cityData.traffic?.Length??0)*2;n++){var car=Instantiate(vehiclePrefabs[n%vehiclePrefabs.Length],sharedCity).transform;bool lorry=!parkable.Contains(vehiclePrefabs[n%vehiclePrefabs.Length]);car.name=(lorry?"Road traffic lorry ":"Road traffic ")+n;if(!lorry)FitModel(car,2.3f,4.8f);cars.Add(car);}
+  AddBikes();
   // A difference in height far too small to see tells VehicleFinish.hlsl who is driving, which number is on the plate, and which cars are parked.
   void Mark(Transform car,float code){var s=car.localScale;s.y/=code;car.localScale=s;}
-  for(int n=0;n<cars.Count;n++)Mark(cars[n],1.002f+n*37%500/50000f);foreach(var car in parkedCars)Mark(car,.9994f);
-  CreateTrafficSignals();foreach(var t in parkedCars.Concat(cars).Concat(trees))DrawTogether(t);
+  for(int n=0;n<cars.Count;n++)if(!Slim(cars[n]))Mark(cars[n],1.002f+n*37%500/50000f);foreach(var car in parkedCars)if(car.name!="Parked bike")Mark(car,.9994f);
+  CreateTrafficSignals();foreach(var t in parkedCars.Concat(cars).Concat(trees))DrawTogether(t);DrawRepeats(sharedCity);
   foreach(var stack in cityData.stacks)
   {
    var smoke=new GameObject("Wind-driven factory smoke").AddComponent<ParticleSystem>();smoke.transform.SetParent(sharedCity,false);smoke.transform.localPosition=new(stack.x,stack.top,stack.z);
@@ -59,15 +60,21 @@ public sealed partial class BusinessGameBridge
    var size=smoke.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.4f,1,2.8f));smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial=smokeMaterial;factorySmoke.Add(smoke);
   }
   for(int n=0;n<14;n++)AmbientPerson(new(510.7f+n%3*.8f,.58f,-85+n*5.2f),new(510.7f+n%3*.8f,.58f,-77+n*5.2f),n,true);
+  foreach(var actor in ambientPeople.ToArray())Stroll(actor,t=>new(511.5f,.58f,t),-85,-9,.75f,false);int seats=ambientPeople.Count;
   for(int n=0;n<12;n++)AmbientPerson(new(480+n%3*2,.95f,-80+n*6),new(480+n%3*2,.95f,-76+n*6),40+n,true);
+  foreach(var actor in ambientPeople.Skip(seats).ToArray()){float x=actor.position.x;Stroll(actor,t=>new(x,.95f,t),-80,-10,.35f,false);}
   var checkinSign=Group(sharedCity,"Terminal check-in sign");checkinSign.localPosition=new(493.6f,5.2f,-59);checkinSign.localRotation=Quaternion.Euler(0,-90,0);Label(checkinSign,"CHECK-IN  /  DEPARTURES",Vector3.zero,1.1f);
   for(int n=0;n<8;n++)AmbientPerson(new(-190+n*47,.45f,285),new(-180+n*47,.45f,285),20+n,false);
+  foreach(var actor in ambientPeople.Where(a=>a.name=="Promenade pedestrian").ToArray()){float x=actor.position.x;Stroll(actor,t=>new(t,.45f,284.6f),Mathf.Max(-215,x-60),Mathf.Min(215,x+70),.9f,true);}
   int walker=80;
-  foreach(var walk in cityData.pedestrians??Array.Empty<SharedWalk>()){
+  LoadWalkways();for(int n=0;n<84;n++)StreetWalker(400+n);
+  // The walks of the mall grounds; every other pavement belongs to the walkers above.
+  foreach(var walk in cityData.pedestrians??Array.Empty<SharedWalk>()){if(walk.start.y>.2f)continue;
    AmbientPerson(new(walk.start.x,walk.start.y,walk.start.z),new(walk.end.x,walk.end.y,walk.end.z),walker++,false);
+   Vector3 from=new(walk.start.x,.12f,walk.start.z),way=new(walk.end.x-walk.start.x,0,walk.end.z-walk.start.z);float far=way.magnitude;way/=far;Stroll(ambientPeople[^1],t=>from+way*t,0,far,.5f,true);
   }
   AddStrollers();AddBeachPeople();AddCrew();AddLanterns();
-  CreateWeather();MapCurrents();
+  CreateWeather();MapCurrents();MapLake();LoadShade();
   // Position every transport before the first rendered frame, even while the
   // browser state is loading or the Unity editor is being previewed on its own.
   UpdateSharedCity();AnimateScenery();
@@ -111,7 +118,7 @@ public sealed partial class BusinessGameBridge
    var old=pose.model;pose.SetModel(WalkerBody(actor,walkerSeeds[actor]));if(old)Destroy(old.gameObject);
   }
   if(frame==null||frame.fast||IsInteriorView())return;
-  foreach(var actor in nearby.Where(a=>!namedWalkers.Contains(a)&&(a.position-eye).sqrMagnitude<90*90).OrderBy(a=>(a.position-eye).sqrMagnitude).Take(Mathf.Max(0,18-namedWalkers.Count)).ToArray()){
+  foreach(var actor in nearby.Where(a=>!namedWalkers.Contains(a)&&(a.position-eye).sqrMagnitude<90*90).OrderBy(a=>(a.position-eye).sqrMagnitude).Take(Mathf.Max(0,26-namedWalkers.Count)).ToArray()){
    namedWalkers.Add(actor);actor.gameObject.AddComponent<BusinessCast>().LoadPerson(BusinessCast.Walker(walkerSeeds[actor]),actor.GetComponent<PrototypePerson>(),keepStandIn:true);
   }
  }
@@ -146,6 +153,7 @@ public sealed partial class BusinessGameBridge
   if(Time.unscaledTime>=nextCrowdCheck){
   nextCrowdCheck=Time.unscaledTime+.5f;
   // Fewer people late at night, but whoever is in the picture stays until the player looks away.
+  PlaceWalkers();
   float share=PeopleShare(frame?.hours??12)*100;
   var nearby=ambientPeople.Where((actor,index)=>index*37%100<share)
    .Where(actor=>!obstructedWalkers.Contains(actor)&&HorizontalDistance(actor.position)<(distance>250?230:120))
@@ -154,7 +162,7 @@ public sealed partial class BusinessGameBridge
    bool here=actor.gameObject.activeSelf,wanted=nearby.Contains(actor);if(obstructedWalkers.Contains(actor))wanted=false;else if(here!=wanted&&!Unnoticed(actor.position,140))wanted=here;
    if(here!=wanted)actor.gameObject.SetActive(wanted);if(wanted)nearby.Add(actor);else nearby.Remove(actor);
   }
-  nearby.UnionWith(residents.Select(r=>r.actor).Concat(crew.Select(c=>c.actor)).Where(a=>a.gameObject.activeSelf));
+  nearby.UnionWith(residents.Select(r=>r.actor).Concat(crew.Select(c=>c.actor)).Concat(Cyclists).Where(a=>a.gameObject.activeSelf));
   NameWalkers(nearby);
   }
   UpdateBeach();
@@ -181,6 +189,7 @@ public sealed partial class BusinessGameBridge
   if(t<away){float gone=t-leave;return stop+.5f*speed/slow*gone*gone;}
   return stop+braking+(t-away)*speed;
  }
+ GrassField grassField;string grassPlots;
  void SyncSharedLots()
  {
   if(!sharedCity||frame==null)return;
@@ -193,6 +202,12 @@ public sealed partial class BusinessGameBridge
   if(stationOpen){replaced.Add(new Vector2(75,75));redevelopedParking.Add(new Vector2(75,75));}
   foreach(var p in cityData.parcels??Array.Empty<SharedSite>()){var model=sharedCity.Find("Parcel:"+p.id);if(model)model.gameObject.SetActive(frame.market&&!replaced.Contains(new Vector2(p.x,p.z)));}
   foreach(var p in cityData.lots??Array.Empty<SharedSite>()){var model=sharedCity.Find("Lot:"+p.id);if(model)model.gameObject.SetActive(!frame.market||p.id is not ("gym-hardware" or "barber-pharmacy")&&!replaced.Contains(new Vector2(p.x,p.z)));}
+  // Grass gives way to what the player builds, and empty lots for sale are mown.
+  grassField??=sharedCity.GetComponentInChildren<GrassField>(true);
+  if(grassField){
+   var plots=replaced.Select(v=>(v,9.8f,frame.properties.Any(p=>p.kind=="land"&&p.x==v.x&&p.z==v.y)?.245f:0f)).Concat(frame.properties.Where(p=>p.kind=="land"&&p.offer!="internal"&&!p.preserveExterior&&!replaced.Contains(new Vector2(p.x,p.z))).Select(p=>(new Vector2(p.x,p.z),9.8f,.245f))).OrderBy(v=>v.Item1.x*1000+v.Item1.y).ToArray();
+   string now=string.Join(";",plots.Select(v=>v.Item1.x+","+v.Item1.y+","+v.Item3));if(now!=grassPlots){grassPlots=now;grassField.Plots(plots);}
+  }
   SyncRoofTerraces();RefreshCityOccupancy();
  }
  float HorizontalDistance(Vector3 position){var delta=position-target;delta.y=0;return delta.magnitude;}

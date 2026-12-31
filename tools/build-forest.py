@@ -1,7 +1,7 @@
 """Forest trees: the city's leafy trees with two lighter levels for the hills, plus a tall jungle tree.
 
 Run: blender --background --factory-startup --python-exit-code 3 --python tools/build-forest.py
-Every level keeps the same clumps, so a tree holds its outline while the view moves away.
+Every level shares one skeleton, so a tree holds its outline while the view moves away.
 The near levels of the seven city species come from tools/build-trees.py and are not exported twice.
 """
 from pathlib import Path
@@ -9,48 +9,46 @@ source_ = (Path(__file__).resolve().parent / "build-trees.py").read_text(encodin
 def swap(a, b):
     global source_
     assert source_.count(a) == 1, a; source_ = source_.replace(a, b)
-swap("(130, 2.9, 1, 3))", "(250, 2.35, 1, 3), (46, 4.6, 1, 3))")
-swap("elif lod == 1 or i % 2 == 0 or i == len(pads) - 1:", "elif lod == 1 or i % (4 if lod == 3 else 2) == 0 or i == len(pads) - 1:")
-# Leaves, not the solid middle, should make the outline.
-swap("(.4 if lod == 1 else 1.0)", "(.4 if lod == 1 else .78)"); swap("in range(int(count * density * r * r / total))", "in range(int(count * density * (2.1 if lod > 1 and name == 'TreeKapok' else 1) * r * r / total))")
-swap("((17, 11, 5), (11, 8, 2), (7, 6, 1))", "((17, 11, 5), (11, 8, 2), (9, 8, 1), (6, 5, 1))"); swap("(7, 5, 3)[lod]", "(7, 5, 3, 3)[lod]")
+swap("LEVELS = 3", "LEVELS = 4")
 listed_ = source_.split("specs = [", 1)[1].split("]\nfor make in specs")[0]
 exec(compile(source_.split("clear(); everything = []")[0], "build-trees.py", "exec"))
 
 # ---------------------------------------------------------------- jungle
 def trunk_(t, h, r0, r1, colour, sides, rings, flare=2.4, lean=(0, 0), roots=5):
     """Fluted bark that spreads into buttress roots at the ground."""
-    wood = rgb(colour); ph = t.rnd.uniform(0, 6)
+    # One skin from the roots to the crown: shared points, soft light, and bark laid around it (see Tree.stem for the bark's place).
+    wood = rgb(colour); ph = t.rnd.uniform(0, 6); first = len(t.v); around = max(2, round(math.tau * r0 / .75)); bow = (t.rnd.uniform(-.16, .16), t.rnd.uniform(-.16, .16))
     def P(i, q):
-        a = i * math.tau / sides; y = h * q ** 1.6; spread = math.exp(-y / 1.5); r = (r0 + (r1 - r0) * (y / h) ** .8) * (1 + spread * flare * (.45 + .55 * max(0, math.cos(roots * a + ph)))) * (1 + .05 * math.cos(9 * a + ph * 2))
-        return Vector((math.cos(a) * r + lean[0] * (y / h) ** 2, y - .25, math.sin(a) * r + lean[1] * (y / h) ** 2)), Vector((math.cos(a), .12 * spread, math.sin(a)))
-    for i in range(sides):
-        streak = .8 + .4 * (noise.noise(Vector((i * 1.7, ph, 3))) * .5 + .5)
-        for j in range(rings):
-            (a, na), (b, nb), (c, nc), (d, nd) = P(i, j / rings), P(i, (j + 1) / rings), P(i + 1, (j + 1) / rings), P(i + 1, j / rings); low = .72 + .28 * min(1, j / 3); moss = max(0, noise.noise(Vector((i * .5, j * .6, ph)))) * (j < rings * .6); col = [w + (g - w) * moss * .8 for w, g in zip(wood, rgb("#5f7038"))]
-            t.face([a, b, c, d], mul(tuple(col), streak * low * t.rnd.uniform(.93, 1.07)), [na, nb, nc, nd])
-def crown_(t, pads, count, size, leaf, tones, lo, hi, cores, detail):
+        a = i * math.tau / sides; y = h * q ** 1.6; spread = math.exp(-y / 1.5); r = (r0 + (r1 - r0) * (y / h) ** .8) * (1 + spread * flare * (.45 + .55 * max(0, math.cos(roots * a + ph)))) * (1 + .06 * math.cos(3 * a + ph * 2 + y * .25) + .03 * math.cos(7 * a + y * .5)); bend = math.sin(y / h * math.pi * 1.6) * r0
+        return Vector((math.cos(a) * r + lean[0] * (y / h) ** 2 + bow[0] * bend, y - .25, math.sin(a) * r + lean[1] * (y / h) ** 2 + bow[1] * bend))
+    for j in range(rings + 1):
+        q = j / rings
+        for i in range(sides + 1):
+            at = P(i, q); round_ = P(i + .2, q) - P(i - .2, q); up = P(i, min(1, q + .02)) - P(i, max(0, q - .02)); n = up.cross(round_).normalized(); a = i * math.tau / sides
+            if n.x * math.cos(a) + n.z * math.sin(a) < 0: n = -n
+            t.v.append(at); t.n.append(n); t.uv.append((-1.01 - around * i / sides, .01 + h * q ** 1.6 / .75)); t.c.append(mul(wood, .62 + .38 * min(1, j / rings * 5)))
+    for j in range(rings):
+        for i in range(sides): a = first + j * (sides + 1) + i; t.f.append((a, a + sides + 1, a + sides + 2, a + 1))
+def crown_(t, pads, count, size, leaf, tones, lo, hi, cores, detail, cell=1):
     """Clumps of leaf sprigs around shaded hearts."""
     total = sum(r * r for _, r in pads); middle = Vector((0, lo, 0))
     for i, (at, r) in enumerate(pads):
-        if cores < 99 and (i % cores == 0 or i == len(pads) - 1): t.core(at, r * (.34 if detail == 0 else .5 if detail == 1 else .84), mul(tones[i % len(tones)], .42 if detail < 2 else .62), 1, 40 + i)
+        if cores < 99 and (i % cores == 0 or i == len(pads) - 1): t.core(at, r * (.34 if detail == 0 else .5 if detail == 1 else .74), mul(tones[i % len(tones)], .42 if detail < 2 else .5), 1, 40 + i)
         for _ in range(int(count * r * r / total)):
             d = t.direction(); d.y = abs(d.y) * .9 - .25; d.normalize(); p = at + Vector((d.x, d.y * .82, d.z)) * r * t.rnd.uniform(.72, 1.08)
             if any(j != i and (p - q).length < s * .55 for j, (q, s) in enumerate(pads)): continue
             out = (d * .7 + Vector((0, .55, 0))).normalized(); way = t.direction(); along = (way - out * way.dot(out) * .75 + Vector((0, -.22, 0))).normalized(); up = (p.y - lo) / (hi - lo); c = mul(t.rnd.choice(tones), (.52 + .5 * up + .16 * d.y) * t.rnd.uniform(.82, 1.18)); s = leaf * size * t.rnd.uniform(.75, 1.25)
-            if detail == 0:   # a star of five leaves, like a rainforest sprig
-                side = along.cross(out).normalized()
-                for a in (-1.15, -.55, 0, .55, 1.15): t.blade(p, (along * math.cos(a) + side * math.sin(a)).normalized(), out, s * (1 - abs(a) * .2), .26, mul(c, t.rnd.uniform(.93, 1.07)), out)
-            else: t.blade(p, along, out, s, .46, c, out)
+            # The city trees' own leaf sprays, cut out of the picture of real leaves.
+            t.spray(p - along * s * .3, along, out, s, cell, c, (d * .8 + out * .4 + Vector((0, .15, 0))).normalized())
 def giant(name, seed, h, spread, greens, bark, flat, clumps, r0):
     made = []; tones = [rgb(g) for g in greens]; rnd = random.Random(seed); pads = []; lean = (rnd.uniform(-.6, .6), rnd.uniform(-.6, .6))
     for i in range(clumps): a = i * 2.39996 + rnd.uniform(-.3, .3); q = math.sqrt((i + .5) / clumps); pads.append((Vector((lean[0] + math.cos(a) * q * spread, h + flat * (1 - q * q) + rnd.uniform(-1.1, .7), lean[1] + math.sin(a) * q * spread)), rnd.uniform(.85, 1.2) * spread * .43))
     pads.append((Vector((lean[0], h + flat * .7, lean[1])), spread * .5)); pads += [(p + Vector((p.x * -.1, -1.7 + rnd.uniform(-.4, .3), p.z * -.1)), r * .72) for p, r in pads[2:clumps:3]]; pads.append(pads.pop(clumps)); lo, hi = h - 2.6, h + flat + 2.4
-    for lod, (count, size, sides, rings, cores) in enumerate(((1900, 1.2, 24, 14, 99), (780, 2.0, 13, 6, 1), (250, 3.2, 6, 3, 1), (64, 5.6, 4, 1, 3))):
+    for lod, (count, size, sides, rings, cores) in enumerate(((1900, 1.0, 24, 14, 99), (720, 1.55, 13, 6, 99), (230, 2.6, 6, 3, 1), (64, 4.6, 4, 1, 3))):
         t = Tree(seed * 10 + lod); trunk_(t, h - .6, r0, r0 * .5, bark, sides, rings, 2.4 if lod < 3 else .5, lean)
         if lod < 2:
             top = Vector((lean[0] * .72, h - 2.4, lean[1] * .72))
-            for at, r in pads[:-1]: knee = top.lerp(at, .5) + Vector((0, -.25, 0)); t.limb(top, knee, r0 * .34, r0 * .2, rgb(bark), 6 if lod == 0 else 4); t.limb(knee, at, r0 * .2, r0 * .07, rgb(bark), 5 if lod == 0 else 3)
+            for at, r in pads[:-1]: t.stem([(top - Vector((0, .5, 0)), r0 * .5), (top.lerp(at, .12) + Vector((0, .05, 0)), r0 * .36), (top.lerp(at, .5) + Vector((0, -.3, 0)), r0 * .22), (at, r0 * .07)], rgb(bark), 8 if lod == 0 else 4, 3 if lod == 0 else 1, False, 0, seed)
             # Vines: one climbing the trunk, others hanging free from the boughs.
             for v in range(9 if lod == 0 else 5):
                 at, r = pads[(v * 3) % clumps]; x, z = at.x * .92, at.z * .92; L = t.rnd.uniform(.35, .85) * h; n = 14 if lod == 0 else 5; w = .022 if lod == 0 else .04
@@ -59,13 +57,15 @@ def giant(name, seed, h, spread, greens, bark, flat, clumps, r0):
                     for _ in range(3 if lod == 0 else 2): d = t.direction(); d.y = -.4; t.blade(Vector((x + s0, y0, z)), d.normalized(), Vector((0, 1, 0)), .3 if lod == 0 else .55, .5, mul(tones[(v + i) % len(tones)], t.rnd.uniform(.7, 1)), Vector((d.x, .6, d.z)))
             if lod == 0:
                 for i in range(46): q = i / 46; a = q * 9; y = q * h * .7; rr = r0 * (1 - .4 * q) * (1 + 1.1 * math.exp(-y / 1.15)) + .03; d = Vector((math.cos(a), 0, math.sin(a))); at = d * rr + Vector((lean[0] * (y / h) ** 2, y, lean[1] * (y / h) ** 2)); [t.blade(at, (Vector((-d.z, 0, d.x)) * e + Vector((0, t.rnd.uniform(-.6, .4), 0)) + d * .4).normalized(), d, .3, .55, mul(t.rnd.choice(tones), t.rnd.uniform(.65, .95)), d) for e in (-1, 1)]
-        crown_(t, pads, count, size, .5, tones, lo, hi, cores, lod); made.append(t.object(f"leaf_LOD{lod}"))
+        crown_(t, pads, count, size, 1.35, tones, lo, hi, cores, lod, 1 if name.endswith('A') else 7); made.append(t.object(f"leaf_LOD{lod}"))
     return name, made
 def palm(name, seed, h, fronds, L, greens, bark="#8b7355"):
     made = []; tones = [rgb(g) for g in greens]; rnd = random.Random(seed); bend = (rnd.uniform(.5, 1.1), rnd.uniform(-.5, .5)); plan = [(i * 2.39996, rnd.uniform(.82, 1.1), (i / fronds)) for i in range(fronds)]
     for lod, (sides, rings, pairs, seg) in enumerate(((10, 18, 15, 9), (7, 6, 8, 5), (4, 2, 0, 3), (3, 1, 0, 2))):
         t = Tree(seed * 10 + lod); B = lambda q: Vector((bend[0] * q * q, h * q - .2, bend[1] * q * q)); top = B(1)
-        for i in range(rings): a, b = B(i / rings), B((i + 1) / rings); r = lambda q: .24 * (1 - .5 * q) + .16 * math.exp(-q * h / .5); t.limb(a, b, r(i / rings) * (1.0 if lod else .92), r((i + 1) / rings) * (1.0 if lod else 1.12), mul(rgb(bark), .9 + .2 * (i % 2)), sides)
+        r = lambda q: .24 * (1 - .5 * q) + .16 * math.exp(-q * h / .5); near_ = max(rings, 1) * (3 if lod == 0 else 1)
+        # The rings old fronds leave: a soft swelling every hand's breadth, on one unbroken trunk.
+        t.stem([(B(i / near_), r(i / near_) * ((1.07, .97, .93)[i % 3] if lod == 0 else 1)) for i in range(near_ + 1)], rgb(bark), sides + 2 if lod < 2 else sides, 1, False, 0, seed)
         if lod == 0: [t.core(top + Vector((math.cos(a) * .24, -.3, math.sin(a) * .24)), .15, rgb("#7a5a30"), 1, 3) for a in (0, 2.1, 4.2)]
         for a, k, age in plan:
             d = Vector((math.cos(a), 0, math.sin(a))); side = Vector((-d.z, 0, d.x)); rise_ = 1.05 - age * 1.1; l = L * k; S = lambda q: top + d * (l * (q - .12 * q * q)) + Vector((0, l * (rise_ * q * .75 - q * q * (.62 + .25 * age)), 0)); c = mul(tones[int(a * 7) % len(tones)], t.rnd.uniform(.86, 1.12) * (1 - .22 * age))
@@ -109,7 +109,7 @@ def fern(name, seed):
     return name, made
 def bush(name, seed):
     made = []; tones = [rgb(g) for g in ("#3f6f2c", "#4c7f34", "#5b8f3a")]; rnd = random.Random(seed); pads = [(Vector((math.cos(i * 2.4) * .8 * (i > 0), .75 + rnd.uniform(-.15, .3) * (i > 0) + .25 * (i == 0), math.sin(i * 2.4) * .8 * (i > 0))), rnd.uniform(.7, .95)) for i in range(6)]
-    for lod, (count, size) in enumerate(((330, 1), (200, 1.6), (60, 2.8), (60, 2.8))): t = Tree(seed); crown_(t, pads, count, size, .36, tones, -.4, 1.9, 1, lod); made.append(t.object(f"leaf_LOD{lod}"))
+    for lod, (count, size) in enumerate(((260, 1), (120, 1.5), (45, 2.5), (45, 2.5))): t = Tree(seed); crown_(t, pads, count, size, .62, tones, -.4, 1.9, 1, lod, 7); made.append(t.object(f"leaf_LOD{lod}"))
     return name, made
 
 clear(); jungle = []
@@ -120,7 +120,7 @@ extra = [lambda: giant("TreeGiantA", 11, 15.5, 5.2, wet, "#7a6248", 3.6, 13, .72
          lambda: broadplant("TreeBanana", 15, 9, 2.7, .17, 1.0, ["#5f9f38", "#6fae42", "#4f8f34"]), lambda: broadplant("TreeTaro", 16, 9, 1.25, .3, 0, ["#4c8a38", "#5a9a40"], .55), lambda: fern("TreeFern", 17), lambda: bush("TreeBush", 18)]
 for make in specs + extra:
     name, objs = make()
-    if name == "TreeCherry": continue
+    if name == "TreeCherry" or name[-1] == "B" and name[4:-1] in ("Maple", "Linden", "Oak", "Plane"): continue   # the city's own shapes
     keep = objs if make in extra else objs[2:]
     for o in objs:
         if o not in keep: bpy.data.objects.remove(o)

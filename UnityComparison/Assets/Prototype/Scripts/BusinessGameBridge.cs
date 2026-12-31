@@ -136,7 +136,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             if (located != null) { target = SiteCenter(located); distance = GalleriaSite(located)?125:65; pitch = 48; }
             else
             {
-                var savedView=cityData.views?.FirstOrDefault(v=>v.id==frame.area)??new SharedView{target=new[]{0f,2f,0f},position=new[]{82f,64f,116f}};
+                var savedView=frame.area=="lake"?new SharedView{target=new[]{-166f,50f,-470f},position=new[]{-54f,98f,-262f}}:cityData.views?.FirstOrDefault(v=>v.id==frame.area)??new SharedView{target=new[]{0f,2f,0f},position=new[]{82f,64f,116f}};
                 target=new Vector3(savedView.target[0],savedView.target[1],savedView.target[2]);var offset=new Vector3(savedView.position[0],savedView.position[1],savedView.position[2])-target;
                 distance=offset.magnitude;pitch=Mathf.Asin(offset.y/distance)*Mathf.Rad2Deg;yaw=Mathf.Atan2(-offset.x,-offset.z)*Mathf.Rad2Deg;
                 if(frame.detail=="street"){
@@ -319,7 +319,8 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
             ComparisonMeal(table,state,t);
             var dishes = table.transform.Find("Dirty dishes");
             if (t.dirty && !dishes) { var debris = Group(table.transform, "Dirty dishes"); Real(debris,"product_plates",new(-.3f,1.31f,.05f),0,Even(1.1f));Real(debris,"wineglass",new(.05f,1.31f,-.2f),0,Even(1.2f));Real(debris,"dish_coffee",new(.35f,1.31f,.15f),40,Even(1.2f));Real(debris,"product_tea_towels",new(.1f,1.31f,.3f),25,Even(.6f)); }
-            if (!t.dirty && dishes) Destroy(dishes.gameObject);
+            // The same plates come and go: they are put away, not made anew for every guest.
+            if (dishes && dishes.gameObject.activeSelf != t.dirty) dishes.gameObject.SetActive(t.dirty);
         }
         foreach (string id in tableModels.Keys.Where(id => !liveTables.Contains(id)).ToArray()) { Destroy(tableModels[id]); tableModels.Remove(id); }
         foreach(var customer in state.customers??Array.Empty<BusinessCustomer>()){
@@ -474,6 +475,16 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
         var text = go.AddComponent<TextMesh>(); text.text = words; text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); text.fontSize = 80; text.characterSize = size / 10; text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center; text.color = Color.white;
         fontMaterial.mainTexture = text.font.material.mainTexture; go.GetComponent<Renderer>().sharedMaterial = fontMaterial;
     }
+    // The shadow map covers just the ground in view: finer shadows close up, and houses keep theirs from further away.
+    UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipeline; float shadowReach;
+    void ReachShadows()
+    {
+        if (!pipeline) pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset; if (!pipeline) return;
+        Shader.SetGlobalFloat("_CityPlainShadows", frame != null && frame.fast ? 1 : 0);
+        var eye = viewCamera.transform; float down = -Mathf.Asin(Mathf.Clamp(eye.forward.y, -1, 1)) * Mathf.Rad2Deg - viewCamera.fieldOfView * .5f, high = Mathf.Max(eye.position.y, 1);
+        float ground = down > 4 ? high / Mathf.Sin(down * Mathf.Deg2Rad) : 1000, want = Mathf.Clamp(Mathf.Min(ground * 1.12f, 90 + high * 1.6f), 45, 420);
+        if (Mathf.Abs(want - shadowReach) < shadowReach * .04f) return; shadowReach = want; pipeline.shadowDistance = want;
+    }
     void Update()
     {
         frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, .05f);
@@ -511,7 +522,7 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
                 }
             }
         }
-        target.x = Mathf.Clamp(target.x, -320, 610); target.z = Mathf.Clamp(target.z, -320, 450); CameraPose(false);
+        target.x = Mathf.Clamp(target.x, -320, 610); target.z = Mathf.Clamp(target.z, target.x < -40 && target.x > -290 ? -480 : -320, 450); CameraPose(false);
         streetTimer+=Time.unscaledDeltaTime;if(streetTimer>.35f){streetTimer=0;UpdateStreetInteriors();}
         foreach (var label in labels) if (label) label.gameObject.SetActive(false);
         markerTime += Time.unscaledDeltaTime;
@@ -535,10 +546,11 @@ public sealed partial class BusinessGameBridge : MonoBehaviour
     void CameraPose(bool instant)
     {
         viewCamera.nearClipPlane = Mathf.Clamp(distance*.002f,.08f,1.2f);
+        FollowBike();
         var position = target + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -distance); position.y = Mathf.Max(1.8f, position.y);
         // Stay above the hills around the city when the view swings out over them.
         if (Physics.Raycast(new Vector3(position.x, 500, position.z), Vector3.down, out var hill, 520, 1 << 2) && hill.collider.name == MountainLand) position.y = Mathf.Max(position.y, hill.point.y + 14);
-        viewCamera.transform.position = instant ? position : Vector3.Lerp(viewCamera.transform.position, position, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime)); viewCamera.transform.LookAt(target);
+        viewCamera.transform.position = instant ? position : Vector3.Lerp(viewCamera.transform.position, position, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime)); viewCamera.transform.LookAt(target); ReachShadows();
         var look=viewCamera.transform.forward;var across=new Vector2(look.x,look.z).normalized;
         Shader.SetGlobalVector("_MallCut",new Vector4(mallCutFloor,mallOpen?1:0,across.x,across.y));
         // Neighbouring buildings open where they would hide the room the player is running.

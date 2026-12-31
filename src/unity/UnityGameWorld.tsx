@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ComponentProps} from 'react';
 import {GameWorld3D} from '../components/GameWorld3D';
+import {cityAmbience} from '../utils/cityAmbience';
 import {attachUnity,hasUnityBuild} from './runtime';
 import {unityFrame,validUnityEvent,type UnityView} from './bridge';
 import type {VenueInteraction} from '../prototype/BusinessInterior';
@@ -18,6 +19,7 @@ function UnitySurface({game,view,onOverview,onUnavailable}:{game:Props;view:Unit
   const sendEvent=(event:Event)=>{
    let message:unknown;try{message=JSON.parse((event as CustomEvent<string>).detail);}catch{return;}
    if(message&&typeof message==='object'&&'type' in message&&message.type==='performance')return;
+   if(message&&typeof message==='object'&&'type' in message&&message.type==='sound'){cityAmbience.hear(message);return;}
    const {game,view}=latest.current;const allowed=new Set(unityFrame(game,view).properties.map(p=>p.id));
    if(message&&typeof message==='object'&&'type' in message&&message.type==='markers'&&'items' in message&&Array.isArray(message.items)){setMarkers(message.items.filter(item=>allowed.has(item.id)&&Number.isFinite(item.x)&&Number.isFinite(item.y)&&item.x>=0&&item.x<=1&&item.y>=0&&item.y<=1).slice(0,Math.min(1000,allowed.size)));return;}
    const restaurant=game.focus?game.restaurants[game.focus]:undefined;
@@ -34,7 +36,7 @@ function UnitySurface({game,view,onOverview,onUnavailable}:{game:Props;view:Unit
   };
   window.addEventListener('business-unity-event',sendEvent);
   runtime.ready.then(unity=>{if(cancelled)return;const update=()=>{const{game,view}=latest.current;unity.SendMessage('BusinessGameBridge','ApplyFrame',JSON.stringify(unityFrame(game,view)));};update();timer=setInterval(update,100);}).catch(reason=>{if(cancelled)return;const message=reason instanceof Error?reason.message:String(reason);if(message==='Unity browser build is not available yet.'||message==='Unity could not initialize.'){onUnavailable();return;}setError(message);});
-  return()=>{cancelled=true;if(timer)clearInterval(timer);window.removeEventListener('business-unity-event',sendEvent);runtime.detach();};
+  return()=>{cancelled=true;if(timer)clearInterval(timer);window.removeEventListener('business-unity-event',sendEvent);cityAmbience.stop();runtime.detach();};
  },[]);
  const properties=unityFrame(game,view).properties;
  const managed=properties.filter(p=>p.owned&&p.offer!=='internal');

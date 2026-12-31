@@ -43,7 +43,10 @@ test('automatic repairs wait for cash, an available ground-floor worker and a ru
  assert.match(storeRepairStatus(poor,poor.retail!.store!.events[0]),/waiting for \$60/);
  const funded=advanceStoreMaintenance(p,{...poor,cash:60},4,1,1);assert.equal(funded.cash,0);assert.equal(funded.retail!.store!.events[0].resolved,'Repaired');
  const paused={...b,venue:{...b.venue!,running:false}};assert.equal(advanceStoreMaintenance(p,paused,5,1,1),paused);
- const unstaffed={...b,hires:{...b.hires,maintenance:0},crew:[]};assert.equal(advanceStoreMaintenance(p,unstaffed,5,1,1),unstaffed);
+ const unstaffed={...b,hires:{...b.hires,maintenance:0},crew:[],manager:undefined};
+ // Without staff or manager an outside engineer comes, more slowly, so a broken fridge never keeps spoiling food.
+ const started=advanceStoreMaintenance(p,unstaffed,5,1,1);assert.equal(started.cash,unstaffed.cash);assert.equal(started.retail!.store!.events[0].resolved,undefined);
+ assert.equal(advanceStoreMaintenance(p,started,12,1,1).retail!.store!.events[0].resolved,'Repaired');
 });
 
 test('live supermarket ticks repair faults and restore chilled shopping without rewriting past losses',()=>{

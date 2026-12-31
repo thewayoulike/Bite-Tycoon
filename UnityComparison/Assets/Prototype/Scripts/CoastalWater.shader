@@ -6,9 +6,10 @@ Shader "Business/CoastalWater"
   _Night("Night",Float)=0
  }
  SubShader {
-  Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+  Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry+300" }
   Pass {
-   Tags { "LightMode"="UniversalForward" }
+   // Drawn after everything solid, so the sand shows through where the water is thin.
+   Tags { "LightMode"="UniversalForward" } Blend SrcAlpha OneMinusSrcAlpha, One Zero Cull Off
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
@@ -69,8 +70,34 @@ Shader "Business/CoastalWater"
     }
     return sum;
    }
+   // Waves on their way in. x: how much the water rises at this place, y: its slope towards the beach, z: broken white water.
+   float3 Rollers(float x,float out_,float4 wash,float churn){
+    float3 sum=0;
+    for(int j=0;j<3;j++){
+     float wave=wash.w+1+j,left=1-wash.z+j,at=left*13-1.3,d=out_-at;if(at>31)continue;
+     // Each wave is stronger in some places than others, and turns over only once the water is shallow.
+     float high=smoothstep(-.9,.9,sin(x*.047+wave*2.7)+.6*sin(x*.117-wave*1.3))*smoothstep(31,20,at),broken=smoothstep(13,6,at+high*-3);
+     float face=d<0?exp(-d*d*2.2):exp(-d*d*.22);
+     sum.x+=face*high;sum.y+=(d<0?-d*4.4:-d*.44)*face*high;
+     float front=smoothstep(-.55,-.1,d)*(1-smoothstep(.35,1.3+churn,d)),trail=smoothstep(0,.6,d)*exp(-max(d,0)*.62);
+     sum.z+=broken*(front*(.55+.6*high)+trail*.62*(.35+high));
+    }
+    return sum;
+   }
+   // Distance to the wall between two bubbles: 0 on the wall.
+   float Bubbles(float2 p){
+    float2 cell=floor(p),at=p-cell;float one=8,two=8;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+     float2 g=float2(x,y),h=frac(sin(float2(dot(cell+g,float2(127.1,311.7)),dot(cell+g,float2(269.5,183.3))))*43758.5453);
+     float2 r=g+h-at;float d=dot(r,r);if(d<one){two=one;one=d;}else two=min(two,d);
+    }
+    return sqrt(two)-sqrt(one);
+   }
    half4 frag(V i):SV_Target {
     float2 p=i.world.xz;float t=_Time.y,wind=saturate(_Wind),shoreDistance=p.y-shore(p.x);
+    // The edge of the water comes and goes with each wave. "standing" is how far this spot is from it.
+    float4 wash=Swash(p.x,t);float fray=SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,float2(p.x*.11,wash.w*.37)).a-.5+(SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,float2(p.x*.43,wash.w*.61+p.y*.02)).a-.5)*.4;
+    float standing=shoreDistance+wash.x+fray*.9*saturate((wash.x+1.3)*.4);if(shoreDistance<12)clip(standing);
     float speed=lerp(.38,.95,wind);
     // The current map says which way the water runs here. The ripples ride along with it: two copies take turns, each fading out before it is stretched too far.
     float2 current=float2(.5,0);if(_SeaFlowArea.z>0){float2 m=(p-_SeaFlowArea.xy)/_SeaFlowArea.zw;float inside=smoothstep(0,.06,min(min(m.x,1-m.x),min(m.y,1-m.y)));current=lerp(current,SAMPLE_TEXTURE2D_LOD(_SeaFlow,sampler_SeaFlow,saturate(m),0).rg*4-2,inside);}
@@ -85,7 +112,8 @@ Shader "Business/CoastalWater"
     float2 longSlope=float2(h-swell(p+float2(.25,0)),h-swell(p+float2(0,.25)))*4;
     float cameraDistance=distance(_WorldSpaceCameraPos,i.world);
     float distanceFilter=lerp(1,.2,smoothstep(90,500,cameraDistance));
-    float3 stirred=boatWaves(p,t);float2 slope=(longSlope+smallSlope*lerp(.42,1.05,wind)+stirred.xy)*distanceFilter+RainRings(p*.8)*.5*(1-smoothstep(25,70,cameraDistance));
+    float3 roll=shoreDistance<32?Rollers(p.x,shoreDistance,wash,b.a):0;
+    float3 stirred=boatWaves(p,t);float2 slope=(longSlope+smallSlope*lerp(.42,1.05,wind)+stirred.xy+float2(0,roll.y*.34))*distanceFilter+RainRings(p*.8)*.5*(1-smoothstep(25,70,cameraDistance));
     float3 n=normalize(float3(slope.x,1,slope.y));
     float3 v=normalize(_WorldSpaceCameraPos-i.world);Light sun=GetMainLight();
     float nv=saturate(dot(n,v)),fresnel=.025+.975*pow(1-nv,5);
@@ -97,7 +125,7 @@ Shader "Business/CoastalWater"
     float depthBlend=1-exp(-max(0,shoreDistance)*.028);
     float3 body=lerp(shallow,deep,depthBlend)*lerp(1,.22,_Night);
     float wetSand=1-smoothstep(0,4.5,max(0,shoreDistance));
-    body=lerp(body,float3(.34,.36,.28)*lerp(1,.18,_Night),wetSand*.42);
+    body=lerp(body,float3(.20,.40,.36)*lerp(1,.18,_Night),wetSand*.35);
     // Caustics: the web of light on the sand. Two sheets drift apart, and only their shared lines shine.
     float seabed=exp(-max(0,shoreDistance)*.075)*step(0,shoreDistance)*(1-smoothstep(120,300,cameraDistance))*(1-_Night*.9);
     if(seabed>.01){
@@ -110,6 +138,8 @@ Shader "Business/CoastalWater"
     // Raised water lets more light through, hollows show the deep.
     body*=1+clamp(stirred.z,-.7,1.4)*.55;body+=float3(.02,.085,.085)*max(stirred.z,0)*(1-_Night*.85);
     body+=float3(.022,.11,.09)*saturate(h+.12)*saturate(dot(v,-sun.direction))*(1-_Night);
+    // Light comes through the top of a rising wave; the water in front of it lies darker.
+    body+=float3(.04,.17,.14)*roll.x*lerp(1,.16,_Night)*(.6+.6*saturate(sun.direction.y));
     if(_SeaMirrorOn>0){
      // The true mirror picture, pushed about by the ripples. Fresnel already hides it when looking straight down.
      float2 at=i.positionCS.xy*(_ScreenParams.zw-1)+slope*float2(.045,.075);
@@ -123,24 +153,30 @@ Shader "Business/CoastalWater"
     float3 facet=normalize(float3(slope.x+fine.x*.38*close_,1,slope.y+fine.y*.38*close_));
     float sheen=pow(saturate(dot(n,halfway)),lerp(70,95,saturate(cameraDistance/280))*(1-wind*.28)),sparks=pow(saturate(dot(facet,halfway)),lerp(180,520,close_));
     color+=sun.color*(sheen*lerp(.16,.055,close_)+min(sparks,1)*.34*close_)*(.35+.65*(1-fresnel))*(1-_Night*.85);
-    float breakup=smoothstep(.32,.72,a.a*.55+b.a*.45);
-    float surge=sin(t*.72+p.x*.045)*.65+sin(p.x*.13+t*.31)*.3;
-    float foamEdge=1-smoothstep(.2,1.45,abs(shoreDistance-1.35-surge));
-    float surf=smoothstep(.74,.98,sin(shoreDistance*.82-t*.85+b.a*.7));
-    float nearShore=1-smoothstep(1.5,11,shoreDistance);
-    ride0=-current*(turn0-.5)*3.2;ride1=-current*(turn1-.5)*3.2;
-    float foamDetail=FLOWING(p*.45,2.2).a;
-    float foam=(foamEdge*.6+surf*nearShore*.28)*breakup*step(0,shoreDistance);
-    foam*=.4+.6*smoothstep(.28,.75,foamDetail);
     // Broken froth instead of solid bands: patches, then bubbles.
     // Three turned copies at sizes that never line up, broken up by a slow large one, so no pattern shows behind a boat.
     float2 q1=float2(p.x*.82-p.y*.57,p.x*.57+p.y*.82),q2=float2(p.x*.35+p.y*.94,p.y*.35-p.x*.94);
     float bubbles=SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,q1*.23+float2(t*.03,-t*.02)).a*.42+SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,q2*.61-t*.018).a*.33+SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,p*.087+t*.007).a*.25;
     float froth=smoothstep(.40,.60,bubbles)*(.55+.45*smoothstep(.2,.7,b.a));
     float wake=boatWake(p,_BoatAt[6],froth)+boatWake(p,_BoatAt[7],froth)+boatWake(p,_BoatAt[8],froth);
+    // Foam near the beach rides with the water: the pattern is carried up the sand and drawn back again.
+    float2 carried=float2(p.x,shoreDistance+wash.x*.75);float lace=SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,carried*.31+wash.w*.17).a*.55+SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,carried.yx*.83+wash.w*.29).a*.45;
+    float rush=1-smoothstep(.22,.5,wash.z),old=1-smoothstep(.2,1,wash.z),patch_=smoothstep(.42,.62,SAMPLE_TEXTURE2D(_RippleMap,sampler_RippleMap,carried*.085+wash.w*.23).a*.65+lace*.35);
+    // How much froth there is here: a thick white lip that leads the water up the beach, torn lace that stays behind it, and the broken crests further out.
+    float lip=(1-smoothstep(.1,.45+1.2*rush,standing))*lerp(.34,1,rush),torn=old*(1-smoothstep(1,6,standing))*lerp(.02,.5,patch_);
+    float froth_=max(max(lip,torn),roll.z*lerp(lerp(.12,.7,smoothstep(.35,.8,roll.z)),1,patch_)),foam=0;
+    if(froth_>.02&&shoreDistance<34){
+     // Froth is a net of bubbles: big rings that stretch and tear, with fine ones between them. The less there is, the thinner the threads.
+     float2 bend=smallSlope*.24+float2(lace,b.a)*.9;float thread=lerp(.05,.85,froth_);
+     float net=max(smoothstep(thread,thread*.3,Bubbles(carried*1.35+bend)),smoothstep(thread,thread*.3,Bubbles(carried.yx*3.9-bend))*.72);
+     foam=lerp(net,froth_,smoothstep(60,170,cameraDistance))*saturate(.12+froth_*1.3)*smoothstep(.03,.2,froth_);
+    }
+    foam*=1-smoothstep(260,620,cameraDistance)*.5;
     foam=saturate(foam+wake*.62+smoothstep(.55,1.4,stirred.z)*froth*.9);
-    color=lerp(color,lerp(float3(.82,.90,.88),float3(.14,.20,.24),_Night),foam*.78);
-    return half4(CityFog(color,i.fog,i.world),1);
+    // Clear at the edge, full colour where the sand runs out.
+    float solid=shoreDistance>=12?1:saturate(smoothstep(0,.3,standing)*lerp(.26,1,smoothstep(0,7,standing))+fresnel*.55*smoothstep(0,.5,standing));solid=max(solid,foam*.93);
+    color=lerp(color,lerp(float3(1.02,1.06,1.05),float3(.15,.21,.25),_Night),foam*.9);
+    return half4(CityFog(color,i.fog,i.world),solid);
    }
    ENDHLSL
   }

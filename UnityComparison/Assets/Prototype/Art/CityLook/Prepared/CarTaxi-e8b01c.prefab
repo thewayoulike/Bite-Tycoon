@@ -329,8 +329,8 @@ Transform:
   m_GameObject: {fileID: 2269875251202676773}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.014, z: 0.013750076}
-  m_LocalScale: {x: 2.1518037, y: 4.3374996, z: 1}
+  m_LocalPosition: {x: 0, y: 0.014, z: 0.010000706}
+  m_LocalScale: {x: 2.0148988, y: 4.4039984, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5004232046936842772}
@@ -1144,14 +1144,14 @@ Transform:
   m_Children:
   - {fileID: 6051009701398352600}
   - {fileID: 776608324310134329}
-  - {fileID: 392114314869199252}
   - {fileID: 6713053543499168478}
   - {fileID: 5300143890478098824}
+  - {fileID: 392114314869199252}
   - {fileID: 7905890787580035905}
   - {fileID: 1284204490832384291}
-  - {fileID: 2703563739959380745}
   - {fileID: 3022697867119166273}
   - {fileID: 3079952454105110709}
+  - {fileID: 2703563739959380745}
   - {fileID: 2424222299666236599}
   - {fileID: 6799682971938953640}
   - {fileID: 1306343152087814614}
@@ -1165,8 +1165,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7923022856965997629}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0, y: 0.7925, z: 0.013750076}
-  m_Size: 4.337501
+  m_LocalReferencePoint: {x: 0, y: 0.7925, z: 0.010000706}
+  m_Size: 4.404
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -1176,18 +1176,18 @@ LODGroup:
     renderers:
     - renderer: {fileID: 5423359871254995699}
     - renderer: {fileID: 7020139945464158756}
-    - renderer: {fileID: 8237572957605285978}
     - renderer: {fileID: 6283245094970602797}
     - renderer: {fileID: 4647957051634013921}
+    - renderer: {fileID: 8237572957605285978}
     - renderer: {fileID: 4330429721992452951}
   - screenRelativeHeight: 0.045
     fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 3699780513795090471}
     - renderer: {fileID: 5736813844031430290}
-    - renderer: {fileID: 4122906339432053460}
     - renderer: {fileID: 7092883451412750060}
     - renderer: {fileID: 801267092517343050}
+    - renderer: {fileID: 4122906339432053460}
     - renderer: {fileID: 4330429721992452951}
   - screenRelativeHeight: 0.004
     fadeTransitionWidth: 0

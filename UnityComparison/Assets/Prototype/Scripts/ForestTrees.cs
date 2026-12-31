@@ -35,6 +35,7 @@ public sealed class ForestTrees : MonoBehaviour
         if ((view.cullingMask & 1 << gameObject.layer) == 0 || view.cameraType == CameraType.Preview || view.name == "Sea mirror" && !Mirrored) return;
         Collect(view);
         foreach (var (kind, level, matrices, count) in batches)
+            if (kinds[kind].levels[level]) // a missing shape must not stop the whole picture
             Graphics.DrawMeshInstanced(kinds[kind].levels[level], 0, material, matrices, count, null, ShadowCastingMode.Off, true, gameObject.layer, view, LightProbeUsage.Off);
     }
 

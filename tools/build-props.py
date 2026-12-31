@@ -15,16 +15,27 @@ def far(k):
     return out
 # Every vehicle carries its own soft shade in the corners. "-- cars boats" after the command builds only those.
 import sys
-VEHICLES = [n for n in PROPS if n in ("Motorboat", "FishingBoat", "Yacht", "Sailboat", "Rowboat", "CarSedan", "CarHatch", "CarVan", "CarSport", "CarCoupe", "CarLuxury", "CarSuv", "CarPickup", "CarTaxi", "BoxTruck", "Tipper", "Lorry", "Tanker", "FireEngine", "Bus", "BaggageTug", "BaggageTrolley", "Pushback", "BeltLoader", "AircraftStairs")]
+VEHICLES = [n for n in PROPS if n in ("Motorboat", "FishingBoat", "Yacht", "Sailboat", "Rowboat", "CarSedan", "CarHatch", "CarVan", "CarSport", "CarCoupe", "CarLuxury", "CarSuv", "CarPickup", "CarTaxi", "CarClassic", "CarFifties", "BoxTruck", "Tipper", "Lorry", "Tanker", "FireEngine", "Bus", "BaggageTug", "BaggageTrolley", "Pushback", "BeltLoader", "AircraftStairs")]
+VEHICLES += list(TWO_WHEELS)
 wanted_ = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for name in (VEHICLES if "vehicles" in wanted_ else wanted_ or PROPS):
+for name in (VEHICLES if "vehicles" in wanted_ else list(TWO_WHEELS) if "bikes" in wanted_ else wanted_ or PROPS):
     clear(); objs = []
     for d in range(3):
         k = shape(name, d); k = far(k) if d == 2 else k; k.weighted = True; k.shaded = name in VEHICLES and d < 2; k.ground = -.25 if name in VEHICLES[:5] else 0
         for o in k.objects(): o.name = f"LOD{d}-{o.data.materials[0].name.split('.')[0]}"; objs.append(o)
     export("Prop" + name, objs); print(name, [sum(len(p.vertices) - 2 for o in objs if o.name.startswith(f"LOD{d}") for p in o.data.polygons) for d in range(3)])
+def rideable(name, t, wheels=True):
+    """A bicycle with its loose wheels and crank in place, for the picture."""
+    k = bake(name, t, 0)
+    if name in ("Bicycle", "Racer"): put(k, bake("BikeWheel", t, 0), 0, .345, -.53, 0); put(k, bake("BikeWheel", t, 0), 0, .345, .50, 0); put(k, bake("BikeCrank", t, 0), 0, .28, .07, 0)
+    return k
+if wanted_ == ["bikes"]:
+    ground = Kit("g"); ground.poly([(-60, 0, -60), (60, 0, -60), (60, 0, 60), (-60, 0, 60)], "#8d8f8c", center=(0, -5, 0)); show = Kit("bikes"); show.weighted = True
+    for i, (name, t) in enumerate((("Bicycle", "#2f6f5a"), ("Racer", "#c0392b"), ("Motorbike", "#8e1f1c"), ("Sportbike", "#1f5fb0"), ("Scooter", "#7fb8a8"))): put(show, rideable(name, t), i * 1.7, 0, 0, 1.15)
+    for i, name in enumerate(("Helmet", "CycleHelmet")): put(show, bake(name, "#d9d6cc", 0), 1 + i * .5, .15, -2.2, .4)
+    scene([show, ground], [(0, 0)] * 2, [("bikes-a.png", (.2, 1.3, -4.2), (1.0, .5, 0)), ("bikes-b.png", (4.4, 1.4, -4.4), (5.1, .5, 0)), ("bikes-c.png", (1.2, .7, -3.6), (1.2, .12, -2.2))], lens=34); print("PROPS_READY"); raise SystemExit
 ground = Kit("g"); ground.poly([(-60, 0, -60), (60, 0, -60), (60, 0, 60), (-60, 0, 60)], "#8d8f8c", center=(0, -5, 0)); show = Kit("show"); show.weighted = True; tints = ("#c0392b", "#2f6f9a", "#e6e3da", "#3a7d4f", "#2f6fb0", RED, TEAL if "TEAL" in globals() else "#1f7f86", "#e3bd4a", "#2f6f8a", "#24507a", "#e6e3da", "#24507a", "#2f6f8a", WHITE, "#c0392b", "#2f6f9a", "#a3482f", "#2f5f8a")
-NEW = ("CarSport", "CarCoupe", "CarLuxury", "CarSuv", "CarPickup", "CarTaxi", "BoxTruck", "Tipper")
+NEW = ("CarClassic", "CarFifties", "CarSport", "CarCoupe", "CarLuxury", "CarSuv", "CarPickup", "CarTaxi", "BoxTruck", "Tipper")
 PROPS_ = [n for n in PROPS if n not in VEHICLES[:5] and n not in NEW]
 spots = ((-9, 0), (-6, 0), (-3, 0), (2, 1), (6, 1), (10, 1), (14.5, 1.4), (-9, 9), (-6, 9), (-2.4, 9.4), (1.4, 9), (5.4, 9), (8.6, 14), (11, 14), (13, 14), (15, 14), (17, 13), (22, 16))
 for (x, z), name, t in zip(spots, PROPS_, tints): put(show, bake(name, t, 0), x, 0, z, .5)

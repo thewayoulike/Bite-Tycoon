@@ -5,7 +5,7 @@ export const MAP_MOUSE_BUTTONS={LEFT:MOUSE.PAN,MIDDLE:MOUSE.DOLLY,RIGHT:MOUSE.RO
 export const MAP_TOUCHES={ONE:TOUCH.PAN,TWO:TOUCH.DOLLY_ROTATE};
 export const CITY_CAMERA_MIN_HEIGHT=1.65;
 export const CITY_STREET_MAX_POLAR=Math.PI/2-.025;
-export type CityArea='town'|'center'|'residential'|'commercial'|'civic'|'industrial'|'railway'|'airport'|'seafront';
+export type CityArea='town'|'center'|'residential'|'commercial'|'civic'|'industrial'|'railway'|'airport'|'seafront'|'lake';
 export const CITY_VIEWS:Record<CityArea,{target:[number,number,number];position:[number,number,number]}>= {
   town:{target:[90,2,35],position:[350,280,390]},
   center:{target:[0,2,0],position:[82,64,116]},
@@ -16,6 +16,7 @@ export const CITY_VIEWS:Record<CityArea,{target:[number,number,number];position:
   railway:{target:[274,2,90],position:[319,38,136]},
   airport:{target:[416,3,-50],position:[590,155,170]},
   seafront:{target:[-15,2,344],position:[45,115,520]},
+  lake:{target:[-166,50,-470],position:[-54,98,-262]},
 };
 
 /** Translate both ends of the view together so reaching an edge never changes its angle. */

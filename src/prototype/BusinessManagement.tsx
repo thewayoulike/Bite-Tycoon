@@ -3,6 +3,8 @@ import {BusinessLoans} from '../empire/BusinessLoans';
 import {Suspense,lazy,useState} from 'react';
 import {ArrowUpRight, Check, Package, Sparkles, Users, Wallet} from 'lucide-react';
 import {BUSINESS_TEAMS,businessSupplies,businessWages,changeBusiness,ExpansionState,hireBusinessStaff,lendCash,loanRepayment,project,PROPERTIES,Property,repayLoan,restockBusinessItem,setBusinessManager} from './expansionModel';
+import {RestaurantShift} from '../components/RestaurantShift';
+import {GameIcon} from '../components/ManagementWindow';
 import type {GameState} from '../hooks/useGameLoop';
 import {activeRecipes,weeklyWages} from '../gameplay';
 import {operateVenue,serviceBlocker,venueRules} from '../empire/venueSimulation';
@@ -39,10 +41,8 @@ export function BusinessManagement({state,p,onChange,onEnter,inside,live=false,r
       {(restaurant?([['run','Run',Sparkles],['staff','Staff',Users],['inventory','Inventory',Package],['finance','Loans',Wallet]] as const):([['run','Operations',Sparkles],['prices',p.kind==='plaza'?'Shops & rents':p.kind==='shop'?'Products & prices':'Offers & prices',Package],...(b.plaza?([['bookings','Tenants & leases',Users]] as const):[]),['staff','Staff',Users],['inventory','Inventory',Package],['upgrades','Upgrades',Sparkles],['reports','Financials',Wallet],['finance','Loans',Wallet]] as const)).map(([id,title,Icon])=><button key={id} role="tab" aria-selected={tab===id} onClick={()=>id==='inventory'&&onOpenInventory?onOpenInventory():setTab(id)}><Icon size={13}/>{title}</button>)}
     </div>}
     {restaurant&&tab!=='finance'&&<section role="tabpanel" aria-label="Restaurant operations">
-      <div className="management-summary"><strong>{tab==='staff'?'Your own restaurant team':tab==='inventory'?'Your own pantry & menu':'Live restaurant service'}</strong><span>{restaurant.state.staff.chefs} {restaurant.state.staff.chefs===1?'chef':'chefs'} · {restaurant.state.staff.waiters} {restaurant.state.staff.waiters===1?'waiter':'waiters'} · {restaurant.state.staff.cleaners} {restaurant.state.staff.cleaners===1?'cleaner':'cleaners'} · {money(weeklyWages(restaurant.state.staff))} wages / week</span></div>
-      <p className="small-note">{restaurant.state.customers.length} groups visiting · {restaurant.state.orders.length} kitchen tickets · {activeRecipes(restaurant.state).length} active dishes. Menu, ingredients, staff, upgrades, and money belong to {p.name}.</p>
-      <button className="primary wide" onClick={()=>restaurant.onOpen(tab==='staff'?'staff':tab==='inventory'?'inventory':'restaurant')}>{tab==='staff'?'Manage this team':tab==='inventory'?'Open this pantry':'Enter & run service'}<ArrowUpRight size={15}/></button>
-      <button className="secondary wide" style={{marginTop:10}} onClick={()=>restaurant.onOpen('recipes')}>Edit this menu & prices</button>
+      <RestaurantShift state={restaurant.state} onOpen={restaurant.onOpen}/>
+      <div className="management-row"><GameIcon name="district"/><div><strong>{p.name}</strong><span>{money(weeklyWages(restaurant.state.staff))} wages a week</span></div><button className="mc-button-gold" onClick={()=>restaurant.onOpen('restaurant')}>Go inside</button></div>
       {!restaurant.state.staff.waiters&&<p className="small-note">This business needs you to take orders and serve food until you hire a waiter. Pause the game while planning, or return to help the floor.</p>}
     </section>}
     {b.lodging&&['run','prices','bookings','staff','upgrades'].includes(tab)&&<LodgingManagement p={p} b={b} state={state} section={tab} selectedUnit={selectedUnit} onChange={onChange}/>}

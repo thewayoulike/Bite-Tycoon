@@ -38,11 +38,12 @@ export function storeShopperHelp(b:Business,person:VenueVisitor){
 }
 
 /** Shoppers allowed inside before new arrivals turn away. Walking the aisles takes time, so this must sit well above the checkout queue. */
-export const storeShopperLimit=(b:Business)=>30+storeLevel(b)*4;
+export const storeShopperLimit=(b:Business)=>40+storeLevel(b)*5;
+/** Seconds one staffed till needs for one shopper; better equipped stores are quicker. */
+export const checkoutSeconds=(b:Business)=>1.3-(storeLevel(b)-1)*.1;
 export function storeRepairStatus(b:Business,event:StoreEvent):string {
  if(event.resolved)return 'Repair complete.';
- if(!b.hires?.maintenance&&b.manager&&b.cash>=STORE_REPAIR_COST)return `Your manager has called a repair engineer · ${Math.round(100*(event.repairProgress??0)/STORE_REPAIR_SECONDS)}% · $${STORE_REPAIR_COST} when finished. A maintenance worker is quicker.`;
- if(!b.hires?.maintenance)return 'Manual repair available. Hire a maintenance worker in Staff for automatic refrigeration repairs.';
+ if(!b.hires?.maintenance&&b.cash>=STORE_REPAIR_COST)return `An outside repair engineer is on the job · ${Math.round(100*(event.repairProgress??0)/STORE_REPAIR_SECONDS)}% · $${STORE_REPAIR_COST} when finished. A maintenance worker is quicker.`;
  if(b.cash<STORE_REPAIR_COST)return `Automatic repair waiting for $${STORE_REPAIR_COST} in this supermarket. No charge until the repair finishes.`;
  if(!b.venue?.running)return 'Maintenance worker hired. Automatic repairs start when trading resumes.';
  if(team(b,'maintenance',0,0)<=0)return 'Waiting for an available maintenance worker on the ground floor. Check shifts, breaks and training in Staff.';
@@ -52,8 +53,8 @@ export function storeRepairStatus(b:Business,event:StoreEvent):string {
 export function advanceStoreMaintenance(p:Property,b:Business,dt:number,week:number,day:number):Business {
  const event=b.retail?.store?.events.find(e=>e.kind==='fridge'&&!e.resolved);
  if(!event||!b.venue?.running||dt<=0||b.cash<STORE_REPAIR_COST)return b;
- // Without a maintenance worker, a hired manager phones an outside engineer, who takes longer.
- const power=b.hires?.maintenance?team(b,'maintenance',0,0):b.manager?.25:0;if(power<=0)return b;
+ // Without a maintenance worker the store phones an outside engineer, who takes longer: a broken fridge never stays broken.
+ const power=b.hires?.maintenance?team(b,'maintenance',0,0):.25;if(power<=0)return b;
  const progress=Math.min(STORE_REPAIR_SECONDS,(event.repairProgress??0)+dt*power);
  const next={...b,retail:{...b.retail!,store:{...b.retail!.store!,events:b.retail!.store!.events.map(e=>e.id===event.id?{...e,repairProgress:progress}:e)}}};
  if(progress<STORE_REPAIR_SECONDS-1e-9)return next;
@@ -136,14 +137,17 @@ function recoverGroceryShopping(b:Business,id:number):Business{
 function shoppingExtras(b:Business,key:string,serial:number,range:string[]):ShoppingItem[]{
  if(retailProductFloor(key))return [];
  const list:ShoppingItem[]=[],used=new Set([key]);let from=key;
- for(let i=0;i<3;i++){
+ // Food that must go soon is marked down in everybody's way: one of it ends up in most baskets instead of in the bin.
+ const today=b.stockroom?.day??0,soon=range.filter(id=>id!==key&&!retailProductFloor(id)&&retailPrice(b,id)<=retailProduct(id)!.price*1.25&&(b.retail!.stock[id]??0)-basketQuantity(b,id)>0&&(b.retail!.batches?.[id]??[]).some(batch=>batch.qty>0&&batch.expiresDay!==undefined&&batch.expiresDay-today<=3));
+ if(soon.length){const id=soon[serial%soon.length];list.push({id,quantity:Math.min(2,(b.retail!.stock[id]??0)-basketQuantity(b,id))});used.add(id);from=id;}
+ for(let i=0;i<5-list.length;i++){
   const point=supermarketProductPoint(b,from);
   const choices=range.filter(id=>!used.has(id)&&!retailProductFloor(id)&&(b.retail!.stock[id]??0)-basketQuantity(b,id)>0&&retailPrice(b,id)<=retailProduct(id)!.price*1.25);
   choices.sort((a,c)=>{const pa=supermarketProductPoint(b,a),pc=supermarketProductPoint(b,c);return Math.hypot(pa.x-point.x,pa.z-point.z)-Math.hypot(pc.x-point.x,pc.z-point.z);});
   if(!choices.length)break;
   // Nearby alternatives vary by visitor, avoiding an identical repeated basket.
   const id=choices[(serial+i)%Math.min(3,choices.length)];
-  list.push({id,quantity:Math.min(1+(serial+i)%2,(b.retail!.stock[id]??0)-basketQuantity(b,id))});used.add(id);from=id;
+  list.push({id,quantity:Math.min(1+(serial+i)%3,(b.retail!.stock[id]??0)-basketQuantity(b,id))});used.add(id);from=id;
  }
  return list;
 }
@@ -213,10 +217,10 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
   const key=owned(intended)>0||!choices.length?intended:choices[(serial-1)%choices.length],ratio=retailPrice(next,key)/retailProduct(key)!.price;
   const wanted=(serial*37%100)/100<Math.exp(-2.5*Math.max(0,ratio-1));
   const full=visitors.filter(p=>p.state==='waiting').length>=storeShopperLimit(next);
-  const quantity=retailProductFloor(key)?1:Math.min(1+serial%3,owned(key)||3);
+  const quantity=retailProductFloor(key)?1:Math.min(2+serial%3,owned(key)||3);
   const shoppingList=shoppingExtras(next,key,serial,range);
   while(shoppingList.length&&shoppingTripSeconds(next,key,shoppingList)>secondsLeft)shoppingList.pop();
-  next={...next,venue:{...v,arrivalsClosed:false,serial,arrivalTimer:Math.max(1,2.1-(storeLevel(next)-1)*.26)*(next.condition<35?1.6:1),week:{...v.week,lost:v.week.lost+Number(wanted&&full)},visitors:wanted&&!full?[...visitors,{id:serial,seed:serial*17,state:'waiting',patience:70,unit:null,remaining:0,productId:key,quantity,shoppingTime:0,basketItems:[],shoppingList}]:visitors}};
+  next={...next,venue:{...v,arrivalsClosed:false,serial,arrivalTimer:Math.max(.7,1.3-(storeLevel(next)-1)*.15)*(next.condition<35?1.6:1),week:{...v.week,lost:v.week.lost+Number(wanted&&full)},visitors:wanted&&!full?[...visitors,{id:serial,seed:serial*17,state:'waiting',patience:70,unit:null,remaining:0,productId:key,quantity,shoppingTime:0,basketItems:[],shoppingList}]:visitors}};
   if(wanted&&full)next=recordStoreLoss(next,'crowded');
   }
  }
@@ -229,7 +233,7 @@ export function advanceSupermarket(p:Property,b:Business,delta:number,week:numbe
  }
  // With every cashier on a break or off shift, the stock assistant covers one till, more slowly.
  const cashiers=team(next,'service',1,0),groundLanes=cashiers>0?Math.min(storeLevel(next)>=3?2:1,cashiers):Math.min(.6,team(next,'care',0,0)),upperLane=next.retail!.electronicsUnlocked?Math.min(1,team(next,'electronics',0,1)):0;
- const staffedLanes=groundLanes+upperLane,serviceTime=2/staffedLanes;
+ const staffedLanes=groundLanes+upperLane,serviceTime=checkoutSeconds(next)/staffedLanes;
  if(!staffedLanes)next={...next,venue:{...next.venue!,serviceTimer:0}};
  if(next.venue!.serviceTimer>=serviceTime){
   const shopper=next.venue!.visitors.find(v=>v.state==='waiting'&&v.basket&&(v.checkoutReadyAt??0)<=venueActivityTime(next.venue!)&&(retailProductFloor(v.productId!)?upperLane:groundLanes)>0);

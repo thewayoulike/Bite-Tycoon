@@ -18,7 +18,8 @@ public static class CityOverlapChecks
         var city = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ComparisonPrepared/ComparisonCity.prefab"); foreach (var old in UnityEngine.Object.FindObjectsByType<CityOccupancy>(FindObjectsInactive.Include, FindObjectsSortMode.None)) UnityEngine.Object.DestroyImmediate(old.gameObject);
         var made = UnityEngine.Object.Instantiate(city); made.SetActive(true); made.transform.position = Vector3.zero;
         var data = JsonUtility.FromJson<SharedCityData>(File.ReadAllText("Assets/ComparisonPrepared/city.json"));
-        Traffic(data); Boats(); People(data); Hanging(); Debug.Log("CHECK finished, faults: " + faults);
+        if (Environment.GetCommandLineArgs().Contains("-quickLook")) { Hall(); Traffic(data); Debug.Log("CHECK finished, faults: " + faults); return; }
+        Traffic(data); Hall(); Boats(); People(data); Hanging(); Debug.Log("CHECK finished, faults: " + faults);
     }
     // Ten minutes of city traffic, at normal and at five times the speed.
     static void Traffic(SharedCityData data)
@@ -26,7 +27,7 @@ public static class CityOverlapChecks
         var lights = new List<Vector3>(); foreach (float x in new[] { -37.5f, 12.5f, 62.5f }) foreach (float z in new[] { -62.5f, -12.5f, 37.5f, 62.5f }) if (x != 12.5f || z != -62.5f) lights.Add(new(x, 0, z));
         foreach (int speed in new[] { 1, 5 })
         {
-            var half = Enumerable.Range(0, data.traffic.Length * 2).Select(n => n % 9 == 8 ? 3.1f : 2.6f).ToArray(); var flow = new TrafficFlow(data.traffic, half) { signals = lights.Count }; var centers = lights.ToArray();
+            var half = Enumerable.Range(0, data.traffic.Length * 2 + BusinessGameBridge.BikesOnRoad).Select(n => n >= data.traffic.Length * 2 ? 1.05f : n % 9 == 8 ? 3.1f : 2.6f).ToArray(); var flow = new TrafficFlow(data.traffic, half) { signals = lights.Count }; var centers = lights.ToArray();
             int steps = Mathf.Clamp(Mathf.CeilToInt(speed / 60f * 4.5f / .4f), 1, 6); float dt = speed / 60f / steps, now = 0; if (speed == 1) dt = .05f; int total = (int)(300 / dt), hits = 0; float longest = 0; double moved = 0; var pairs = new HashSet<(int, int)>(); string where = "";
             for (int k = 0; k < total; k++)
             {
@@ -34,12 +35,27 @@ public static class CityOverlapChecks
                 if (k % 10 != 0) continue;
                 for (int a = 0; a < half.Length; a++) for (int b = a + 1; b < half.Length; b++)
                 {
-                    if ((flow.at[a] - flow.at[b]).sqrMagnitude > 40 || !TrafficFlow.Touch(flow.at[a], flow.heading[a], half[a] - .25f, flow.at[b], flow.heading[b], half[b] - .25f, .88f)) continue;
+                    if ((flow.at[a] - flow.at[b]).sqrMagnitude > 40 || !TrafficFlow.Touch(flow.at[a], flow.heading[a], half[a] - (half[a] < 2 ? .1f : .25f), flow.at[b], flow.heading[b], half[b] - (half[b] < 2 ? .1f : .25f), .88f)) continue;
                     hits++; if (pairs.Add((a, b)) && pairs.Count <= 6) where += $" [{flow.at[a].x:0.0},{flow.at[a].z:0.0} {flow.heading[a].x:0},{flow.heading[a].z:0} | {flow.at[b].x:0.0},{flow.at[b].z:0.0} {flow.heading[b].x:0},{flow.heading[b].z:0} t{now:0}]";
                 }
             }
             Say(pairs.Count == 0, $"traffic x{speed}: {pairs.Count} pairs of cars touched ({hits} times){where}"); foreach (var line in flow.Stuck(60).Take(14)) Debug.Log("CHECK stuck " + line); Say(longest < 90, $"traffic x{speed}: longest wait {longest:0} s"); Say(moved > .35, $"traffic x{speed}: {moved:P0} of the cars moving at the end"); if (speed == 1) Debug.Log("CHECK crossings " + flow.Crossings + " routes " + string.Join(" ", data.traffic.GroupBy(t => t.length).Select(g => g.Count() + "x" + g.Key)));
         }
+    }
+    // The strips where travellers stroll in the terminal: nothing may stand on them.
+    static void Hall()
+    {
+        var lanes = new (float x, float wide, float y, float lo, float hi)[] { (511.5f, .95f, .58f, -85, -9), (480, .55f, .95f, -80, -10), (482, .55f, .95f, -80, -10), (484, .55f, .95f, -80, -10) }; var hit = new SortedSet<string>();
+        foreach (var f in UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            var r = f.GetComponent<Renderer>(); if (!r || !f.sharedMesh || r.bounds.max.x < 478 || r.bounds.min.x > 514 || r.bounds.max.z < -86 || r.bounds.min.z > -8) continue; var m = f.transform.localToWorldMatrix; var (p, t) = Shape(f.sharedMesh);
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector3 a = m.MultiplyPoint3x4(p[t[i]]), b = m.MultiplyPoint3x4(p[t[i + 1]]), c = m.MultiplyPoint3x4(p[t[i + 2]]); var lo = Vector3.Min(a, Vector3.Min(b, c)); var hi = Vector3.Max(a, Vector3.Max(b, c)); if (hi.x - lo.x > 12 || hi.z - lo.z > 30) continue;
+                foreach (var l in lanes) if (hi.x > l.x - l.wide && lo.x < l.x + l.wide && hi.y > l.y + .25f && lo.y < l.y + 1.7f && hi.z > l.lo && lo.z < l.hi) hit.Add($"{l.x} z {Mathf.Round((lo.z + hi.z) / 2)} {f.name}");
+            }
+        }
+        Say(hit.Count == 0, $"terminal strips: {hit.Count} things in the way: {string.Join(" | ", hit.Take(60))}");
     }
     // Also reads meshes that the game keeps only on the graphics card.
     static (Vector3[], int[]) Shape(Mesh m)

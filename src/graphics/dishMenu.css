@@ -1,0 +1,46 @@
+/* The menu of a restaurant: few sizes, sentence case, and colour only where something needs attention. */
+.game-ui .management-console .dish-menu { font-size: 16px; line-height: 1.45; color: #eef1ff; }
+.dish-menu dl, .dish-menu dd, .dish-menu dt, .dish-menu ul, .dish-menu p, .dish-menu h4 { margin: 0; padding: 0; }
+.dish-menu dt { font-size: 14px; color: #c3cbf2; }
+.dish-menu .is-good { color: #8ff0ad; }
+.dish-menu .is-low { color: #ffb4bc; }
+.dish-summary { display: flex; flex-wrap: wrap; gap: 10px 36px; padding-bottom: 16px; }
+.dish-summary dd { font-size: 24px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.dish-summary small { font-size: 15px; font-weight: 500; color: #c3cbf2; }
+.dish-filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.dish-filters>div { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-ui .management-console .dish-menu button { min-height: 44px; padding: 8px 16px; border: 1px solid #5868b8; border-radius: 9px; background: #1d2760; color: #fff; font: 600 15px/1.3 'Plus Jakarta Sans', 'Segoe UI', sans-serif; cursor: pointer; }
+.game-ui .management-console .dish-menu button:hover:not(:disabled) { border-color: #9ff2ff; }
+.game-ui .management-console .dish-menu .dish-filters button[aria-pressed=true] { background: #ffb03a; border-color: #ffb03a; color: #2a1500; }
+.dish-filters label { position: relative; display: flex; align-items: center; flex: 0 1 260px; }
+.dish-filters label svg { position: absolute; left: 12px; color: #c3cbf2; pointer-events: none; }
+.game-ui .management-console .dish-menu .dish-filters input { width: 100%; height: 44px; padding: 0 40px; font-size: 16px; }
+.game-ui .management-console .dish-menu .dish-filters label button { position: absolute; right: 0; border: 0; background: none; }
+.game-ui .management-console .dish-menu .dish-note { padding: 14px 0; font-size: 15px; color: #d5dbf8; }
+.game-ui .management-console .dish-menu .dish-empty { padding: 40px 0; font-size: 18px; text-align: center; }
+.dish-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+.dish-card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid #3d4b97; border-radius: 14px; background: #121a4a; }
+.dish-card.is-on { border-color: #ffb03a; }
+.dish-card.is-locked { background: #0e1540; }
+.dish-card header { display: flex; gap: 14px; align-items: flex-start; }
+.dish-card header>div { flex: 1; min-width: 0; }
+.dish-picture { font-size: 34px; line-height: 1.15; }
+.game-ui .management-console .dish-menu h4 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff; }
+.game-ui .management-console .dish-menu header p { font-size: 15px; color: #c3cbf2; }
+.dish-state { display: flex; gap: 5px; align-items: center; flex: none; padding-top: 3px; font-size: 14px; color: #ffcd7d; }
+.dish-card ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; list-style: none; }
+.dish-card li { display: grid; grid-template-columns: 24px 1fr; align-items: baseline; font-size: 16px; }
+.dish-card li small { grid-column: 2; font-size: 14px; color: #c3cbf2; }
+.dish-card li.is-missing small { color: #ffb4bc; font-weight: 600; }
+.dish-card dl { display: grid; grid-template-columns: repeat(3, auto); gap: 12px; padding: 12px 0; border-block: 1px solid #34418a; }
+.dish-card dd { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dish-price { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.dish-price>div { flex: 1; } .dish-price b, .dish-price span { display: block; } .dish-price b { font-size: 16px; } .dish-price span { font-size: 14px; color: #c3cbf2; }
+.dish-menu .dish-price .is-low { color: #ffb4bc; }
+.game-ui .management-console .dish-menu .dish-price button { width: 44px; padding: 0; font-size: 22px; }
+.dish-price output { min-width: 58px; text-align: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.game-ui .management-console .dish-menu .dish-add { background: #ffb03a; border-color: #ffb03a; color: #2a1500; font-size: 16px; font-weight: 700; }
+.game-ui .management-console .dish-menu .dish-remove { background: transparent; font-size: 16px; }
+.game-ui .management-console .dish-menu .dish-blocked { font-size: 15px; color: #ffd58a; }
+.game-ui .management-console .dish-menu .dish-added { display: flex; gap: 6px; align-items: center; font-size: 15px; color: #8ff0ad; }
+@media (max-width: 480px) { .dish-card ul { grid-template-columns: 1fr; } }

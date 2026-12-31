@@ -40,7 +40,7 @@ public sealed partial class BusinessGameBridge
         Shader.SetGlobalVector("_CityMistSun", (Vector4)(sun.color * (frame.night ? .62f : 1.05f - .5f * cloudCover))); var toSun = -sun.transform.forward;
         Shader.SetGlobalVector("_CityMistDirection", new(toSun.x, toSun.y, toSun.z, 1 - cloudCover));
         Shader.SetGlobalVector("_CityRim", new(sun.color.r, sun.color.g, sun.color.b, frame.fast ? 0 : (frame.night ? .22f : .34f) * (1 - .8f * cloudCover)));
-        UpdateTrails(inside); UpdateStones(inside); UpdateLook(); UpdateSky(); UpdateParticles(inside); UpdateSkyPicture(); UpdateSeaMirror(inside); UpdateRims();
+        UpdateTrails(inside); UpdateStones(inside); UpdateWaterfall(inside); UpdateLook(); UpdateSky(); UpdateParticles(inside); UpdateSkyPicture(); UpdateSeaMirror(inside); UpdateRims(); HearCity();
     }
     // One picture of the sky and skyline per change of light, not one per frame.
     void UpdateSkyPicture()

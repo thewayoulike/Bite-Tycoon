@@ -1,5 +1,5 @@
 import {useRef, useState, type ReactNode} from 'react';
-import {ArrowRight, Building2, Store, Star, FolderOpen, FlaskConical, Play, Settings, X, Clock, BriefcaseBusiness} from 'lucide-react';
+import {Building2, FolderOpen, FlaskConical, Play, Settings, X, BriefcaseBusiness} from 'lucide-react';
 import './startScreen.css';
 import {WEEK_LENGTHS,type WeekMinutes} from '../career/settings';
 
@@ -40,46 +40,36 @@ export function StartScreen({firstAcquisition, needsOpeningType, week, businesse
 
   return <main className="sim-start">
     <div className="sim-start-art" aria-hidden="true"/>
-    <header className="sim-start-header">
-      <span className="sim-neighborhood"><Store size={18}/> YOUR NEIGHBORHOOD. YOUR EMPIRE.</span>
-      <button className="sim-settings" onClick={() => openPanel('settings')}><Settings size={16}/> Settings</button>
-    </header>
-
-    <section className="sim-hero" aria-label="Business Simulator main menu">
+    <section className="sim-menu" aria-label="Business Simulator main menu">
       <div className="sim-identity">
-        <div className="sim-crown"><Star size={18}/> THE CITY IS YOURS <Star size={18}/></div>
-        <h1 className="sim-title"><strong>BUSINESS</strong><span>SIMULATOR</span></h1>
-        <p className="sim-ribbon">BIG DREAMS START ON A LITTLE STREET</p>
+        <p className="sim-tagline">The city never sleeps. Neither does your empire.</p>
+        <h1 className="sim-title"><strong>BUSINESS</strong> <span>SIMULATOR</span></h1>
       </div>
-
-      <div className="sim-play-card">
-        <span className="sim-card-badge">{firstAcquisition ? 'READY, BOSS?' : sandbox ? 'YOUR SANDBOX AWAITS' : 'WELCOME BACK, BOSS'}</span>
-        <button className="sim-play" onClick={play}>
-          <Play className="sim-play-icon" fill="currentColor"/>
-          <span><strong>{firstAcquisition ? 'LET’S GET STARTED' : needsOpeningType ? 'OPEN FOR BUSINESS' : 'CONTINUE GAME'}</strong>
-            <small>{firstAcquisition ? 'Choose your first property' : needsOpeningType ? 'Choose your restaurant type' : sandbox ? 'Return to your sandbox' : 'Continue your career'}</small></span>
-          <ArrowRight size={20}/>
-        </button>
-        <div className="sim-save-stats" aria-label="Current game progress">
-          {firstAcquisition ? <><Building2 size={13}/><span>{money} TO START</span><i>·</i><span>LEVEL 1</span></> : <><Clock size={13}/><span>WEEK {week}</span><i>·</i><span>{businesses} {businesses === 1 ? 'BUSINESS' : 'BUSINESSES'}</span><i>·</i><span>{sandbox ? 'SANDBOX' : 'CAREER'}</span></>}
-        </div>
-        <nav className="sim-modes" aria-label="Ways to play">
-          <button onClick={() => openPanel('new')}><BriefcaseBusiness size={17}/> NEW CAREER</button>
-          <a href={sandboxHref}><FlaskConical size={18}/> SANDBOX</a>
-        </nav>
-        <a className="sim-saves" href={savedGamesHref}><FolderOpen size={15}/> Saved games</a>
-        <small className="sim-save-note">Progress saves automatically in this browser.</small>
-      </div>
+      <button className="sim-play" onClick={play}>
+        <Play className="sim-play-icon" fill="currentColor"/>
+        <span><strong>{firstAcquisition ? 'Start your empire' : needsOpeningType ? 'Open for business' : 'Continue game'}</strong>
+          <small>{firstAcquisition ? 'Choose your first property' : needsOpeningType ? 'Choose your restaurant type' : `Week ${week}, ${sandbox ? 'sandbox' : 'career'}`}</small></span>
+      </button>
+      <nav className="sim-modes" aria-label="Game menu">
+        <button onClick={() => openPanel('new')}><BriefcaseBusiness/> New career</button>
+        <a href={sandboxHref}><FlaskConical/> Sandbox</a>
+        <a href={savedGamesHref}><FolderOpen/> Saved games</a>
+        <button onClick={() => openPanel('settings')}><Settings/> Settings</button>
+      </nav>
+      <p className="sim-save-note">Progress saves automatically in this browser.</p>
     </section>
 
-    <footer className="sim-start-footer"><span>BUILD · MANAGE · GROW</span><span>BUSINESS SIMULATOR</span></footer>
+    <dl className="sim-save-stats" aria-label="Current game progress">
+      {firstAcquisition ? <><div><dd>{money}</dd><dt>to start with</dt></div><div><dd>Level 1</dd><dt>your first step</dt></div></>
+        : <><div><dd>{businesses}</dd><dt>{businesses === 1 ? 'business' : 'businesses'} open</dt></div><div><dd>Week {week}</dd><dt>your current week</dt></div></>}
+    </dl>
 
     <dialog className="sim-dialog" ref={dialog} aria-labelledby="sim-dialog-title" onClose={() => previousFocus.current?.focus()}>
       <button className="sim-dialog-close" onClick={closePanel} aria-label="Close dialog"><X size={20}/></button>
       {panel === 'settings' && <>
         <span className="sim-dialog-kicker">GAME SETTINGS</span>
         <h2 id="sim-dialog-title">Make yourself comfortable.</h2>
-        <label className="sim-setting"><span>Sound effects<small>Order bells, arrivals and cash-register sounds.</small></span><input type="checkbox" checked={!muted} onChange={onToggleMute}/></label>
+        <label className="sim-setting"><span>Sound effects<small>City sounds, order bells, arrivals and the cash register.</small></span><input type="checkbox" checked={!muted} onChange={onToggleMute}/></label>
         <label className="sim-setting"><span>Week length<small>At 1× speed. Longer weeks allow more trading; staff keep their pace.</small></span><select value={weekMinutes} disabled={!canChangeWeekLength} onChange={e => onWeekLengthChange(Number(e.target.value) as WeekMinutes)}>{WEEK_LENGTHS.map(minutes=><option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
         {!canChangeWeekLength && <p className="sim-dialog-note">Finish the current trading week to change its length.</p>}
         <button className="sim-dialog-primary" onClick={closePanel}>Done</button>

@@ -16,7 +16,7 @@ public sealed partial class BusinessGameBridge
  readonly HashSet<Transform> obstructedTrees=new(),obstructedWalkers=new();
  readonly HashSet<Transform> obstructedParking=new();
  readonly Dictionary<Transform,Vector3> originalParking=new();
- readonly List<Bounds> cityObstacles=new(); string occupancyKey;
+ readonly List<Bounds> cityObstacles=new(),fencedLots=new(); string occupancyKey;
  public static bool FootprintContains(Bounds b,Vector3 point,float margin) =>
   point.x>=b.min.x-margin&&point.x<=b.max.x+margin&&point.z>=b.min.z-margin&&point.z<=b.max.z+margin;
  public static bool WalkIntersects(Bounds b,Vector3 a,Vector3 c,float margin){
@@ -54,8 +54,10 @@ public sealed partial class BusinessGameBridge
   // Street furniture gives way to new buildings and hedged lawns, and a tree's ring goes with its tree.
   var lawns=frame.properties.Where(p=>p.kind=="land").Select(p=>new Bounds(new(p.x,0,p.z),new(18.6f,4,18.6f))).ToArray();
   foreach(var items in sharedCity.GetComponentsInChildren<StreetItems>(true))items.Keep((kind,at)=>kind.EndsWith("Lamp")||!lawns.Any(o=>FootprintContains(o,at,0))&&!cityObstacles.Any(o=>FootprintContains(o,at,-.1f))&&(kind!="TreePit"||trees.Any(t=>!obstructedTrees.Contains(t)&&Mathf.Abs(t.position.x-at.x)<.9f&&Mathf.Abs(t.position.z-at.z)<.9f)));
-  obstructedWalkers.Clear();
+  fencedLots.Clear();fencedLots.AddRange(frame.properties.Where(p=>p.kind=="land").Select(p=>new Bounds(SiteCenter(p),new(18.95f,4,18.95f))));
+  obstructedWalkers.Clear();if(streets!=null)ForgetWalkways();
   foreach(var actor in ambientPeople){
+   if(WalkBlocked(actor))continue;
    if(actor.name is "Airport passenger" or "Beach visitor")continue; // Terminal paths run inside the concourse intentionally.
    var walk=actor.GetComponent<PrototypePerson>();
    if(cityObstacles.Any(o=>WalkIntersects(o,walk.routeA,walk.routeB,.32f)))obstructedWalkers.Add(actor);

@@ -54,6 +54,7 @@ public sealed partial class BusinessGameBridge
         {
             if (!car.gameObject.activeSelf || !Moved(car, .35f, out _, out var step)) continue;
             var ahead = step.normalized; var across = new Vector2(ahead.y, -ahead.x); var at = new Vector2(car.position.x, car.position.z) - ahead * 1.4f - step / 2;
+            if (Slim(car)) { Mark(at + ahead, ahead, .05f, step.magnitude / 2 + .04f, new(0, 0, .7f)); continue; }
             foreach (int side in new[] { -1, 1 }) Mark(at + across * side * .78f, ahead, .13f, step.magnitude / 2 + .04f, new(0, 0, .85f));
         }
         if (markOrder.Count > 0)
@@ -85,7 +86,7 @@ public sealed partial class BusinessGameBridge
     {
         // Along the wet sand, between the pier and the jetties. The water's edge is the one in CoastalWater.shader.
         float Edge(float x) => SeaShore(x) - 5; int seed = 300;
-        foreach (float x in new[] { -52f, -34, 12, 40, 66, 96 }) AmbientPerson(new(x, .05f, Edge(x) - 4 - seed % 3), new(x + 17, .05f, Edge(x + 17) - 4 - seed % 3), seed++, false);
+        foreach (float x in new[] { -52f, -34, 12, 40, 66, 96 }) { AmbientPerson(new(x, .05f, Edge(x) - 4 - seed % 3), new(x + 17, .05f, Edge(x + 17) - 4 - seed % 3), seed++, false); Stroll(ambientPeople[^1], t => new(t, .05f, Edge(t) - 5), x < 0 ? -52 : 12, x < 0 ? -17 : 113, 1.4f, false); }
         // Across open lawns. Grass only grows where nothing stands, so a line of unbroken grass is a clear way through.
         const float cell = 1.05f; var taken = new List<Vector3>(); var random = new System.Random(77);
         foreach (var lawn in sharedCity.GetComponentsInChildren<NaturalGrassPatches>(true))
@@ -95,6 +96,18 @@ public sealed partial class BusinessGameBridge
             {
                 if (taken.Count >= 26) return; if (tile.points.Length < 90) continue;
                 var grown = new HashSet<(int, int)>(tile.points.Select(p => (Mathf.FloorToInt(p.x / cell), Mathf.FloorToInt(p.z / cell))));
+                bool Open(Vector3 a, Vector3 b)
+                {
+                    var way = b - a; way.y = 0; float length = way.magnitude; way /= length; var side = new Vector3(way.z, 0, -way.x) * .7f;
+                    for (float s = 0; s <= length; s += .7f) for (int k = -1; k <= 1; k++) { var q = a + way * s + side * k; if (!grown.Contains((Mathf.FloorToInt(q.x / cell), Mathf.FloorToInt(q.z / cell))) || trees.Any(t => (new Vector2(t.position.x, t.position.z) - new Vector2(q.x, q.z)).sqrMagnitude < 1.7f)) return false; }
+                    return true;
+                }
+                // Up to seven places on this lawn, and which of them can be reached from each other.
+                void MoreSpots(Vector3 a, Vector3 b)
+                {
+                    var spots = new List<Vector3> { a, b }; for (int n = 0; n < 40 && spots.Count < 7; n++) { Vector3 c = tile.points[random.Next(tile.points.Length)]; if (Mathf.Abs(c.y - a.y) < .05f && spots.All(o => (o - c).sqrMagnitude > 16) && spots.Any(o => Open(o, c))) spots.Add(c); }
+                    var clear = new bool[spots.Count, spots.Count]; for (int i = 0; i < spots.Count; i++) for (int j = 0; j < i; j++) clear[i, j] = clear[j, i] = Open(spots[i], spots[j]); StrollAmong(ambientPeople[^1], spots.Select(lawn.transform.TransformPoint).ToArray(), clear);
+                }
                 for (int tries = 0; tries < 30; tries++)
                 {
                     Vector3 a = tile.points[random.Next(tile.points.Length)], b = tile.points[random.Next(tile.points.Length)]; var way = b - a; way.y = 0; float length = way.magnitude;
@@ -102,7 +115,7 @@ public sealed partial class BusinessGameBridge
                     way /= length; var side = new Vector3(way.z, 0, -way.x) * .7f; bool clear = true;
                     for (float s = 0; s <= length && clear; s += .7f) for (int k = -1; k <= 1 && clear; k++) { var q = a + way * s + side * k; clear = grown.Contains((Mathf.FloorToInt(q.x / cell), Mathf.FloorToInt(q.z / cell))) && !trees.Any(t => (new Vector2(t.position.x, t.position.z) - new Vector2(q.x, q.z)).sqrMagnitude < 1.7f); }
                     if (!clear) continue;
-                    taken.Add(a); AmbientPerson(lawn.transform.TransformPoint(a), lawn.transform.TransformPoint(b), seed++, false); break;
+                    taken.Add(a); AmbientPerson(lawn.transform.TransformPoint(a), lawn.transform.TransformPoint(b), seed++, false); MoreSpots(a, b); break;
                 }
             }
         }

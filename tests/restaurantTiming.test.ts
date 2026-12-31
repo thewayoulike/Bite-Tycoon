@@ -87,6 +87,13 @@ test('the cleaner clears the last tables after the final guests leave',()=>{
  assert.equal(advanceGame(alone,.1).phase,'planning');
 });
 
+test('a tired cleaner keeps up in a full room, and waiters clear what is left over',()=>{
+ let g:GameState={...structuredClone(INITIAL_STATE),testingUnlocked:true,money:50_000};g=hireStaff(hireStaff(g,'waiter'),'cleaner');
+ g={...g,phase:'service',week:3,time:20,isRestaurantOpen:false,customers:[],orders:[],tables:g.tables.map(t=>({...t,isDirty:true})),cleanerEntities:g.cleanerEntities.map(c=>({...c,stamina:0}))};
+ let helped=false,seconds=0;for(;seconds<60&&g.tables.some(t=>t.isDirty);seconds+=.1){g=advanceGame(g,.1);helped||=g.waiterEntities[0].state==='cleaning';}
+ assert.ok(helped);assert.ok(seconds<30,`${seconds.toFixed(0)} seconds`);
+});
+
 test('a waiter clears tables while no cleaner is on duty, and leaves them to a cleaner otherwise',()=>{
  const start=(cleaner:boolean)=>{let g:GameState={...structuredClone(INITIAL_STATE),testingUnlocked:true,money:50_000};g=hireStaff(g,'waiter');if(cleaner)g=hireStaff(g,'cleaner');
   return {...g,phase:'service' as const,week:3,time:20,isRestaurantOpen:false,customers:[],orders:[],tables:g.tables.map((t,i)=>({...t,isDirty:i===0}))};};

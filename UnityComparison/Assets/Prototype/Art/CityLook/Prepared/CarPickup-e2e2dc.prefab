@@ -64,14 +64,14 @@ Transform:
   m_Children:
   - {fileID: 8950517732797034574}
   - {fileID: 581913865778686466}
-  - {fileID: 4533697833095913027}
   - {fileID: 622847237118161431}
   - {fileID: 8125346724150563335}
+  - {fileID: 4533697833095913027}
   - {fileID: 4325127943792025321}
   - {fileID: 6178606181448784990}
-  - {fileID: 929015015437134624}
   - {fileID: 7822320532163430727}
   - {fileID: 5349205475775449283}
+  - {fileID: 929015015437134624}
   - {fileID: 6149835299222702766}
   - {fileID: 3039145558701163985}
   - {fileID: 6473436600138558661}
@@ -85,8 +85,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1808587621909424097}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0, y: 0.89250004, z: 0}
-  m_Size: 5.0400023
+  m_LocalReferencePoint: {x: 0, y: 0.8985, z: -0.00999999}
+  m_Size: 5.060002
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -96,18 +96,18 @@ LODGroup:
     renderers:
     - renderer: {fileID: 5296770778269646923}
     - renderer: {fileID: 7658555729250913386}
-    - renderer: {fileID: 1063054371464621068}
     - renderer: {fileID: 85947750392873341}
     - renderer: {fileID: 4692738766330689477}
+    - renderer: {fileID: 1063054371464621068}
     - renderer: {fileID: 4681272349096171513}
   - screenRelativeHeight: 0.045
     fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 4641089590020987158}
     - renderer: {fileID: 3897519493830476964}
-    - renderer: {fileID: 8282174485828349893}
     - renderer: {fileID: 6568385740616478869}
     - renderer: {fileID: 8125806891914975515}
+    - renderer: {fileID: 8282174485828349893}
     - renderer: {fileID: 4681272349096171513}
   - screenRelativeHeight: 0.004
     fadeTransitionWidth: 0
@@ -1043,8 +1043,8 @@ Transform:
   m_GameObject: {fileID: 7668253991871923797}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.014, z: 0}
-  m_LocalScale: {x: 2.3400004, y: 5.04, z: 1}
+  m_LocalPosition: {x: 0, y: 0.014, z: -0.00999999}
+  m_LocalScale: {x: 2.208743, y: 5.06, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 975128257666914306}
